@@ -1,0 +1,574 @@
+import { DurableObject } from "cloudflare:workers";
+import { createCryptoRng, type GameState } from "@gamermon/monopoly-engine";
+import {
+  ClientEnvelopeSchema,
+  type ChatMessage,
+  type CreateRoomInput,
+  type RoomSeat,
+  type RoomState,
+  type RoomSummary,
+  type ServerRoomMessage,
+} from "@gamermon/shared";
+import type { Env } from "../index.js";
+import { applyMonopolySandboxCommand, monopolyAdapter } from "../games/monopolyAdapter.js";
+
+const MAX_CHAT_HISTORY = 80;
+
+interface SocketMeta {
+  userId: string;
+  handle: string;
+  avatarUrl: string | null;
+  isSpectator: boolean;
+  isDevAuthorized: boolean;
+  lastChatAtMs: number;
+  lastActionAtMs: number;
+}
+
+interface InitRoomPayload {
+  code: string;
+  hostId: string;
+  hostName: string;
+  hostAvatarUrl: string | null;
+  isDevSandbox?: boolean;
+  fastTimers?: boolean;
+  initialBots?: Array<"easy" | "normal" | "hard">;
+  includeHostSeat?: boolean;
+  config: CreateRoomInput;
+}
+
+/**
+ * Authoritative per-room Durable Object using WebSocket Hibernation API and SQLite alarms.
+ * Currently hosts Monopoly via `monopolyAdapter`; ready for Mafia, CAH, and Blitz adapters.
+ */
+export class GameRoomDO extends DurableObject<Env> {
+  private room: RoomState | null = null;
+  private gameState: GameState | null = null;
+  private fastTimers = false;
+  private serverSeq = 0;
+  private chat: ChatMessage[] = [];
+  private loaded = false;
+  private botSeq = 1;
+
+  private async ensureLoaded(): Promise<void> {
+    if (this.loaded) return;
+    this.room = (await this.ctx.storage.get<RoomState>("room")) ?? null;
+    this.gameState = (await this.ctx.storage.get<GameState>("gameState")) ?? null;
+    this.fastTimers = (await this.ctx.storage.get<boolean>("fastTimers")) ?? false;
+    this.serverSeq = (await this.ctx.storage.get<number>("serverSeq")) ?? 0;
+    this.chat = (await this.ctx.storage.get<ChatMessage[]>("chat")) ?? [];
+    this.botSeq = (await this.ctx.storage.get<number>("botSeq")) ?? 1;
+    this.loaded = true;
+  }
+
+  private async persist(): Promise<void> {
+    await this.ctx.storage.put({
+      room: this.room,
+      gameState: this.gameState,
+      fastTimers: this.fastTimers,
+      serverSeq: this.serverSeq,
+      chat: this.chat.slice(-MAX_CHAT_HISTORY),
+      botSeq: this.botSeq,
+    });
+  }
+
+  private async syncDirectory(): Promise<void> {
+    if (!this.room || this.room.isPrivate || this.room.isDevSandbox) return;
+    const hostSeat = this.room.seats.find((s) => s.id === this.room!.hostId) ?? this.room.seats[0];
+    const summary: RoomSummary = {
+      code: this.room.code,
+      gameId: this.room.gameId,
+      mode: this.room.mode,
+      hostName: hostSeat?.name ?? "Host",
+      playerCount: this.room.seats.length,
+      maxPlayers: this.room.maxPlayers,
+      status: this.room.status,
+      isPrivate: this.room.isPrivate,
+      createdAtMs: this.room.createdAtMs,
+    };
+    const stub = this.env.LOBBY_DIRECTORY.get(this.env.LOBBY_DIRECTORY.idFromName("global"));
+    const path = this.room.status === "ended" ? "https://internal/remove" : "https://internal/upsert";
+    await stub.fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(this.room.status === "ended" ? { code: this.room.code } : summary),
+    });
+  }
+
+  private async scheduleNextAlarm(nowMs = Date.now()): Promise<void> {
+    if (!this.gameState || !this.room || this.room.status !== "playing") {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const nextMs = monopolyAdapter.getNextAlarmMs(this.gameState, nowMs);
+    if (nextMs === null) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const safeNext = Math.max(nowMs + 150, nextMs);
+    await this.ctx.storage.setAlarm(safeNext);
+  }
+
+  private buildSnapshotFor(viewerId: string, isSpectator: boolean): ServerRoomMessage {
+    return {
+      type: "snapshot",
+      serverSeq: this.serverSeq,
+      serverTimeMs: Date.now(),
+      room: this.room!,
+      viewerId,
+      isSpectator,
+      view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId) : null,
+      chat: this.chat.slice(-MAX_CHAT_HISTORY),
+    };
+  }
+
+  private broadcastState(events?: unknown[]): void {
+    if (!this.room) return;
+    const now = Date.now();
+    this.room.spectatorCount = 0;
+    const connectedSeatIds = new Set<string>();
+    const sockets = this.ctx.getWebSockets();
+    for (const ws of sockets) {
+      const meta = ws.deserializeAttachment() as SocketMeta | null;
+      if (!meta) continue;
+      if (meta.isSpectator) this.room.spectatorCount += 1;
+      else connectedSeatIds.add(meta.userId);
+    }
+    for (const seat of this.room.seats) {
+      seat.connected = seat.isBot || connectedSeatIds.has(seat.id);
+    }
+
+    for (const ws of sockets) {
+      const meta = ws.deserializeAttachment() as SocketMeta | null;
+      if (!meta) continue;
+      const view = this.gameState ? monopolyAdapter.projectView(this.gameState, meta.userId) : null;
+      const msg: ServerRoomMessage = events
+        ? {
+            type: "events",
+            serverSeq: this.serverSeq,
+            serverTimeMs: now,
+            events,
+            room: this.room,
+            view,
+          }
+        : this.buildSnapshotFor(meta.userId, meta.isSpectator);
+      try {
+        ws.send(JSON.stringify(msg));
+      } catch {
+        // Ignore dead socket
+      }
+    }
+  }
+
+  private broadcastChat(message: ChatMessage): void {
+    const raw = JSON.stringify({ type: "chat_message", message } satisfies ServerRoomMessage);
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(raw);
+      } catch {
+        // Ignore dead socket
+      }
+    }
+  }
+
+  private async addSystemChat(text: string): Promise<void> {
+    const msg: ChatMessage = {
+      id: crypto.randomUUID(),
+      senderId: "system",
+      senderName: "System",
+      text,
+      timestampMs: Date.now(),
+      system: true,
+    };
+    this.chat = [...this.chat.slice(-(MAX_CHAT_HISTORY - 1)), msg];
+    this.broadcastChat(msg);
+  }
+
+  private addBotSeat(difficulty: "easy" | "normal" | "hard"): string | null {
+    if (!this.room || this.room.seats.length >= this.room.maxPlayers) return null;
+    const names = ["Astor", "Vega", "Milo", "Sora", "Koda", "Nova"];
+    const idx = this.botSeq++;
+    const id = `bot_${idx}_${crypto.randomUUID().slice(0, 4)}`;
+    const seat: RoomSeat = {
+      id,
+      name: `${names[(idx - 1) % names.length]!} (${difficulty[0]!.toUpperCase()})`,
+      isBot: true,
+      botDifficulty: difficulty,
+      connected: true,
+      avatarUrl: null,
+    };
+    this.room.seats.push(seat);
+    return seat.id;
+  }
+
+  private startMatch(nowMs: number): { ok: boolean; error?: string } {
+    if (!this.room) return { ok: false, error: "Room not initialized." };
+    const minPlayers = this.room.mode === "showdown" ? 3 : this.room.mode === "team2v2" ? 4 : 2;
+    if (this.room.seats.length < minPlayers) {
+      return { ok: false, error: `Need at least ${minPlayers} players (add bots to fill seats).` };
+    }
+
+    const rng = createCryptoRng();
+    this.gameState = monopolyAdapter.createInitialState(
+      this.room.code,
+      this.room.seats.map((s) => ({
+        id: s.id,
+        name: s.name,
+        isBot: s.isBot,
+        botDifficulty: s.botDifficulty,
+      })),
+      {
+        mode: this.room.mode,
+        rerollChargesEnabled: this.room.rerollChargesEnabled,
+        rentTaxMode: this.room.rentTaxMode,
+        requireFullSetToBuild: this.room.requireFullSetToBuild,
+        setCompletionBonusEnabled: this.room.setCompletionBonusEnabled,
+        customRules: this.fastTimers ? { turnTimerSeconds: 30 } : undefined,
+      },
+      nowMs,
+      rng,
+    );
+    this.room.status = "playing";
+    this.serverSeq += 1;
+    return { ok: true };
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    await this.ensureLoaded();
+    const url = new URL(request.url);
+
+    // Initialize room (called by Worker POST /api/rooms or /api/dev/sandbox)
+    if (request.method === "POST" && url.pathname.endsWith("/init")) {
+      if (this.room) {
+        return Response.json({ error: "Room already exists." }, { status: 409 });
+      }
+      const payload = (await request.json()) as InitRoomPayload;
+      const cfg = payload.config;
+      const maxPlayers =
+        cfg.mode === "showdown" ? 3 : cfg.mode === "team2v2" ? 4 : Math.min(5, Math.max(2, cfg.maxPlayers));
+
+      this.fastTimers = Boolean(payload.fastTimers);
+      this.room = {
+        code: payload.code,
+        gameId: cfg.gameId,
+        hostId: payload.hostId,
+        status: "lobby",
+        isPrivate: Boolean(cfg.isPrivate || payload.isDevSandbox),
+        isDevSandbox: Boolean(payload.isDevSandbox),
+        maxPlayers,
+        mode: cfg.mode,
+        rerollChargesEnabled: cfg.rerollChargesEnabled,
+        rentTaxMode: cfg.rentTaxMode,
+        requireFullSetToBuild: cfg.requireFullSetToBuild,
+        setCompletionBonusEnabled: cfg.setCompletionBonusEnabled,
+        seats: [],
+        spectatorCount: 0,
+        createdAtMs: Date.now(),
+      };
+
+      if (payload.includeHostSeat !== false) {
+        this.room.seats.push({
+          id: payload.hostId,
+          name: payload.hostName,
+          isBot: false,
+          botDifficulty: null,
+          connected: false,
+          avatarUrl: payload.hostAvatarUrl,
+        });
+      }
+
+      if (payload.initialBots) {
+        for (const diff of payload.initialBots) {
+          this.addBotSeat(diff);
+        }
+      }
+
+      await this.persist();
+      await this.syncDirectory();
+      return Response.json({ ok: true, room: this.room });
+    }
+
+    // Room summary lookup
+    if (request.method === "GET" && url.pathname.endsWith("/info")) {
+      if (!this.room) return Response.json({ error: "Room not found." }, { status: 404 });
+      return Response.json({ room: this.room });
+    }
+
+    // WebSocket upgrade for players & spectators
+    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
+      if (!this.room) return new Response("Room not found", { status: 404 });
+
+      const userId = url.searchParams.get("uid") ?? "";
+      const handle = (url.searchParams.get("handle") ?? "Player").slice(0, 20);
+      const avatarUrl = url.searchParams.get("avatar") || null;
+      const isDevAuthorized = url.searchParams.get("dev") === "1";
+
+      if (!userId) return new Response("Authentication required", { status: 401 });
+
+      // Seat existing player, join open lobby seat, or connect as spectator
+      let seat = this.room.seats.find((s) => s.id === userId);
+      let isSpectator = false;
+      if (!seat) {
+        if (this.room.status === "lobby" && this.room.seats.length < this.room.maxPlayers) {
+          seat = {
+            id: userId,
+            name: handle,
+            isBot: false,
+            botDifficulty: null,
+            connected: true,
+            avatarUrl,
+          };
+          this.room.seats.push(seat);
+          await this.addSystemChat(`${handle} joined the room.`);
+        } else {
+          isSpectator = true;
+        }
+      } else {
+        seat.name = handle;
+        seat.avatarUrl = avatarUrl;
+        seat.connected = true;
+      }
+
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair) as [WebSocket, WebSocket];
+      this.ctx.acceptWebSocket(server, [userId]);
+      server.serializeAttachment({
+        userId,
+        handle,
+        avatarUrl,
+        isSpectator,
+        isDevAuthorized,
+        lastChatAtMs: 0,
+        lastActionAtMs: 0,
+      } satisfies SocketMeta);
+
+      await this.persist();
+      await this.syncDirectory();
+      this.broadcastState();
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    return new Response("Not found", { status: 404 });
+  }
+
+  override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    await this.ensureLoaded();
+    if (!this.room || typeof message !== "string" || message.length > 8192) return;
+
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(message);
+    } catch {
+      ws.send(JSON.stringify({ type: "error", code: "bad_json", message: "Invalid JSON payload." } satisfies ServerRoomMessage));
+      return;
+    }
+
+    const parsed = ClientEnvelopeSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      ws.send(
+        JSON.stringify({
+          type: "error",
+          code: "invalid_message",
+          message: parsed.error.issues[0]?.message ?? "Invalid message.",
+        } satisfies ServerRoomMessage),
+      );
+      return;
+    }
+
+    const meta = ws.deserializeAttachment() as SocketMeta | null;
+    if (!meta) return;
+    const now = Date.now();
+    const env = parsed.data;
+
+    if (env.type === "ping") {
+      ws.send(JSON.stringify({ type: "pong", serverTimeMs: now } satisfies ServerRoomMessage));
+      return;
+    }
+
+    if (env.type === "chat") {
+      if (now - meta.lastChatAtMs < 600) {
+        ws.send(JSON.stringify({ type: "error", code: "rate_limit", message: "Slow down a bit." } satisfies ServerRoomMessage));
+        return;
+      }
+      meta.lastChatAtMs = now;
+      ws.serializeAttachment(meta);
+      const chatMsg: ChatMessage = {
+        id: crypto.randomUUID(),
+        senderId: meta.userId,
+        senderName: meta.handle,
+        text: env.text,
+        timestampMs: now,
+      };
+      this.chat = [...this.chat.slice(-(MAX_CHAT_HISTORY - 1)), chatMsg];
+      await this.persist();
+      this.broadcastChat(chatMsg);
+      return;
+    }
+
+    if (env.type === "lobby_action") {
+      const action = env.action;
+      if (action.kind === "leave_room") {
+        if (this.room.status === "lobby") {
+          this.room.seats = this.room.seats.filter((s) => s.id !== meta.userId);
+          if (this.room.hostId === meta.userId && this.room.seats.length > 0) {
+            const nextHuman = this.room.seats.find((s) => !s.isBot);
+            if (nextHuman) this.room.hostId = nextHuman.id;
+          }
+          await this.addSystemChat(`${meta.handle} left the room.`);
+          await this.persist();
+          await this.syncDirectory();
+          this.broadcastState();
+        }
+        return;
+      }
+
+      if (meta.userId !== this.room.hostId && !meta.isDevAuthorized) {
+        ws.send(JSON.stringify({ type: "error", code: "not_host", message: "Only the room host can do that." } satisfies ServerRoomMessage));
+        return;
+      }
+
+      if (action.kind === "add_bot" && this.room.status === "lobby") {
+        const botId = this.addBotSeat(action.difficulty);
+        if (!botId) {
+          ws.send(JSON.stringify({ type: "error", code: "room_full", message: "Room is full." } satisfies ServerRoomMessage));
+          return;
+        }
+        await this.persist();
+        await this.syncDirectory();
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "remove_bot" && this.room.status === "lobby") {
+        this.room.seats = this.room.seats.filter((s) => !(s.id === action.seatId && s.isBot));
+        await this.persist();
+        await this.syncDirectory();
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "update_config" && this.room.status === "lobby") {
+        const c = action.config;
+        if (c.mode) this.room.mode = c.mode;
+        if (typeof c.isPrivate === "boolean" && !this.room.isDevSandbox) this.room.isPrivate = c.isPrivate;
+        if (typeof c.maxPlayers === "number") {
+          this.room.maxPlayers = Math.max(this.room.seats.length, Math.min(5, Math.max(2, c.maxPlayers)));
+        }
+        if (typeof c.rerollChargesEnabled === "boolean") this.room.rerollChargesEnabled = c.rerollChargesEnabled;
+        if (c.rentTaxMode) this.room.rentTaxMode = c.rentTaxMode;
+        if (typeof c.requireFullSetToBuild === "boolean") this.room.requireFullSetToBuild = c.requireFullSetToBuild;
+        if (typeof c.setCompletionBonusEnabled === "boolean") {
+          this.room.setCompletionBonusEnabled = c.setCompletionBonusEnabled;
+        }
+        await this.persist();
+        await this.syncDirectory();
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "start_game" && this.room.status === "lobby") {
+        const started = this.startMatch(now);
+        if (!started.ok) {
+          ws.send(JSON.stringify({ type: "error", code: "cannot_start", message: started.error ?? "Cannot start." } satisfies ServerRoomMessage));
+          return;
+        }
+        await this.addSystemChat(`Game started (${this.room.mode.toUpperCase()})!`);
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "rematch" && this.room.status === "ended") {
+        this.gameState = null;
+        this.room.status = "lobby";
+        this.serverSeq += 1;
+        await this.addSystemChat("Room returned to lobby for a rematch!");
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+        return;
+      }
+      return;
+    }
+
+    if (env.type === "sandbox_action") {
+      if (!this.room.isDevSandbox || !meta.isDevAuthorized || !this.gameState) {
+        ws.send(JSON.stringify({ type: "error", code: "forbidden", message: "Not available." } satisfies ServerRoomMessage));
+        return;
+      }
+      const outcome = applyMonopolySandboxCommand(this.gameState, env.command, now, createCryptoRng());
+      if (!outcome.ok) {
+        ws.send(JSON.stringify({ type: "error", code: "sandbox_error", message: outcome.error ?? "Failed." } satisfies ServerRoomMessage));
+        return;
+      }
+      this.serverSeq += 1;
+      await this.persist();
+      await this.scheduleNextAlarm(now);
+      this.broadcastState(outcome.events);
+      return;
+    }
+
+    // Standard authoritative game action
+    if (env.type === "game_action") {
+      if (meta.isSpectator) {
+        ws.send(JSON.stringify({ type: "error", code: "spectator", message: "Spectators cannot act." } satisfies ServerRoomMessage));
+        return;
+      }
+      if (!this.gameState || this.room.status !== "playing") {
+        ws.send(JSON.stringify({ type: "error", code: "not_playing", message: "Game is not active." } satisfies ServerRoomMessage));
+        return;
+      }
+      if (now - meta.lastActionAtMs < 100) return;
+      meta.lastActionAtMs = now;
+      ws.serializeAttachment(meta);
+
+      const outcome = monopolyAdapter.applyAction(this.gameState, meta.userId, env.action, now, createCryptoRng());
+      if (!outcome.ok) {
+        ws.send(
+          JSON.stringify({
+            type: "error",
+            code: "action_rejected",
+            message: outcome.error ?? "Action not allowed.",
+          } satisfies ServerRoomMessage),
+        );
+        return;
+      }
+
+      this.serverSeq += 1;
+      if (monopolyAdapter.isGameOver(this.gameState)) {
+        this.room.status = "ended";
+        await this.syncDirectory();
+      }
+      await this.persist();
+      await this.scheduleNextAlarm(now);
+      this.broadcastState(outcome.events);
+    }
+  }
+
+  override async alarm(): Promise<void> {
+    await this.ensureLoaded();
+    if (!this.room || !this.gameState || this.room.status !== "playing") return;
+
+    const now = Date.now();
+    const outcome = monopolyAdapter.onAlarm(this.gameState, now, createCryptoRng());
+    if (outcome.events.length > 0) {
+      this.serverSeq += 1;
+      if (monopolyAdapter.isGameOver(this.gameState)) {
+        this.room.status = "ended";
+        await this.syncDirectory();
+      }
+      await this.persist();
+      this.broadcastState(outcome.events);
+    }
+    await this.scheduleNextAlarm(now);
+  }
+
+  override async webSocketClose(): Promise<void> {
+    await this.ensureLoaded();
+    if (this.room) {
+      this.broadcastState();
+    }
+  }
+}

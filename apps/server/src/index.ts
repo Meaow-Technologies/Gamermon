@@ -1,7 +1,12 @@
-import { DurableObject } from "cloudflare:workers";
 import { Hono } from "hono";
-import { GAME_REGISTRY } from "@gamermon/shared";
-import { authRoutes, isDiscordConfigured } from "./auth/routes.js";
+import { CreateRoomSchema, DevSandboxCreateSchema, GAME_REGISTRY, RoomCodeSchema } from "@gamermon/shared";
+import { authRoutes, getAuthenticatedPlayerId, isDiscordConfigured } from "./auth/routes.js";
+import { getSessionUserById } from "./auth/store.js";
+import { isDevAuthorized } from "./dev/auth.js";
+import { GameRoomDO } from "./durable-objects/GameRoomDO.js";
+import { LobbyDirectoryDO } from "./durable-objects/LobbyDirectoryDO.js";
+
+export { GameRoomDO, LobbyDirectoryDO };
 
 export interface Env {
   ASSETS: Fetcher;
@@ -17,22 +22,14 @@ export interface Env {
   DEV_ACCESS_TOKEN?: string;
 }
 
-/** Global room directory & lobby chat Durable Object (implemented in Phase 2). */
-export class LobbyDirectoryDO extends DurableObject<Env> {
-  override async fetch(): Promise<Response> {
-    return new Response(JSON.stringify({ ok: true, service: "lobby-directory" }), {
-      headers: { "content-type": "application/json" },
-    });
-  }
-}
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** Authoritative per-room Durable Object hosting any GameAdapter (implemented in Phase 2). */
-export class GameRoomDO extends DurableObject<Env> {
-  override async fetch(): Promise<Response> {
-    return new Response(JSON.stringify({ ok: true, service: "game-room" }), {
-      headers: { "content-type": "application/json" },
-    });
-  }
+function generateRoomCode(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (const b of bytes) out += ROOM_CODE_ALPHABET[b % ROOM_CODE_ALPHABET.length]!;
+  return out;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -40,9 +37,11 @@ const app = new Hono<{ Bindings: Env }>();
 // Baseline HTTP security headers for API responses.
 app.use("*", async (c, next) => {
   await next();
-  c.header("X-Content-Type-Options", "nosniff");
-  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
-  c.header("X-Frame-Options", "DENY");
+  if (c.res.status !== 101) {
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.header("X-Frame-Options", "DENY");
+  }
 });
 
 app.get("/api/health", (c) =>
@@ -56,7 +55,175 @@ app.get("/api/health", (c) =>
 
 app.route("/api/auth", authRoutes);
 
-// Stealth guard: /api/dev/* and /ws/dev/* always return 404 until allowlist auth is wired in Phase 2.
+// Open room list from LobbyDirectoryDO
+app.get("/api/rooms", async (c) => {
+  const stub = c.env.LOBBY_DIRECTORY.get(c.env.LOBBY_DIRECTORY.idFromName("global"));
+  const res = await stub.fetch("https://internal/rooms");
+  return new Response(res.body, {
+    status: res.status,
+    headers: { "content-type": "application/json" },
+  });
+});
+
+// Create a Monopoly room
+app.post("/api/rooms", async (c) => {
+  const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  if (!playerId) {
+    return c.json({ error: "Sign in with a guest nickname or Discord to create a room." }, 401);
+  }
+  const user = await getSessionUserById(c.env.DB, playerId);
+  if (!user) return c.json({ error: "Session expired." }, 401);
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = CreateRoomSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid room settings." }, 400);
+  }
+  if (parsed.data.gameId !== "monopoly") {
+    return c.json({ error: "That game is still in development." }, 400);
+  }
+
+  // Try up to 4 unique codes
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = generateRoomCode();
+    const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(code));
+    const initRes = await stub.fetch("https://internal/init", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        code,
+        hostId: user.id,
+        hostName: user.handle,
+        hostAvatarUrl: user.avatarUrl,
+        config: parsed.data,
+      }),
+    });
+    if (initRes.status === 409) continue;
+    if (!initRes.ok) return c.json({ error: "Could not initialize room." }, 500);
+    return c.json({ code, joinUrl: `/games/monopoly/play/${code}` }, 201);
+  }
+  return c.json({ error: "Could not allocate a unique room code. Please try again." }, 503);
+});
+
+// Room info lookup (returns 404 for unknown rooms or unauthorized dev sandbox rooms)
+app.get("/api/rooms/:code", async (c) => {
+  const parsed = RoomCodeSchema.safeParse(c.req.param("code"));
+  if (!parsed.success) return c.notFound();
+  const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(parsed.data));
+  const res = await stub.fetch("https://internal/info");
+  if (!res.ok) return c.notFound();
+  const data = (await res.json()) as { room: { isDevSandbox: boolean } };
+  if (data.room.isDevSandbox) {
+    const dev = await isDevAuthorized(c.req.raw, c.env);
+    if (!dev.ok) return c.notFound();
+  }
+  return c.json(data);
+});
+
+// Live lobby WebSocket upgrade
+app.get("/ws/lobby", async (c) => {
+  if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+    return c.text("Expected WebSocket upgrade", 426);
+  }
+  const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  const user = playerId ? await getSessionUserById(c.env.DB, playerId) : null;
+  const stub = c.env.LOBBY_DIRECTORY.get(c.env.LOBBY_DIRECTORY.idFromName("global"));
+  const internalUrl = new URL("https://internal/ws");
+  if (user) {
+    internalUrl.searchParams.set("uid", user.id);
+    internalUrl.searchParams.set("handle", user.handle);
+  }
+  return stub.fetch(internalUrl.toString(), {
+    headers: { upgrade: "websocket" },
+  });
+});
+
+// Live game room WebSocket upgrade (verifies session and attaches trusted identity headers)
+app.get("/ws/room/:code", async (c) => {
+  if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+    return c.text("Expected WebSocket upgrade", 426);
+  }
+  const parsed = RoomCodeSchema.safeParse(c.req.param("code"));
+  if (!parsed.success) return c.notFound();
+
+  const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  const user = playerId ? await getSessionUserById(c.env.DB, playerId) : null;
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!user && !dev.ok) {
+    return c.text("Authentication required", 401);
+  }
+
+  const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(parsed.data));
+  const infoRes = await stub.fetch("https://internal/info");
+  if (!infoRes.ok) return c.notFound();
+  const info = (await infoRes.json()) as { room: { isDevSandbox: boolean } };
+  if (info.room.isDevSandbox && !dev.ok) {
+    return c.notFound();
+  }
+
+  const internalUrl = new URL("https://internal/ws");
+  internalUrl.searchParams.set("uid", user?.id ?? dev.actorId ?? "dev");
+  internalUrl.searchParams.set("handle", user?.handle ?? "Developer");
+  if (user?.avatarUrl) internalUrl.searchParams.set("avatar", user.avatarUrl);
+  if (dev.ok) internalUrl.searchParams.set("dev", "1");
+
+  return stub.fetch(internalUrl.toString(), {
+    headers: { upgrade: "websocket" },
+  });
+});
+
+// Secret /dev testing endpoints — strictly return 404 when unauthorized!
+app.get("/api/dev/me", async (c) => {
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!dev.ok) return c.notFound();
+  return c.json({ ok: true, actorId: dev.actorId });
+});
+
+app.post("/api/dev/sandbox", async (c) => {
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!dev.ok) return c.notFound();
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = DevSandboxCreateSchema.safeParse(body ?? {});
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid sandbox options." }, 400);
+  }
+
+  const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  const user = playerId ? await getSessionUserById(c.env.DB, playerId) : null;
+  const hostId = user?.id ?? dev.actorId ?? "dev_host";
+  const hostName = user?.handle ?? "DevTester";
+  const code = generateRoomCode();
+  const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(code));
+
+  const initRes = await stub.fetch("https://internal/init", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      code,
+      hostId,
+      hostName,
+      hostAvatarUrl: user?.avatarUrl ?? null,
+      isDevSandbox: true,
+      fastTimers: parsed.data.fastTimers,
+      includeHostSeat: parsed.data.includeSelf,
+      initialBots: parsed.data.bots,
+      config: {
+        gameId: "monopoly",
+        isPrivate: true,
+        maxPlayers: Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length),
+        mode: parsed.data.mode,
+        rerollChargesEnabled: parsed.data.rerollChargesEnabled,
+        rentTaxMode: parsed.data.rentTaxMode,
+        requireFullSetToBuild: parsed.data.requireFullSetToBuild,
+        setCompletionBonusEnabled: parsed.data.setCompletionBonusEnabled,
+      },
+    }),
+  });
+  if (!initRes.ok) return c.json({ error: "Failed to create sandbox room." }, 500);
+  return c.json({ code, joinUrl: `/games/monopoly/play/${code}` }, 201);
+});
+
 app.all("/api/dev/*", (c) => c.notFound());
 app.all("/api/dev", (c) => c.notFound());
 app.all("/ws/dev/*", (c) => c.notFound());
