@@ -1,81 +1,409 @@
 <script lang="ts">
+  import {
+    RoomCodeSchema,
+    type ChatMessage,
+    type RoomSummary,
+    type ServerLobbyMessage,
+  } from "@gamermon/shared";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
+  import { ManagedSocket } from "../lib/wsClient.svelte.js";
 
-  const RULE_HIGHLIGHTS = [
-    {
-      title: "Logic 1 Building",
-      body: "No full set required — Solo unlocks Lv 2, 2 of 3 unlocks Lv 3, full set unlocks Lv 5 Corporation.",
-    },
-    {
-      title: "Set Completion Bonus",
-      body: "First player to complete each color set gets a free one-time +1 level on all unmortgaged tiles in that sector.",
-    },
-    {
-      title: "23-Card Mystery Deck",
-      body: "Duplicates trimmed; 5 public-reveal cards added (Shared Cash Gift, Self/Other Level Up, Self/Other Demolition).",
-    },
-    {
-      title: "Hybrid Fate Dice + Reroll",
-      body: "75% shuffled 36-combo bag + 25% pure luck. Toggleable Reroll Charge (max 1, earned while GO salary active, kept after).",
-    },
-    {
-      title: "10%-Open Auctions",
-      body: "Declined companies open at 10% price with round-robin 20s bidding (+$2 / +$10 / +$50 / +$100 + custom).",
-    },
-    {
-      title: "3-Way Rent Tax Toggle",
-      body: "Soft default (15% → 50%), Off (0% pure PvP bankruptcies), or Classic Harsh (50% → 99%).",
-    },
+  type MobileTab = "rooms" | "create" | "chat";
+  let mobileTab = $state<MobileTab>("rooms");
+
+  let rooms = $state<RoomSummary[]>([]);
+  let onlineCount = $state(0);
+  let chat = $state<ChatMessage[]>([]);
+  let wsStatus = $state<"connecting" | "open" | "closed">("connecting");
+  let chatInput = $state("");
+  let joinCode = $state("");
+  let errorMsg = $state<string | null>(null);
+  let creating = $state(false);
+
+  // Room creation state
+  let mode = $state<"classic" | "speed" | "showdown" | "team2v2" | "custom">("classic");
+  let isPrivate = $state(false);
+  let maxPlayers = $state(4);
+  let rerollChargesEnabled = $state(true);
+  let rentTaxMode = $state<"soft" | "off" | "harsh">("soft");
+  let requireFullSetToBuild = $state(false);
+  let setCompletionBonusEnabled = $state(true);
+
+  let socket: ManagedSocket<ServerLobbyMessage> | null = null;
+
+  const MODES: Array<{ id: typeof mode; label: string; hint: string }> = [
+    { id: "classic", label: "Classic", hint: "2–5p · 75s" },
+    { id: "speed", label: "Speed", hint: "2–5p · 45s + Speed Die" },
+    { id: "showdown", label: "Showdown", hint: "3p · Pre-dealt" },
+    { id: "team2v2", label: "Teams 2v2", hint: "4p · Alternating" },
+    { id: "custom", label: "Custom", hint: "Your rules" },
   ];
+
+  $effect(() => {
+    socket = new ManagedSocket<ServerLobbyMessage>({
+      path: "/ws/lobby",
+      onStatus: (s) => (wsStatus = s),
+      onMessage: (msg) => {
+        if (msg.type === "rooms") {
+          rooms = msg.rooms;
+          onlineCount = msg.onlineCount;
+          chat = msg.chat;
+        } else if (msg.type === "chat_message") {
+          chat = [...chat.slice(-59), msg.message];
+        } else if (msg.type === "error") {
+          errorMsg = msg.message;
+        }
+      },
+    });
+    socket.connect();
+    return () => {
+      socket?.destroy();
+      socket = null;
+    };
+  });
+
+  async function handleCreate(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    errorMsg = null;
+    if (!auth.user) {
+      openAuthModal("Pick a nickname or log in with Discord to create a room.");
+      return;
+    }
+    creating = true;
+    try {
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          gameId: "monopoly",
+          isPrivate,
+          maxPlayers: mode === "showdown" ? 3 : mode === "team2v2" ? 4 : maxPlayers,
+          mode,
+          rerollChargesEnabled,
+          rentTaxMode,
+          requireFullSetToBuild,
+          setCompletionBonusEnabled,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { code?: string; joinUrl?: string; error?: string }
+        | null;
+      if (!res.ok || !data?.joinUrl) {
+        errorMsg = data?.error ?? "Could not create room.";
+        return;
+      }
+      navigate(data.joinUrl);
+    } catch {
+      errorMsg = "Server unavailable. Run Wrangler dev to host live rooms.";
+    } finally {
+      creating = false;
+    }
+  }
+
+  function joinRoomByCode(code: string): void {
+    errorMsg = null;
+    const parsed = RoomCodeSchema.safeParse(code);
+    if (!parsed.success) {
+      errorMsg = "Enter a valid 6-character room code.";
+      return;
+    }
+    if (!auth.user) {
+      openAuthModal(`Pick a nickname or sign in with Discord to join #${parsed.data}.`);
+      return;
+    }
+    navigate(`/games/monopoly/play/${parsed.data}`);
+  }
+
+  function sendChat(e: SubmitEvent): void {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text) return;
+    if (!auth.user) {
+      openAuthModal("Pick a nickname to chat in the lobby.");
+      return;
+    }
+    if (socket?.send({ type: "chat", text })) {
+      chatInput = "";
+    }
+  }
 </script>
 
-<div class="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
-  <header class="flex flex-col gap-4 border-b-2 border-line-strong pb-5 sm:flex-row sm:items-end sm:justify-between">
+<div class="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+  <!-- Header -->
+  <header class="flex flex-col gap-3 border-b-2 border-line-strong pb-4 sm:flex-row sm:items-end sm:justify-between">
     <div>
-      <div class="font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
-        Phase 2 — Live rooms connecting next
+      <div class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
+        <span
+          class="h-2 w-2 rounded-full {wsStatus === 'open'
+            ? 'bg-gain'
+            : wsStatus === 'connecting'
+              ? 'bg-amber-400'
+              : 'bg-loss'}"
+        ></span>
+        <span>
+          {wsStatus === "open" ? `${onlineCount} online` : wsStatus === "connecting" ? "Connecting…" : "Offline"}
+        </span>
       </div>
       <h1 class="mt-1 font-display text-3xl font-bold sm:text-4xl">Monopoly Lobby</h1>
-      <p class="mt-1 text-sm text-muted">
-        Create open or private rooms, add bots, pick Classic / Speed / Showdown / 2v2 / Custom rules.
-      </p>
     </div>
 
-    <div class="flex flex-wrap gap-2">
-      {#if !auth.user}
-        <button
-          type="button"
-          class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-4 text-sm font-bold text-accent-ink"
-          onclick={() => openAuthModal("Pick a nickname or sign in with Discord before joining a room.")}
-        >
-          Sign in to Play
-        </button>
-      {/if}
+    <!-- Quick join code -->
+    <form
+      class="flex w-full gap-2 sm:w-auto"
+      onsubmit={(e) => {
+        e.preventDefault();
+        joinRoomByCode(joinCode);
+      }}
+    >
+      <input
+        type="text"
+        maxlength="6"
+        placeholder="#CODE"
+        aria-label="Join room by code"
+        bind:value={joinCode}
+        class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 font-mono text-sm font-bold uppercase tracking-widest sm:w-36"
+      />
       <button
-        type="button"
-        class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-4 text-sm font-bold hover:bg-surface-2"
-        onclick={() => navigate("/")}
+        type="submit"
+        class="min-h-11 shrink-0 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 px-4 text-sm font-bold hover:bg-accent hover:text-accent-ink"
       >
-        ← All Games
+        Join
       </button>
-    </div>
+    </form>
   </header>
 
-  <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {#each RULE_HIGHLIGHTS as rule}
-      <article class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
-        <h2 class="font-display text-lg font-bold">{rule.title}</h2>
-        <p class="mt-2 text-xs leading-relaxed opacity-80">{rule.body}</p>
-      </article>
-    {/each}
-  </section>
+  {#if errorMsg}
+    <div class="rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 px-4 py-2.5 text-sm font-bold text-loss">
+      {errorMsg}
+    </div>
+  {/if}
 
-  <section class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-6 text-center">
-    <p class="font-display text-xl font-bold">Multiplayer Durable Object Lobby</p>
-    <p class="mx-auto mt-2 max-w-xl text-sm text-muted">
-      The pure engine and all custom rules are complete and verified (100/100 bot simulations pass).
-      Phase 2 wires real-time WebSocket rooms, shareable <code>#CODE</code> links, and lobby chat.
-    </p>
-  </section>
+  <!-- Mobile segmented tabs -->
+  <div class="grid grid-cols-3 gap-2 lg:hidden" role="tablist">
+    {#each [{ id: "rooms", label: `Rooms (${rooms.length})` }, { id: "create", label: "Create" }, { id: "chat", label: "Chat" }] as tab}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={mobileTab === tab.id}
+        class="min-h-11 rounded-[var(--radius-control)] border-2 text-xs font-bold transition-colors {mobileTab ===
+        tab.id
+          ? 'border-line-strong bg-accent text-accent-ink'
+          : 'border-line bg-surface text-foreground'}"
+        onclick={() => (mobileTab = tab.id as MobileTab)}
+      >
+        {tab.label}
+      </button>
+    {/each}
+  </div>
+
+  <!-- Main responsive grid -->
+  <div class="grid gap-6 lg:grid-cols-12">
+    <!-- Left column: Create Game + Open Rooms -->
+    <div class="space-y-6 lg:col-span-8">
+      <!-- Create Game Card -->
+      <section class="{mobileTab === 'create' ? 'block' : 'hidden'} lg:block">
+        <form
+          onsubmit={handleCreate}
+          class="retro-shadow space-y-5 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink sm:p-6"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-paper-rule pb-3">
+            <h2 class="font-display text-2xl font-bold">New Game</h2>
+            <div class="flex overflow-hidden rounded-[var(--radius-control)] border-2 border-paper-ink">
+              <button
+                type="button"
+                class="min-h-9 px-3 text-xs font-bold {!isPrivate ? 'bg-paper-ink text-paper' : 'bg-transparent'}"
+                onclick={() => (isPrivate = false)}
+              >
+                Open
+              </button>
+              <button
+                type="button"
+                class="min-h-9 px-3 text-xs font-bold {isPrivate ? 'bg-paper-ink text-paper' : 'bg-transparent'}"
+                onclick={() => (isPrivate = true)}
+              >
+                Private
+              </button>
+            </div>
+          </div>
+
+          <!-- Mode pills -->
+          <div>
+            <div class="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Mode</div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {#each MODES as m}
+                <button
+                  type="button"
+                  class="min-h-12 rounded-[var(--radius-control)] border-2 px-2 py-1.5 text-left transition-colors {mode ===
+                  m.id
+                    ? 'border-paper-ink bg-paper-ink text-paper'
+                    : 'border-paper-rule hover:border-paper-ink'}"
+                  onclick={() => (mode = m.id)}
+                >
+                  <div class="text-xs font-bold leading-tight">{m.label}</div>
+                  <div class="text-[10px] opacity-75">{m.hint}</div>
+                </button>
+              {/each}
+            </div>
+          </div>
+
+          <!-- Rule toggles -->
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
+              <span>Reroll Charges (⚡ max 1)</span>
+              <input type="checkbox" bind:checked={rerollChargesEnabled} class="h-4 w-4 accent-paper-ink" />
+            </label>
+            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
+              <span>+1 Level Set Bonus</span>
+              <input type="checkbox" bind:checked={setCompletionBonusEnabled} class="h-4 w-4 accent-paper-ink" />
+            </label>
+            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
+              <span>Logic 1 (No Set Needed)</span>
+              <input
+                type="checkbox"
+                checked={!requireFullSetToBuild}
+                onchange={(e) => (requireFullSetToBuild = !(e.currentTarget as HTMLInputElement).checked)}
+                class="h-4 w-4 accent-paper-ink"
+              />
+            </label>
+            <div class="flex min-h-12 items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
+              <span>Rent Tax</span>
+              <select
+                bind:value={rentTaxMode}
+                class="rounded border border-paper-ink bg-white px-2 py-1 text-xs font-bold text-paper-ink"
+              >
+                <option value="soft">Soft (15%→50%)</option>
+                <option value="off">Off (0%)</option>
+                <option value="harsh">Harsh (50%→99%)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Max players + CTA -->
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {#if mode !== "showdown" && mode !== "team2v2"}
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Seats</span>
+                {#each [2, 3, 4, 5] as n}
+                  <button
+                    type="button"
+                    class="h-10 w-10 rounded-[var(--radius-control)] border-2 font-mono text-sm font-bold {maxPlayers ===
+                    n
+                      ? 'border-paper-ink bg-paper-ink text-paper'
+                      : 'border-paper-rule'}"
+                    onclick={() => (maxPlayers = n)}
+                  >
+                    {n}
+                  </button>
+                {/each}
+              </div>
+            {:else}
+              <span class="font-mono text-xs font-bold opacity-75">
+                {mode === "showdown" ? "Fixed 3 players" : "Fixed 4 players (2v2)"}
+              </span>
+            {/if}
+
+            <button
+              type="submit"
+              disabled={creating}
+              class="min-h-12 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-6 text-sm font-bold text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
+            >
+              {creating ? "Creating…" : "Create Game →"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Open Rooms list -->
+      <section class="space-y-3 {mobileTab === 'rooms' ? 'block' : 'hidden'} lg:block">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-xl font-bold">Open Rooms</h2>
+          <span class="font-mono text-xs text-muted">{rooms.length} listed</span>
+        </div>
+
+        {#if rooms.length === 0}
+          <div class="rounded-[var(--radius-card)] border-2 border-dashed border-line-strong bg-surface p-8 text-center">
+            <p class="font-display text-lg font-bold">No open rooms yet</p>
+            <p class="mt-1 text-sm text-muted">
+              Create a table and invite friends with a <code>#CODE</code> link — or add AI bots inside!
+            </p>
+          </div>
+        {:else}
+          <div class="grid gap-3">
+            {#each rooms as room (room.code)}
+              <div class="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-line-strong bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="rounded bg-surface-2 px-2 py-0.5 font-mono text-xs font-extrabold tracking-widest">
+                      #{room.code}
+                    </span>
+                    <span class="rounded border border-line px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-muted">
+                      {room.mode}
+                    </span>
+                    <span class="font-mono text-xs font-bold text-muted tabular-nums">
+                      {room.playerCount}/{room.maxPlayers}
+                    </span>
+                  </div>
+                  <div class="text-sm font-semibold">
+                    Host: <span class="font-bold">{room.hostName}</span>
+                    <span class="ml-2 text-xs text-muted">
+                      {room.status === "lobby" ? "Waiting for players…" : "In progress (spectate)"}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-5 text-sm font-bold text-accent-ink hover:opacity-90"
+                  onclick={() => joinRoomByCode(room.code)}
+                >
+                  {room.status === "lobby" ? "Join" : "Watch"}
+                </button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    </div>
+
+    <!-- Right column: Lobby Chat -->
+    <aside class="lg:col-span-4 {mobileTab === 'chat' ? 'block' : 'hidden'} lg:block">
+      <div class="flex h-[28rem] flex-col rounded-[var(--radius-card)] border-2 border-line-strong bg-surface lg:h-[36rem]">
+        <div class="flex items-center justify-between border-b-2 border-line px-4 py-3">
+          <h2 class="font-display text-lg font-bold">Lobby Chat</h2>
+          <span class="font-mono text-[11px] font-bold text-muted">{onlineCount} online</span>
+        </div>
+
+        <div class="flex-1 space-y-2 overflow-y-auto px-4 py-3 text-sm">
+          {#if chat.length === 0}
+            <p class="py-8 text-center text-xs text-muted">Say hi to players in the lobby.</p>
+          {:else}
+            {#each chat as msg (msg.id)}
+              <div class="leading-snug">
+                <span class="font-bold text-accent">{msg.senderName}</span>
+                <span class="text-muted">: </span>
+                <span class="break-words">{msg.text}</span>
+              </div>
+            {/each}
+          {/if}
+        </div>
+
+        <form class="flex gap-2 border-t-2 border-line p-3" onsubmit={sendChat}>
+          <input
+            type="text"
+            maxlength="300"
+            placeholder="Message lobby…"
+            bind:value={chatInput}
+            class="min-h-11 min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-3 text-sm focus-visible:border-line-strong focus-visible:outline-none"
+          />
+          <button
+            type="submit"
+            class="min-h-11 shrink-0 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-4 text-sm font-bold text-accent-ink"
+          >
+            Send
+          </button>
+        </form>
+      </div>
+    </aside>
+  </div>
 </div>

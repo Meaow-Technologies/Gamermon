@@ -5,12 +5,14 @@
   import { loadSession } from "./lib/auth.svelte.js";
   import { applyPreferences } from "./lib/preferences.svelte.js";
   import { initRouter, router } from "./lib/router.svelte.js";
+  import DevSandboxPage from "./pages/DevSandboxPage.svelte";
   import HomePage from "./pages/HomePage.svelte";
   import InDevPage from "./pages/InDevPage.svelte";
   import LeaderboardPage from "./pages/LeaderboardPage.svelte";
   import MonopolyLobbyPage from "./pages/MonopolyLobbyPage.svelte";
   import NotFoundPage from "./pages/NotFoundPage.svelte";
   import ProfilePage from "./pages/ProfilePage.svelte";
+  import RoomPage from "./pages/RoomPage.svelte";
 
   $effect(() => {
     applyPreferences();
@@ -28,6 +30,11 @@
   });
 
   const matchedGame = $derived(matchedGameSlug ? getGameBySlug(matchedGameSlug) : undefined);
+
+  const playRoomCode = $derived.by(() => {
+    const match = router.path.match(/^\/games\/monopoly\/play\/([A-Za-z0-9]{6})\/?$/);
+    return match ? match[1]!.toUpperCase() : null;
+  });
 </script>
 
 <div class="flex min-h-screen flex-col bg-canvas text-foreground">
@@ -36,7 +43,9 @@
   <main class="flex-1">
     {#if router.path === "/"}
       <HomePage />
-    {:else if router.path === "/games/monopoly" || router.path.startsWith("/games/monopoly/play/")}
+    {:else if playRoomCode}
+      <RoomPage code={playRoomCode} />
+    {:else if router.path === "/games/monopoly"}
       <MonopolyLobbyPage />
     {:else if matchedGame && matchedGame.status === "in_development"}
       <InDevPage game={matchedGame} />
@@ -44,8 +53,9 @@
       <LeaderboardPage />
     {:else if router.path === "/profile"}
       <ProfilePage />
+    {:else if router.path === "/dev"}
+      <DevSandboxPage />
     {:else}
-      <!-- Includes stealth /dev -> standard 404 until server-gated allowlist is wired in Phase 2 -->
       <NotFoundPage />
     {/if}
   </main>

@@ -1,0 +1,248 @@
+<script lang="ts">
+  import type { ChatMessage, RoomState, ServerRoomMessage } from "@gamermon/shared";
+  import { auth, openAuthModal } from "../lib/auth.svelte.js";
+  import { navigate } from "../lib/router.svelte.js";
+  import { ManagedSocket } from "../lib/wsClient.svelte.js";
+
+  let { code }: { code: string } = $props();
+
+  let room = $state<RoomState | null>(null);
+  let viewerId = $state<string>("");
+  let isSpectator = $state(false);
+  let chat = $state<ChatMessage[]>([]);
+  let view = $state<unknown>(null);
+  let wsStatus = $state<"connecting" | "open" | "closed">("connecting");
+  let errorMsg = $state<string | null>(null);
+  let copied = $state(false);
+  let chatInput = $state("");
+  let botDiff = $state<"easy" | "normal" | "hard">("normal");
+
+  let socket: ManagedSocket<ServerRoomMessage> | null = null;
+  const isHost = $derived(Boolean(room && viewerId && room.hostId === viewerId));
+
+  $effect(() => {
+    if (!auth.loaded) return;
+    if (!auth.user) {
+      openAuthModal(`Pick a nickname or log in with Discord to enter room #${code}.`);
+      return;
+    }
+
+    socket = new ManagedSocket<ServerRoomMessage>({
+      path: `/ws/room/${code.toUpperCase()}`,
+      onStatus: (s) => (wsStatus = s),
+      onMessage: (msg) => {
+        if (msg.type === "snapshot") {
+          room = msg.room;
+          viewerId = msg.viewerId;
+          isSpectator = msg.isSpectator;
+          view = msg.view;
+          chat = msg.chat;
+          errorMsg = null;
+        } else if (msg.type === "events") {
+          room = msg.room;
+          view = msg.view;
+        } else if (msg.type === "chat_message") {
+          chat = [...chat.slice(-79), msg.message];
+        } else if (msg.type === "error") {
+          errorMsg = msg.message;
+        }
+      },
+    });
+    socket.connect();
+    return () => {
+      socket?.destroy();
+      socket = null;
+    };
+  });
+
+  function sendLobby(action: Record<string, unknown>): void {
+    errorMsg = null;
+    socket?.send({ type: "lobby_action", action });
+  }
+
+  function sendChat(e: SubmitEvent): void {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text) return;
+    if (socket?.send({ type: "chat", text })) {
+      chatInput = "";
+    }
+  }
+
+  async function copyInvite(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      copied = true;
+      setTimeout(() => (copied = false), 1800);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
+</script>
+
+<div class="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
+  <header class="flex flex-wrap items-center justify-between gap-3 border-b-2 border-line-strong pb-4">
+    <div>
+      <div class="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-widest text-muted">
+        <span class="rounded bg-surface-2 px-2 py-0.5 text-foreground">#{code.toUpperCase()}</span>
+        <span>{wsStatus}</span>
+        {#if room?.isDevSandbox}
+          <span class="rounded border border-loss px-2 py-0.5 text-loss">Sandbox</span>
+        {/if}
+      </div>
+      <h1 class="mt-1 font-display text-2xl font-bold sm:text-3xl">
+        {room ? `Monopoly · ${room.mode.toUpperCase()}` : "Joining Room…"}
+      </h1>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="min-h-10 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3.5 text-xs font-bold hover:bg-surface-2"
+        onclick={copyInvite}
+      >
+        {copied ? "Copied link!" : "Copy Invite Link"}
+      </button>
+      <button
+        type="button"
+        class="min-h-10 rounded-[var(--radius-control)] border-2 border-line px-3.5 text-xs font-bold hover:border-line-strong"
+        onclick={() => navigate("/games/monopoly")}
+      >
+        ← Lobby
+      </button>
+    </div>
+  </header>
+
+  {#if errorMsg}
+    <div class="rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 px-4 py-2.5 text-sm font-bold text-loss">
+      {errorMsg}
+    </div>
+  {/if}
+
+  {#if !room}
+    <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-10 text-center text-sm text-muted">
+      {auth.user ? `Connecting to room #${code.toUpperCase()}…` : "Sign in above to enter the room."}
+    </div>
+  {:else if room.status === "lobby"}
+    <div class="grid gap-6 lg:grid-cols-12">
+      <!-- Seats & Host Controls -->
+      <section class="space-y-4 lg:col-span-7">
+        <div class="retro-shadow space-y-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+          <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+            <h2 class="font-display text-xl font-bold">Seats ({room.seats.length}/{room.maxPlayers})</h2>
+            {#if isSpectator}
+              <span class="rounded border border-paper-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
+                Spectating
+              </span>
+            {/if}
+          </div>
+
+          <div class="grid gap-2">
+            {#each room.seats as seat (seat.id)}
+              <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/60 px-3.5 py-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span
+                    class="h-2.5 w-2.5 shrink-0 rounded-full {seat.connected ? 'bg-gain' : 'bg-paper-rule'}"
+                  ></span>
+                  <span class="truncate text-sm font-bold">{seat.name}</span>
+                  {#if seat.id === room.hostId}
+                    <span class="rounded bg-paper-ink px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-paper">
+                      Host
+                    </span>
+                  {/if}
+                  {#if seat.isBot}
+                    <span class="rounded border border-paper-ink px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase">
+                      BOT
+                    </span>
+                  {/if}
+                </div>
+                {#if isHost && seat.isBot}
+                  <button
+                    type="button"
+                    class="min-h-8 rounded border border-loss px-2.5 text-xs font-bold text-loss hover:bg-loss/10"
+                    onclick={() => sendLobby({ kind: "remove_bot", seatId: seat.id })}
+                  >
+                    Remove
+                  </button>
+                {/if}
+              </div>
+            {/each}
+          </div>
+
+          {#if isHost}
+            <div class="flex flex-col gap-3 border-t-2 border-paper-rule pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex gap-2">
+                <select
+                  aria-label="Bot difficulty"
+                  bind:value={botDiff}
+                  class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2.5 text-xs font-bold"
+                >
+                  <option value="easy">Easy Bot</option>
+                  <option value="normal">Normal Bot</option>
+                  <option value="hard">Hard Bot</option>
+                </select>
+                <button
+                  type="button"
+                  disabled={room.seats.length >= room.maxPlayers}
+                  class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink px-3.5 text-xs font-bold hover:bg-paper-rule/40 disabled:opacity-40"
+                  onclick={() => sendLobby({ kind: "add_bot", difficulty: botDiff })}
+                >
+                  + Add Bot
+                </button>
+              </div>
+              <button
+                type="button"
+                class="min-h-12 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-6 text-sm font-bold text-white hover:opacity-90"
+                onclick={() => sendLobby({ kind: "start_game" })}
+              >
+                Start Game →
+              </button>
+            </div>
+          {/if}
+        </div>
+      </section>
+
+      <!-- Room chat -->
+      <aside class="lg:col-span-5">
+        <div class="flex h-96 flex-col rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
+          <div class="border-b-2 border-line px-4 py-2.5 font-display text-base font-bold">Room Chat</div>
+          <div class="flex-1 space-y-2 overflow-y-auto px-4 py-3 text-sm">
+            {#each chat as msg (msg.id)}
+              <div class="leading-snug {msg.system ? 'font-mono text-xs italic text-muted' : ''}">
+                {#if !msg.system}
+                  <span class="font-bold text-accent">{msg.senderName}: </span>
+                {/if}
+                <span class="break-words">{msg.text}</span>
+              </div>
+            {/each}
+          </div>
+          <form class="flex gap-2 border-t-2 border-line p-3" onsubmit={sendChat}>
+            <input
+              type="text"
+              maxlength="300"
+              placeholder="Say something…"
+              bind:value={chatInput}
+              class="min-h-11 min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-3 text-sm"
+            />
+            <button
+              type="submit"
+              class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-4 text-sm font-bold text-accent-ink"
+            >
+              Send
+            </button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  {:else}
+    <!-- Active match placeholder — Phase 3 replaces this with the full 3-column interactive table! -->
+    <section class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-6 text-paper-ink">
+      <h2 class="font-display text-2xl font-bold">Match is live!</h2>
+      <p class="mt-2 text-sm opacity-80">
+        Authoritative Durable Object state is running with real-time WebSockets and alarm timers.
+        Phase 3 replaces this view with the full 3-column Monopoly board, paper deeds, right action rail, and all-new SVG art.
+      </p>
+      <pre class="mt-4 max-h-64 overflow-auto rounded border border-paper-rule bg-white/70 p-3 font-mono text-xs">{JSON.stringify(view, null, 2)}</pre>
+    </section>
+  {/if}
+</div>
