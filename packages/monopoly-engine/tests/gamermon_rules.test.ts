@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   acceptRoll,
+  acceptTrade,
   buildUpgrade,
+  buyProperty,
   CHANCE_CARDS,
   createChanceDeck,
   createCryptoRng,
@@ -14,6 +16,7 @@ import {
   getRentTaxRate,
   handleTimeout,
   mortgageProperty,
+  proposeTrade,
   resolveMysteryChoice,
   rollDice,
   sellBuilding,
@@ -301,5 +304,89 @@ describe("3-way Rent Tax presets", () => {
     }).rules;
     expect(getRentTaxRate(harsh, 61)).toBeCloseTo(0.5);
     expect(getRentTaxRate(harsh, 200)).toBeCloseTo(0.99);
+  });
+});
+
+describe("Color-set completion +1 level bonus (hardened)", () => {
+  it("awards +1 level to all unmortgaged properties on Buy completion (capped at Lv 5)", () => {
+    const state = createGame({
+      id: "set-bonus-buy",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(31),
+    });
+    // Supermarkets: Lidl (#1), Walmart (#3)
+    state.properties[1]!.ownerId = "p1";
+    state.properties[1]!.buildingLevel = 1;
+    state.phase = { kind: "buy_decision", playerId: "p1", position: 3, price: 600 };
+
+    const res = buyProperty(state, "p1", 1000, createSeededRng(32));
+    expect(res.ok).toBe(true);
+    expect(state.properties[1]!.buildingLevel).toBe(2); // 1 -> 2
+    expect(state.properties[3]!.buildingLevel).toBe(1); // 0 -> 1
+    expect(state.setBonusAwardedGroups).toContain("supermarkets");
+    expect(res.events.some((e) => e.type === "set_bonus_awarded")).toBe(true);
+  });
+
+  it("skips mortgaged properties and prevents sell/trade ping-pong double awards", () => {
+    const state = createGame({
+      id: "set-bonus-anti-exploit",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(33),
+    });
+    state.properties[1]!.ownerId = "p1";
+    state.properties[1]!.mortgaged = true; // must NOT receive building
+    state.properties[3]!.ownerId = "p2";
+    state.properties[5]!.ownerId = "p1"; // Visa ($2,000) to trade fairly for Walmart ($600)
+
+    const proposed = proposeTrade(
+      state,
+      "p1",
+      "p2",
+      { cash: 0, properties: [5] },
+      { cash: 1400, properties: [3] },
+      1000,
+    );
+    expect(proposed.ok).toBe(true);
+    const tradeId = state.pendingTrades[0]!.id;
+    const accepted = acceptTrade(state, "p2", tradeId, 1100);
+    expect(accepted.ok).toBe(true);
+    expect(state.properties[1]!.mortgaged).toBe(true);
+    expect(state.properties[1]!.buildingLevel).toBe(0); // invariant preserved!
+    expect(state.properties[3]!.buildingLevel).toBe(1); // Walmart unmortgaged -> +1!
+    expect(state.setBonusAwardedGroups).toContain("supermarkets");
+
+    // Attempt exploit: sell Walmart building, trade Walmart away, trade it back
+    expect(sellBuilding(state, "p1", 3, 1200).ok).toBe(true);
+    expect(state.properties[3]!.buildingLevel).toBe(0);
+    const p2 = proposeTrade(
+      state,
+      "p1",
+      "p2",
+      { cash: 0, properties: [3] },
+      { cash: 600, properties: [] },
+      1300,
+    );
+    expect(p2.ok).toBe(true);
+    expect(acceptTrade(state, "p2", state.pendingTrades[0]!.id, 1400).ok).toBe(true);
+    const p3 = proposeTrade(
+      state,
+      "p1",
+      "p2",
+      { cash: 600, properties: [] },
+      { cash: 0, properties: [3] },
+      1500,
+    );
+    expect(p3.ok).toBe(true);
+    expect(acceptTrade(state, "p2", state.pendingTrades[0]!.id, 1600).ok).toBe(true);
+    // Must NOT award a second time!
+    expect(state.properties[3]!.buildingLevel).toBe(0);
   });
 });

@@ -60,6 +60,7 @@ import type {
   InteractiveMysteryCardId,
   PlayerCreateInput,
   PlayerState,
+  PropertyGroupId,
   SpeedDieFace,
   TradeOfferSide,
 } from "./types.js";
@@ -212,6 +213,7 @@ export function createGame(options: CreateGameOptions): GameState {
     turnTimeoutCharged: false,
     diceBag: createDiceBag(rng),
     salaryEndAnnounced: false,
+    setBonusAwardedGroups: [],
   };
 
   emitEvent(
@@ -1370,6 +1372,48 @@ function sanitizeActiveAuction(state: GameState, nowMs: number, rng: Rng, events
   }
 }
 
+/**
+ * Awards a free one-time +1 level bonus to every unmortgaged property in `group`
+ * the FIRST time a player completes that buildable color set during a match.
+ * Guarded by `state.setBonusAwardedGroups` to prevent sell/trade ping-pong exploits.
+ */
+function maybeAwardSetCompletionBonus(
+  state: GameState,
+  playerId: string,
+  group: PropertyGroupId,
+  nowMs: number,
+  events: GameEvent[],
+): void {
+  if (!state.rules.setCompletionBonusEnabled) return;
+  const info = PROPERTY_GROUPS[group];
+  if (!info.buildable || info.buildCost === null) return;
+  if (state.setBonusAwardedGroups.includes(group)) return;
+  if (!ownsFullGroup(state.properties, playerId, group)) return;
+  const player = getPlayer(state, playerId);
+  if (!player || player.bankrupt) return;
+
+  state.setBonusAwardedGroups.push(group);
+  const upgraded: Array<{ position: number; name: string; buildingLevel: number }> = [];
+  for (const pos of info.positions) {
+    const prop = state.properties[pos]!;
+    if (prop.mortgaged || prop.buildingLevel >= 5) continue;
+    prop.buildingLevel = Math.min(5, prop.buildingLevel + 1) as 0 | 1 | 2 | 3 | 4 | 5;
+    upgraded.push({ position: pos, name: getCompany(pos).name, buildingLevel: prop.buildingLevel });
+  }
+  events.push(
+    emitEvent(
+      state,
+      nowMs,
+      "set_bonus_awarded",
+      upgraded.length > 0
+        ? `${player.name} completed ${info.name}! Free +1 level bonus awarded to ${upgraded.map((u) => `${u.name} (Lv ${u.buildingLevel})`).join(", ")}.`
+        : `${player.name} completed ${info.name}! (No eligible unmortgaged properties below Corporation for the bonus.)`,
+      player.id,
+      { group, upgraded },
+    ),
+  );
+}
+
 function finalizeAuction(
   state: GameState,
   auction: AuctionState,
@@ -1401,6 +1445,7 @@ function finalizeAuction(
             { position: auction.position, amount: auction.currentBid },
           ),
         );
+        maybeAwardSetCompletionBonus(state, winner.id, company.group, nowMs, events);
       } else {
         const paid = chargePayment(
           state,
@@ -1443,6 +1488,7 @@ function finalizeAuction(
               { position: auction.position, amount: auction.currentBid },
             ),
           );
+          maybeAwardSetCompletionBonus(state, winner.id, company.group, nowMs, events);
         }
       }
     }
@@ -1898,6 +1944,7 @@ export function buyProperty(
       { position: company.position, price: state.phase.price },
     ),
   ];
+  maybeAwardSetCompletionBonus(state, player.id, company.group, nowMs, events);
 
   // Resume the Mr. Monopoly bonus move for the same player, if this landing opened a decision.
   finishLandingOrRunM1(state, player, state.lastRoll?.total ?? 0, nowMs, rng, events, 0);
@@ -2731,7 +2778,7 @@ export function acceptTrade(
   }
 
   state.pendingTrades.splice(idx, 1);
-  return ok([
+  const events: GameEvent[] = [
     emitEvent(
       state,
       nowMs,
@@ -2740,7 +2787,12 @@ export function acceptTrade(
       to.id,
       { tradeId, fromPlayerId: from.id, offer: trade.offer, request: trade.request },
     ),
-  ]);
+  ];
+  const toGroups = new Set(trade.offer.properties.map((pos) => getCompany(pos).group));
+  const fromGroups = new Set(trade.request.properties.map((pos) => getCompany(pos).group));
+  for (const g of toGroups) maybeAwardSetCompletionBonus(state, to.id, g, nowMs, events);
+  for (const g of fromGroups) maybeAwardSetCompletionBonus(state, from.id, g, nowMs, events);
+  return ok(events);
 }
 
 /** Declines a pending trade offer. */
@@ -2881,6 +2933,7 @@ function resumeAfterDebt(
       prop.buildingLevel = 0;
       prop.mortgaged = false;
       prop.mortgageRoundsLeft = null;
+      maybeAwardSetCompletionBonus(state, debtor.id, getCompany(onResolved.position).group, nowMs, events);
       if (onResolved.queuedAuctions && onResolved.queuedAuctions.length > 0) {
         state.auctionQueue = [...onResolved.queuedAuctions, ...state.auctionQueue];
       }

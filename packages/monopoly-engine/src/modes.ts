@@ -28,6 +28,7 @@ export interface CustomRulesOverrides {
   rerollChargesEnabled?: boolean;
   rentTaxMode?: RentTaxMode;
   sharedCashGiftAmount?: number;
+  setCompletionBonusEnabled?: boolean;
 }
 
 /** Returns the rent tax curve for each 3-way preset. */
@@ -100,6 +101,7 @@ const SHARED_AUCTION_AND_ECONOMY_DEFAULTS = {
   rerollChargesEnabled: true,
   rerollDecisionSeconds: 6,
   sharedCashGiftAmount: 2000,
+  setCompletionBonusEnabled: true,
 } as const;
 
 export function createRulesConfig(
@@ -266,6 +268,8 @@ export function createRulesConfig(
         requireFullSetToBuild: custom?.requireFullSetToBuild ?? base.requireFullSetToBuild,
         rerollChargesEnabled: custom?.rerollChargesEnabled ?? base.rerollChargesEnabled,
         sharedCashGiftAmount: custom?.sharedCashGiftAmount ?? base.sharedCashGiftAmount,
+        setCompletionBonusEnabled:
+          custom?.setCompletionBonusEnabled ?? base.setCompletionBonusEnabled,
       };
     }
   }

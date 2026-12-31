@@ -164,6 +164,8 @@ export interface RulesConfig {
   rentTaxMode: RentTaxMode;
   /** Cash awarded to drawer and chosen player on the Shared Cash Gift Mystery card. */
   sharedCashGiftAmount: number;
+  /** Award a free one-time +1 level to all unmortgaged properties when a color set is first completed. */
+  setCompletionBonusEnabled: boolean;
   /** Whether the match enforces standard trade fairness (diff <= 50% of larger side, ratio <= 2x). */
   enforceTradeBalance: boolean;
 }
@@ -437,6 +439,7 @@ export type GameEventType =
   | "reroll_skipped"
   | "mystery_choice_resolved"
   | "mystery_no_target"
+  | "set_bonus_awarded"
   | "info";
 
 export interface GameEvent {
@@ -502,6 +505,8 @@ export interface GameState {
   diceBag: Array<[number, number]>;
   /** True once the "GO salary ended" Reroll Charge cutoff event has been emitted. */
   salaryEndAnnounced: boolean;
+  /** Color groups that have already received the one-time +1 level completion bonus this match. */
+  setBonusAwardedGroups: PropertyGroupId[];
 }
 
 export interface ActionResult {
