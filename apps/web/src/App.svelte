@@ -2,7 +2,7 @@
   import { getGameBySlug } from "@gamermon/shared";
   import AuthModal from "./components/AuthModal.svelte";
   import Navbar from "./components/Navbar.svelte";
-  import { loadSession } from "./lib/auth.svelte.js";
+  import { loadSession, openAuthModal } from "./lib/auth.svelte.js";
   import { applyPreferences } from "./lib/preferences.svelte.js";
   import { initRouter, router } from "./lib/router.svelte.js";
   import DevSandboxPage from "./pages/DevSandboxPage.svelte";
@@ -20,6 +20,11 @@
 
   $effect(() => {
     const cleanup = initRouter();
+    const authError = new URLSearchParams(window.location.search).get("authError");
+    if (authError) {
+      openAuthModal(`Sign-in could not be completed (${authError.replace(/_/g, " ")}). Please try again or continue as Guest.`);
+      window.history.replaceState({}, "", window.location.pathname);
+    }
     void loadSession();
     return cleanup;
   });

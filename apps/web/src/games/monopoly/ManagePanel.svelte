@@ -1,0 +1,191 @@
+<script lang="ts">
+  import { getCompany, getMaxBuildLevel, getUnmortgageCost, type PropertyState, type RulesConfig } from "@gamermon/monopoly-engine";
+  import { fmtCash, getSectorVar } from "./art/boardData.js";
+
+  type ManageTab = "build" | "sell" | "mortgage" | "unmortgage";
+
+  let {
+    initialTab = "build",
+    viewerId,
+    properties,
+    rules,
+    upgradablePositions,
+    sellablePositions,
+    mortgageablePositions,
+    unmortgageablePositions,
+    onAction,
+    onClose,
+  }: {
+    initialTab?: ManageTab;
+    viewerId: string;
+    properties: Record<number, PropertyState>;
+    rules: RulesConfig;
+    upgradablePositions: number[];
+    sellablePositions: number[];
+    mortgageablePositions: number[];
+    unmortgageablePositions: number[];
+    onAction: (action: Record<string, unknown>) => void;
+    onClose: () => void;
+  } = $props();
+
+  let tab = $state<ManageTab>("build");
+  $effect(() => {
+    tab = initialTab;
+  });
+
+  const activeMortgages = $derived(
+    Object.values(properties)
+      .filter((p) => p.ownerId === viewerId && p.mortgaged)
+      .sort((a, b) => (a.mortgageRoundsLeft ?? 99) - (b.mortgageRoundsLeft ?? 99)),
+  );
+</script>
+
+<div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+  <div class="flex items-center justify-between border-b-2 border-paper-rule px-3.5 py-2.5">
+    <h3 class="font-display text-lg font-bold leading-tight">Manage Portfolio</h3>
+    <button
+      type="button"
+      class="flex h-8 w-8 items-center justify-center rounded border-2 border-paper-rule text-xs font-bold hover:border-paper-ink"
+      onclick={onClose}
+    >
+      ✕
+    </button>
+  </div>
+
+  <div class="grid grid-cols-4 gap-1 border-b border-paper-rule bg-paper-rule/20 p-1.5 text-[11px] font-bold">
+    {#each [
+      { id: "build", label: `Build (${upgradablePositions.length})` },
+      { id: "sell", label: `Sell (${sellablePositions.length})` },
+      { id: "mortgage", label: `Mort (${mortgageablePositions.length})` },
+      { id: "unmortgage", label: `Redeem (${activeMortgages.length})` },
+    ] as t}
+      <button
+        type="button"
+        class="min-h-8 rounded-[var(--radius-control)] border transition-colors {tab === t.id
+          ? 'border-paper-ink bg-paper-ink text-paper'
+          : 'border-transparent hover:border-paper-rule'}"
+        onclick={() => (tab = t.id as ManageTab)}
+      >
+        {t.label}
+      </button>
+    {/each}
+  </div>
+
+  <div class="flex-1 space-y-2 overflow-y-auto p-3 text-xs">
+    {#if tab === "build"}
+      {#if upgradablePositions.length === 0}
+        <p class="py-6 text-center opacity-75">
+          Nothing upgradable right now. Build before rolling; Logic 1 caps solo tiles at Lv 2, 2/3 at Lv 3, full set at Corp.
+        </p>
+      {:else}
+        {#each upgradablePositions as pos}
+          {@const c = getCompany(pos)}
+          {@const p = properties[pos]!}
+          {@const cap = getMaxBuildLevel(properties, viewerId, c.group, rules)}
+          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 font-bold">
+                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
+                <span class="truncate">{c.name}</span>
+              </div>
+              <div class="font-mono text-[10px] opacity-75">
+                Lv {p.buildingLevel} → {p.buildingLevel + 1 === 5 ? "Corp" : `Lv ${p.buildingLevel + 1}`} (cap {cap === 5 ? "C" : cap})
+              </div>
+            </div>
+            <button
+              type="button"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-gain px-3 font-mono text-[11px] font-bold text-white"
+              onclick={() => onAction({ kind: "build", position: pos })}
+            >
+              +{fmtCash(c.buildCost ?? 0)}
+            </button>
+          </div>
+        {/each}
+      {/if}
+    {:else if tab === "sell"}
+      {#if sellablePositions.length === 0}
+        <p class="py-6 text-center opacity-75">No buildings available to sell right now.</p>
+      {:else}
+        {#each sellablePositions as pos}
+          {@const c = getCompany(pos)}
+          {@const p = properties[pos]!}
+          {@const refund = Math.floor((c.buildCost ?? 0) * rules.buildingSellBackRatio)}
+          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 font-bold">
+                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
+                <span class="truncate">{c.name}</span>
+              </div>
+              <div class="font-mono text-[10px] opacity-75">
+                Current: {p.buildingLevel === 5 ? "Corp" : `Lv ${p.buildingLevel}`} · Refund {Math.round(rules.buildingSellBackRatio * 100)}%
+              </div>
+            </div>
+            <button
+              type="button"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-white px-3 font-mono text-[11px] font-bold"
+              onclick={() => onAction({ kind: "sell", position: pos })}
+            >
+              Sell +{fmtCash(refund)}
+            </button>
+          </div>
+        {/each}
+      {/if}
+    {:else if tab === "mortgage"}
+      {#if mortgageablePositions.length === 0}
+        <p class="py-6 text-center opacity-75">No unmortgaged bare companies available to mortgage.</p>
+      {:else}
+        {#each mortgageablePositions as pos}
+          {@const c = getCompany(pos)}
+          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 font-bold">
+                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
+                <span class="truncate">{c.name}</span>
+              </div>
+              <div class="font-mono text-[10px] opacity-75">
+                {rules.mortgageDurationRounds}r to redeem · breaks set double rent
+              </div>
+            </div>
+            <button
+              type="button"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-amber-300 px-3 font-mono text-[11px] font-bold"
+              onclick={() => onAction({ kind: "mortgage", position: pos })}
+            >
+              +{fmtCash(c.mortgageValue)}
+            </button>
+          </div>
+        {/each}
+      {/if}
+    {:else}
+      {#if activeMortgages.length === 0}
+        <p class="py-6 text-center opacity-75">You have no mortgaged properties.</p>
+      {:else}
+        {#each activeMortgages as prop}
+          {@const c = getCompany(prop.position)}
+          {@const cost = getUnmortgageCost(c)}
+          {@const canRedeem = unmortgageablePositions.includes(prop.position)}
+          {@const urgent = (prop.mortgageRoundsLeft ?? 99) <= 2}
+          <div class="flex items-center justify-between gap-2 rounded border-2 bg-white/70 p-2 {urgent ? 'border-loss' : 'border-paper-rule'}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 font-bold">
+                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
+                <span class="truncate">{c.name}</span>
+              </div>
+              <div class="font-mono text-[10px] font-bold {urgent ? 'text-loss' : 'opacity-75'}">
+                {prop.mortgageRoundsLeft ?? 0} round(s) left before auction
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={!canRedeem}
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-accent px-3 font-mono text-[11px] font-bold text-accent-ink disabled:opacity-40"
+              onclick={() => onAction({ kind: "unmortgage", position: prop.position })}
+            >
+              Pay {fmtCash(cost)}
+            </button>
+          </div>
+        {/each}
+      {/if}
+    {/if}
+  </div>
+</div>

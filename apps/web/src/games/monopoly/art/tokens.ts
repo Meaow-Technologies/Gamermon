@@ -1,0 +1,25 @@
+/**
+ * Original Gamermon player seat tokens — 5 distinct shapes & high-contrast colors
+ * so ownership is always readable with or without color perception.
+ */
+export interface SeatTokenStyle {
+  index: number;
+  label: string;
+  glyph: string;
+  color: string;
+  ink: string;
+  shape: "circle" | "diamond" | "hex" | "triangle" | "square";
+}
+
+export const SEAT_TOKENS: readonly SeatTokenStyle[] = [
+  { index: 0, label: "Seat 1", glyph: "◆", color: "#e11d48", ink: "#ffffff", shape: "diamond" },
+  { index: 1, label: "Seat 2", glyph: "★", color: "#2563eb", ink: "#ffffff", shape: "circle" },
+  { index: 2, label: "Seat 3", glyph: "⬡", color: "#10b981", ink: "#052e16", shape: "hex" },
+  { index: 3, label: "Seat 4", glyph: "▲", color: "#f59e0b", ink: "#1c1917", shape: "triangle" },
+  { index: 4, label: "Seat 5", glyph: "■", color: "#9333ea", ink: "#ffffff", shape: "square" },
+];
+
+export function getSeatToken(index: number): SeatTokenStyle {
+  const safe = Math.abs(index) % SEAT_TOKENS.length;
+  return SEAT_TOKENS[safe]!;
+}
