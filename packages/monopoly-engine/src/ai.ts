@@ -179,7 +179,7 @@ function handleBotDebt(
     return payDebt(state, player.id, nowMs, rng);
   }
 
-  // 1. Mortgage bare unmortgaged properties without buildings first (cheaper liquidity)
+  // 1. Mortgage bare unmortgaged properties without buildings first, protecting complete color sets!
   const mortgageCandidates = Object.values(state.properties)
     .filter((p) => {
       if (p.ownerId !== player.id || p.mortgaged) return false;
@@ -189,7 +189,14 @@ function handleBotDebt(
         ? !groupHasBuildings(state.properties, c.group)
         : !ownerGroupHasBuildings(state.properties, player.id, c.group);
     })
-    .sort((a, b) => getCompany(a.position).price - getCompany(b.position).price);
+    .sort((a, b) => {
+      const ca = getCompany(a.position);
+      const cb = getCompany(b.position);
+      const aSet = ownsFullGroup(state.properties, player.id, ca.group) ? 1 : 0;
+      const bSet = ownsFullGroup(state.properties, player.id, cb.group) ? 1 : 0;
+      if (aSet !== bSet) return aSet - bSet; // sacrifice non-monopoly tiles before breaking a full set
+      return ca.price - cb.price;
+    });
 
   if (mortgageCandidates.length > 0) {
     const res = mortgageProperty(state, player.id, mortgageCandidates[0]!.position, nowMs);

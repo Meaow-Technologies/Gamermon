@@ -242,6 +242,7 @@ export type ServerRoomMessage =
       viewerId: string;
       isSpectator: boolean;
       view: unknown;
+      events?: unknown[];
       chat: ChatMessage[];
     }
   | {

@@ -15,6 +15,7 @@ import type { MonopolyMatchDelta } from "../stats/achievements.js";
 import { finalizeMonopolyMatch } from "../stats/store.js";
 
 const MAX_CHAT_HISTORY = 80;
+const MAX_EVENT_HISTORY = 80;
 
 interface SocketMeta {
   userId: string;
@@ -48,6 +49,7 @@ export class GameRoomDO extends DurableObject<Env> {
   private fastTimers = false;
   private serverSeq = 0;
   private chat: ChatMessage[] = [];
+  private eventLog: unknown[] = [];
   private loaded = false;
   private botSeq = 1;
   private matchId = "";
@@ -62,6 +64,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.fastTimers = (await this.ctx.storage.get<boolean>("fastTimers")) ?? false;
     this.serverSeq = (await this.ctx.storage.get<number>("serverSeq")) ?? 0;
     this.chat = (await this.ctx.storage.get<ChatMessage[]>("chat")) ?? [];
+    this.eventLog = (await this.ctx.storage.get<unknown[]>("eventLog")) ?? [];
     this.botSeq = (await this.ctx.storage.get<number>("botSeq")) ?? 1;
     this.matchId = (await this.ctx.storage.get<string>("matchId")) ?? "";
     this.matchStartedAtMs = (await this.ctx.storage.get<number>("matchStartedAtMs")) ?? 0;
@@ -77,6 +80,7 @@ export class GameRoomDO extends DurableObject<Env> {
       fastTimers: this.fastTimers,
       serverSeq: this.serverSeq,
       chat: this.chat.slice(-MAX_CHAT_HISTORY),
+      eventLog: this.eventLog.slice(-MAX_EVENT_HISTORY),
       botSeq: this.botSeq,
       matchId: this.matchId,
       matchStartedAtMs: this.matchStartedAtMs,
@@ -106,6 +110,9 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private recordMatchEvents(events: unknown[]): void {
+    if (events.length > 0) {
+      this.eventLog = [...this.eventLog, ...events].slice(-MAX_EVENT_HISTORY);
+    }
     if (!this.room || this.room.isDevSandbox || !this.gameState) return;
     for (const raw of events) {
       const ev = raw as GameEvent;
@@ -194,15 +201,16 @@ export class GameRoomDO extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(safeNext);
   }
 
-  private buildSnapshotFor(viewerId: string, isSpectator: boolean): ServerRoomMessage {
+  private buildSnapshotFor(viewerId: string, isSpectator: boolean, nowMs = Date.now()): ServerRoomMessage {
     return {
       type: "snapshot",
       serverSeq: this.serverSeq,
-      serverTimeMs: Date.now(),
+      serverTimeMs: nowMs,
       room: this.room!,
       viewerId,
       isSpectator,
-      view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId) : null,
+      view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId, nowMs) : null,
+      events: this.eventLog.slice(-MAX_EVENT_HISTORY),
       chat: this.chat.slice(-MAX_CHAT_HISTORY),
     };
   }
@@ -226,7 +234,7 @@ export class GameRoomDO extends DurableObject<Env> {
     for (const ws of sockets) {
       const meta = ws.deserializeAttachment() as SocketMeta | null;
       if (!meta) continue;
-      const view = this.gameState ? monopolyAdapter.projectView(this.gameState, meta.userId) : null;
+      const view = this.gameState ? monopolyAdapter.projectView(this.gameState, meta.userId, now) : null;
       const msg: ServerRoomMessage = events
         ? {
             type: "events",
@@ -236,7 +244,7 @@ export class GameRoomDO extends DurableObject<Env> {
             room: this.room,
             view,
           }
-        : this.buildSnapshotFor(meta.userId, meta.isSpectator);
+        : this.buildSnapshotFor(meta.userId, meta.isSpectator, now);
       try {
         ws.send(JSON.stringify(msg));
       } catch {
@@ -318,6 +326,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchStartedAtMs = nowMs;
     this.statsPersisted = false;
     this.playerDeltas = {};
+    this.eventLog = [];
     this.serverSeq += 1;
     return { ok: true };
   }

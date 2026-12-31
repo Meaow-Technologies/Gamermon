@@ -214,7 +214,11 @@ authRoutes.get("/discord/callback", async (c) => {
   }
 
   const discordUser = (await userRes.json()) as DiscordUserResponse;
-  const rawHandle = (discordUser.global_name ?? discordUser.username).trim().slice(0, 20) || "Player";
+  const rawHandle =
+    (discordUser.global_name ?? discordUser.username)
+      .replace(/[\x00-\x1f\x7f]/g, "")
+      .trim()
+      .slice(0, 20) || "Player";
   const avatarUrl = discordUser.avatar
     ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=128`
     : null;

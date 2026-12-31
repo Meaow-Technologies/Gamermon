@@ -40,13 +40,17 @@ function generateRoomCode(): string {
 
 const app = new Hono<{ Bindings: Env }>();
 
-// Baseline HTTP security headers for API responses.
+// Baseline HTTP security headers + no-store caching for private/auth/dev API responses.
 app.use("*", async (c, next) => {
   await next();
   if (c.res.status !== 101) {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "strict-origin-when-cross-origin");
     c.header("X-Frame-Options", "DENY");
+    const p = new URL(c.req.url).pathname;
+    if (p.startsWith("/api/auth") || p.startsWith("/api/profile") || p.startsWith("/api/dev")) {
+      c.header("Cache-Control", "no-store");
+    }
   }
 });
 
