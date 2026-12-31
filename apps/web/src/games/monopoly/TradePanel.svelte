@@ -9,6 +9,7 @@
     pendingTrades,
     offerProps = $bindable<number[]>([]),
     requestProps = $bindable<number[]>([]),
+    targetId = $bindable(""),
     onAction,
     onClose,
   }: {
@@ -18,13 +19,13 @@
     pendingTrades: TradeOffer[];
     offerProps?: number[];
     requestProps?: number[];
+    targetId?: string;
     onAction: (action: Record<string, unknown>) => void;
     onClose: () => void;
   } = $props();
 
   let tab = $state<"build" | "offers">("build");
   const opponents = $derived(players.filter((p) => p.id !== viewerId && !p.bankrupt));
-  let targetId = $state("");
   let offerCash = $state(0);
   let requestCash = $state(0);
 

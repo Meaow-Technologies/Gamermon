@@ -38,6 +38,15 @@
   let casinoPicks = $state<number[]>([3]);
   let customBid = $state<number>(0);
 
+  // Keep customBid initialized above the current bid whenever an auction updates.
+  $effect(() => {
+    if (phase.kind === "auction") {
+      const minInc = Math.min(...phase.increments);
+      const minNext = phase.hasBid ? phase.currentBid + minInc : phase.openingBid;
+      if (customBid < minNext) customBid = minNext;
+    }
+  });
+
   function toggleCasinoPick(n: number): void {
     if (casinoPicks.includes(n)) {
       if (casinoPicks.length > 1) casinoPicks = casinoPicks.filter((x) => x !== n);
@@ -113,7 +122,15 @@
           <DiceFace value={phase.roll.speedDie} speed size={46} />
         {/if}
       </div>
-      <h3 class="font-display text-xl font-bold">Rolled {phase.roll.total}!</h3>
+      <h3 class="font-display text-xl font-bold">
+        {#if phase.isJailRoll}
+          {phase.roll.isDoubles
+            ? `Doubles (${phase.roll.die1}+${phase.roll.die2})!`
+            : `Rolled ${phase.roll.die1}+${phase.roll.die2} (No Doubles)`}
+        {:else}
+          Rolled {phase.roll.total}!
+        {/if}
+      </h3>
       {#if isActor}
         <div class="grid grid-cols-2 gap-2">
           <button
@@ -121,7 +138,11 @@
             class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-3 text-sm font-bold text-white"
             onclick={() => onAction({ kind: "accept_roll" })}
           >
-            Move ({phase.roll.total})
+            {#if phase.isJailRoll}
+              {phase.roll.isDoubles ? "Escape!" : "Keep (Stay)"}
+            {:else}
+              Move ({phase.roll.total})
+            {/if}
           </button>
           <button
             type="button"
@@ -222,14 +243,16 @@
         <div class="flex gap-1.5">
           <input
             type="number"
-            min={phase.currentBid + 2}
+            min={phase.hasBid ? phase.currentBid + Math.min(...phase.increments) : phase.openingBid}
+            max={me?.cash ?? 0}
             bind:value={customBid}
             placeholder="Custom $"
             class="min-h-9 min-w-0 flex-1 rounded border-2 border-paper-ink bg-white px-2 font-mono text-xs tabular-nums"
           />
           <button
             type="button"
-            class="min-h-9 rounded border-2 border-paper-ink bg-accent px-3 text-xs font-bold text-accent-ink"
+            disabled={Number(customBid) < (phase.hasBid ? phase.currentBid + Math.min(...phase.increments) : phase.openingBid) || Number(customBid) > (me?.cash ?? 0)}
+            class="min-h-9 rounded border-2 border-paper-ink bg-accent px-3 text-xs font-bold text-accent-ink disabled:opacity-40"
             onclick={() => onAction({ kind: "auction_bid", amount: Number(customBid) })}
           >
             Bid
@@ -268,10 +291,12 @@
         {/each}
       </div>
       {#if isActor}
+        {@const me = gs.players.find((p) => p.id === viewerId)}
         <div class="grid grid-cols-2 gap-2">
           <button
             type="button"
-            class="min-h-11 rounded border-2 border-paper-ink bg-purple-700 text-sm font-bold text-white"
+            disabled={(me?.cash ?? 0) < phase.betAmount}
+            class="min-h-11 rounded border-2 border-paper-ink bg-purple-700 text-sm font-bold text-white disabled:opacity-40"
             onclick={() => onAction({ kind: "casino_play", picks: casinoPicks })}
           >
             Play {fmtCash(phase.betAmount)}

@@ -82,6 +82,7 @@
   let sfxEnabled = $state(true);
   let offerProps = $state<number[]>([]);
   let requestProps = $state<number[]>([]);
+  let tradeTargetId = $state("");
 
   // Sandbox form state
   let sbCardId = $state("shared_cash_gift");
@@ -97,7 +98,7 @@
     return () => clearInterval(id);
   });
 
-  // Mirror "● Your turn!" into browser tab title + chime once on turn start
+  // Mirror "● Your turn!" into browser tab title + chime once on turn start; restore on unmount.
   let lastTurnId = "";
   $effect(() => {
     if (typeof document === "undefined") return;
@@ -108,19 +109,21 @@
       }
     }
     lastTurnId = `${gs.round}-${projected.currentPlayerId}-${gs.phase.kind}`;
+    return () => {
+      document.title = "Gamermon — Multiplayer Board & Party Games";
+    };
   });
 
-  // Auto-surface urgent phases (auction, reroll_decision, mystery_choice, debt)
-  const isUrgentPhase = $derived(
-    gs.phase.kind === "auction" ||
-      gs.phase.kind === "reroll_decision" ||
-      gs.phase.kind === "mystery_choice" ||
-      gs.phase.kind === "debt",
-  );
+  // Auto-surface urgent phases ONCE when entering them (never slam shut deeds/rules opened mid-auction!).
+  let lastUrgentKey = "";
   $effect(() => {
-    if (isUrgentPhase && overlay.kind !== "manage" && gs.phase.kind !== "debt") {
+    const kind = gs.phase.kind;
+    const isUrgent = kind === "auction" || kind === "reroll_decision" || kind === "mystery_choice";
+    const key = isUrgent ? `${gs.round}-${kind}-${projected.currentPlayerId}` : "";
+    if (isUrgent && key !== lastUrgentKey) {
       overlay = { kind: "none" };
     }
+    lastUrgentKey = key;
   });
 
   // Live sound cues on latest game events
@@ -168,8 +171,14 @@
   });
 
   function openOverlay(next: CenterOverlay): void {
-    overlay = overlay.kind === next.kind && next.kind !== "deed" && next.kind !== "manage" ? { kind: "none" } : next;
-    mobileSheetOpen = true;
+    const same = overlay.kind === next.kind && next.kind !== "deed" && next.kind !== "manage";
+    if (same && mobileSheetOpen) {
+      overlay = { kind: "none" };
+      mobileSheetOpen = false;
+      return;
+    }
+    overlay = same ? { kind: "none" } : next;
+    mobileSheetOpen = !same;
   }
 
   function handleTileClick(pos: number): void {
@@ -183,7 +192,7 @@
       onAction({ kind: "triple_choice", position: pos });
       return;
     }
-    // 3. Click-board-to-trade when Trade Builder is open!
+    // 3. Click-board-to-trade when Trade Builder is open (auto-switches target opponent cleanly!)
     if (overlay.kind === "trade") {
       const prop = gs.properties[pos];
       if (prop?.ownerId === viewerId) {
@@ -191,7 +200,15 @@
         return;
       }
       if (prop?.ownerId && prop.ownerId !== viewerId) {
-        requestProps = requestProps.includes(pos) ? requestProps.filter((x) => x !== pos) : [...requestProps, pos];
+        if (tradeTargetId && tradeTargetId !== prop.ownerId) {
+          tradeTargetId = prop.ownerId;
+          requestProps = [pos];
+        } else {
+          tradeTargetId = prop.ownerId;
+          requestProps = requestProps.includes(pos)
+            ? requestProps.filter((x) => x !== pos)
+            : [...requestProps, pos];
+        }
         return;
       }
     }
@@ -271,6 +288,19 @@
         </div>
       {/each}
     </div>
+
+    <!-- Mobile pause vote alert + compact utility bar -->
+    {#if gs.pauseVote}
+      <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-amber-400 bg-amber-100 px-3 py-1.5 text-xs font-bold text-paper-ink lg:hidden">
+        <span>Pause vote ({gs.pauseVote.approvals.length} approved)</span>
+        {#if !isSpectator && !gs.pauseVote.approvals.includes(viewerId)}
+          <div class="flex gap-1.5">
+            <button type="button" class="min-h-8 rounded bg-gain px-2.5 text-white" onclick={() => onAction({ kind: "vote_pause", approve: true })}>Yes</button>
+            <button type="button" class="min-h-8 rounded bg-loss px-2.5 text-white" onclick={() => onAction({ kind: "vote_pause", approve: false })}>No</button>
+          </div>
+        {/if}
+      </div>
+    {/if}
 
     <!-- Desktop economy & utility controls -->
     <div class="hidden space-y-2 lg:block">
@@ -416,9 +446,19 @@
                 pendingTrades={gs.pendingTrades}
                 bind:offerProps
                 bind:requestProps
+                bind:targetId={tradeTargetId}
                 {onAction}
                 onClose={() => (overlay = { kind: "none" })}
               />
+            {:else if overlay.kind === "surrender"}
+              <div class="flex h-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
+                <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
+                <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
+                <div class="flex gap-2">
+                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); overlay = { kind: "none" }; }}>Confirm Surrender</button>
+                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>Cancel</button>
+                </div>
+              </div>
             {:else if overlay.kind === "rules"}
               <RulesPanel rules={gs.rules} onClose={() => (overlay = { kind: "none" })} />
             {:else if overlay.kind === "log"}
@@ -431,15 +471,6 @@
                   {#each events.slice(-40).reverse() as ev (ev.seq)}
                     <div class="border-b border-paper-rule/50 pb-1">{ev.message}</div>
                   {/each}
-                </div>
-              </div>
-            {:else if overlay.kind === "surrender"}
-              <div class="flex h-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
-                <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
-                <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
-                <div class="flex gap-2">
-                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); overlay = { kind: "none" }; }}>Confirm Surrender</button>
-                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>Cancel</button>
                 </div>
               </div>
             {:else if overlay.kind === "sandbox" && room.isDevSandbox}
@@ -677,17 +708,40 @@
           pendingTrades={gs.pendingTrades}
           bind:offerProps
           bind:requestProps
+          bind:targetId={tradeTargetId}
           {onAction}
           onClose={() => (mobileSheetOpen = false)}
         />
+      {:else if overlay.kind === "surrender"}
+        <div class="flex h-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
+          <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
+          <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
+          <div class="flex gap-2">
+            <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); overlay = { kind: "none" }; mobileSheetOpen = false; }}>Confirm Surrender</button>
+            <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={() => (mobileSheetOpen = false)}>Cancel</button>
+          </div>
+        </div>
       {:else if overlay.kind === "rules"}
         <RulesPanel rules={gs.rules} onClose={() => (mobileSheetOpen = false)} />
       {:else if overlay.kind === "log"}
         <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
           <div class="flex items-center justify-between border-b-2 border-paper-rule px-3.5 py-2.5">
             <h3 class="font-display text-lg font-bold">Chat &amp; Log</h3>
-            <button type="button" class="h-8 w-8 rounded border-2 border-paper-rule text-xs font-bold" onclick={() => (mobileSheetOpen = false)}>✕</button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="min-h-8 rounded border border-paper-rule px-2 text-[10px] font-bold" onclick={() => setEdition(prefs.edition === "modern" ? "vintage" : "modern")}>{prefs.edition === "vintage" ? "90s" : "Mod"}</button>
+              <button type="button" class="min-h-8 rounded border border-paper-rule px-2 text-[10px] font-bold" onclick={() => (sfxEnabled = !sfxEnabled)}>{sfxEnabled ? "SFX" : "Mute"}</button>
+              <button type="button" class="min-h-8 rounded border border-paper-rule px-2 text-[10px] font-bold" onclick={() => (overlay = { kind: "rules" })}>Rules</button>
+              <button type="button" class="h-8 w-8 rounded border-2 border-paper-rule text-xs font-bold" onclick={() => (mobileSheetOpen = false)}>✕</button>
+            </div>
           </div>
+          {#if !isSpectator && me && !me.bankrupt && gs.phase.kind !== "game_over"}
+            <div class="flex gap-2 border-b border-paper-rule bg-paper-rule/20 px-3 py-1.5">
+              {#if !gs.paused}
+                <button type="button" class="min-h-8 flex-1 rounded border border-paper-ink bg-white text-[11px] font-bold" onclick={() => onAction({ kind: "request_pause" })}>⏸ Pause</button>
+              {/if}
+              <button type="button" class="min-h-8 flex-1 rounded border border-loss bg-loss/10 text-[11px] font-bold text-loss" onclick={() => (overlay = { kind: "surrender" })}>Surrender</button>
+            </div>
+          {/if}
           <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-xs">
             {#each events.slice(-20).reverse() as ev (ev.seq)}
               <div class="border-b border-paper-rule/40 pb-1">{ev.message}</div>

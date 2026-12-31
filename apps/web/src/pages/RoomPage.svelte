@@ -49,6 +49,11 @@
       return;
     }
 
+    room = null;
+    view = null;
+    events = [];
+    chat = [];
+    errorMsg = null;
     socket = new ManagedSocket<ServerRoomMessage>({
       path: `/ws/room/${code.toUpperCase()}`,
       onStatus: (s) => (wsStatus = s),
