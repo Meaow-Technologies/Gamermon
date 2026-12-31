@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Hono } from "hono";
 import { GAME_REGISTRY } from "@gamermon/shared";
+import { authRoutes, isDiscordConfigured } from "./auth/routes.js";
 
 export interface Env {
   ASSETS: Fetcher;
@@ -36,16 +37,26 @@ export class GameRoomDO extends DurableObject<Env> {
 
 const app = new Hono<{ Bindings: Env }>();
 
+// Baseline HTTP security headers for API responses.
+app.use("*", async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  c.header("X-Frame-Options", "DENY");
+});
+
 app.get("/api/health", (c) =>
   c.json({
     ok: true,
     platform: "Gamermon",
     games: GAME_REGISTRY.map((g) => ({ id: g.id, status: g.status })),
-    discordConfigured: Boolean(c.env.DISCORD_CLIENT_ID && c.env.DISCORD_CLIENT_SECRET),
+    discordConfigured: isDiscordConfigured(c.env),
   }),
 );
 
-// Phase 0 stealth guard: /api/dev/* and /ws/dev/* always return 404 until allowlist auth is wired in Phase 2.
+app.route("/api/auth", authRoutes);
+
+// Stealth guard: /api/dev/* and /ws/dev/* always return 404 until allowlist auth is wired in Phase 2.
 app.all("/api/dev/*", (c) => c.notFound());
 app.all("/api/dev", (c) => c.notFound());
 app.all("/ws/dev/*", (c) => c.notFound());
