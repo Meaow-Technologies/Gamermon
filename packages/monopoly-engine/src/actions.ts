@@ -1611,8 +1611,8 @@ export function rollDice(
     ),
   );
 
-  // If Reroll Charges are enabled and player holds one, offer a snappy push-your-luck decision.
-  if (state.rules.rerollChargesEnabled && player.rerollCharges > 0) {
+  // If Reroll Charges are enabled, player holds one, and this is NOT a timeout auto-roll, offer a snappy push-your-luck decision.
+  if (state.rules.rerollChargesEnabled && player.rerollCharges > 0 && !state.turnTimeoutCharged) {
     state.phase = {
       kind: "reroll_decision",
       playerId: player.id,
@@ -2349,10 +2349,11 @@ export function sellBuilding(
   if (prop.ownerId !== playerId) return fail("You do not own this company.");
   if (prop.buildingLevel === 0) return fail(`${space.name} has no buildings to sell.`);
 
-  if (state.rules.buildEvenly) {
-    const groupLevels = PROPERTY_GROUPS[space.group].positions.map(
-      (pos) => state.properties[pos]!.buildingLevel,
-    );
+  const fullOwned = ownsFullGroup(state.properties, playerId, space.group);
+  if (state.rules.buildEvenly && (state.rules.requireFullSetToBuild || fullOwned)) {
+    const groupLevels = PROPERTY_GROUPS[space.group].positions
+      .filter((pos) => state.properties[pos]?.ownerId === playerId)
+      .map((pos) => state.properties[pos]!.buildingLevel);
     const maxLevel = Math.max(...groupLevels);
     if (prop.buildingLevel < maxLevel) {
       return fail("Even building is enabled: sell from the highest-level company in the group first.");
@@ -3348,8 +3349,13 @@ export function handleTimeout(
   }
 
   if (state.paused) return ok(events);
-  // A pause vote freezes the turn clock; only an auction/debt deadline keeps running during it.
-  if (state.pauseVote && state.phase.kind !== "auction" && state.phase.kind !== "debt") {
+  // A pause vote freezes the turn clock; auction/debt/reroll_decision deadlines keep running during it.
+  if (
+    state.pauseVote &&
+    state.phase.kind !== "auction" &&
+    state.phase.kind !== "debt" &&
+    state.phase.kind !== "reroll_decision"
+  ) {
     return ok(events);
   }
 

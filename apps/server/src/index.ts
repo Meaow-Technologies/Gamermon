@@ -45,9 +45,11 @@ app.get("/api/health", (c) =>
   }),
 );
 
-// Phase 0 stealth guard: /api/dev/* always returns 404 until allowlist auth is wired in Phase 2.
+// Phase 0 stealth guard: /api/dev/* and /ws/dev/* always return 404 until allowlist auth is wired in Phase 2.
 app.all("/api/dev/*", (c) => c.notFound());
 app.all("/api/dev", (c) => c.notFound());
+app.all("/ws/dev/*", (c) => c.notFound());
+app.all("/ws/dev", (c) => c.notFound());
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

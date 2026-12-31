@@ -16,6 +16,7 @@ import {
   mortgageProperty,
   resolveMysteryChoice,
   rollDice,
+  sellBuilding,
   STANDARD_CHANCE_IDS,
   useRerollCharge,
 } from "../src/index.js";
@@ -73,6 +74,42 @@ describe("Gamermon Logic 1 building rule", () => {
     // Switch turn to Bob and verify he can mortgage his own bare Walmart
     state.currentPlayerIndex = 1;
     expect(mortgageProperty(state, "p2", 3).ok).toBe(true);
+  });
+
+  it("lets a player sell their own building even if a rival owns a higher-level property in the same sector", () => {
+    const state = createGame({
+      id: "logic1-sell-isolation",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(21),
+    });
+    state.properties[26]!.ownerId = "p1"; // Amazon
+    state.properties[26]!.buildingLevel = 1;
+    state.properties[27]!.ownerId = "p2"; // AliExpress
+    state.properties[27]!.buildingLevel = 3; // boosted higher by Mystery card
+
+    expect(sellBuilding(state, "p1", 26).ok).toBe(true);
+    expect(state.properties[26]!.buildingLevel).toBe(0);
+  });
+
+  it("skips reroll_decision prompt when rollDice is triggered by a turn timeout", () => {
+    const state = createGame({
+      id: "reroll-timeout-skip",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      nowMs: 0,
+      rng: createSeededRng(22),
+    });
+    state.players[0]!.rerollCharges = 1;
+    handleTimeout(state, state.rules.turnTimerSeconds * 1000 + 1000, createSeededRng(23));
+    expect(state.phase.kind).not.toBe("reroll_decision");
+    expect(state.players[0]!.rerollCharges).toBe(1); // unused charge preserved
   });
 });
 
