@@ -1,0 +1,35 @@
+{
+  "name": "gamermon",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Open-source multiplayer board and party game platform by Meaow Technologies, powered by Bun, Svelte 5, Tailwind CSS v4, and Cloudflare Workers + Durable Objects.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Meaow Technologies",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Meaow-Technologies/Gamermon.git"
+  },
+  "homepage": "https://github.com/Meaow-Technologies/Gamermon#readme",
+  "bugs": {
+    "url": "https://github.com/Meaow-Technologies/Gamermon/issues"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "bun --filter @gamermon/web dev",
+    "dev:server": "bun --filter @gamermon/server dev",
+    "typecheck": "bun --filter '*' typecheck",
+    "build": "bun --filter '*' build",
+    "test": "bun --filter @gamermon/monopoly-engine test && bun --filter @gamermon/shared test",
+    "simulate": "bun --filter @gamermon/monopoly-engine simulate",
+    "deploy": "bun --filter @gamermon/web build && bun --filter @gamermon/server deploy"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.15",
+    "typescript": "^5.7.3",
+    "vitest": "^3.1.1"
+  }
+}

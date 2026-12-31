@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+/*
+ * Gamermon Design Tokens — inspired by crisp editorial board-game UI.
+ * All original tokens, supporting:
+ *   1) Global UI theme: data-theme="dark" | "light"
+ *   2) Monopoly board edition: data-edition="modern" | "vintage" (90s vibrant retro!)
+ */
+
+@theme {
+  --font-display: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-card: 0.25rem;
+  --radius-control: 0.1875rem;
+
+  --color-canvas: var(--gm-canvas);
+  --color-surface: var(--gm-surface);
+  --color-surface-2: var(--gm-surface-2);
+  --color-foreground: var(--gm-foreground);
+  --color-muted: var(--gm-muted);
+  --color-line: var(--gm-line);
+  --color-line-strong: var(--gm-line-strong);
+  --color-accent: var(--gm-accent);
+  --color-accent-ink: var(--gm-accent-ink);
+  --color-paper: var(--gm-paper);
+  --color-paper-ink: var(--gm-paper-ink);
+  --color-paper-rule: var(--gm-paper-rule);
+  --color-gain: var(--gm-gain);
+  --color-loss: var(--gm-loss);
+}
+
+/* Light UI theme */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --gm-canvas: #f2f1f8;
+  --gm-surface: #ffffff;
+  --gm-surface-2: #eceaf5;
+  --gm-foreground: #14161f;
+  --gm-muted: #565b6e;
+  --gm-line: #dad7e6;
+  --gm-line-strong: #232636;
+  --gm-accent: #1d4ed8;
+  --gm-accent-ink: #ffffff;
+  --gm-paper: #fffdf7;
+  --gm-paper-ink: #1b1d24;
+  --gm-paper-rule: #d5cfbe;
+  --gm-gain: #15803d;
+  --gm-loss: #b91c1c;
+}
+
+/* Dark UI theme (default) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --gm-canvas: #0e1019;
+  --gm-surface: #151926;
+  --gm-surface-2: #1d2334;
+  --gm-foreground: #edf0f7;
+  --gm-muted: #98a2b8;
+  --gm-line: #283148;
+  --gm-line-strong: #465373;
+  --gm-accent: #38bdf8;
+  --gm-accent-ink: #0b1220;
+  --gm-paper: #f7f2e6;
+  --gm-paper-ink: #191b22;
+  --gm-paper-rule: #cfc6b2;
+  --gm-gain: #1f6f43;
+  --gm-loss: #b3261e;
+}
+
+/* Monopoly Board Edition 1 — Modern (sleek editorial board) */
+[data-edition="modern"] {
+  --board-outer: #101828;
+  --board-cavity: #111827;
+  --tile-bg: #f8fafc;
+  --tile-ink: #111827;
+  --tile-border: #cbd5e1;
+  --sector-supermarkets: #92400e;
+  --sector-apparel: #0ea5e9;
+  --sector-cafes: #db2777;
+  --sector-social: #f97316;
+  --sector-airlines: #dc2626;
+  --sector-marketplaces: #eab308;
+  --sector-automotive: #16a34a;
+  --sector-technology: #1d4ed8;
+  --sector-finance: #334155;
+  --sector-industry: #475569;
+  --dice-face: #fbf8f1;
+  --dice-pip: #14161f;
+  --dice-speed: #4f46e5;
+}
+
+/* Monopoly Board Edition 2 — Vintage (90s Vibrant Retro Pop!) */
+[data-edition="vintage"] {
+  --board-outer: #1f1635;
+  --board-cavity: #2a1d47;
+  --tile-bg: #fff3d6;
+  --tile-ink: #1d1233;
+  --tile-border: #1d1233;
+  --sector-supermarkets: #c2591a;
+  --sector-apparel: #00c2d1;
+  --sector-cafes: #ff3e9d;
+  --sector-social: #ff8c1a;
+  --sector-airlines: #ff2e4c;
+  --sector-marketplaces: #ffd60a;
+  --sector-automotive: #00d68f;
+  --sector-technology: #3b5bff;
+  --sector-finance: #6f42c1;
+  --sector-industry: #00a896;
+  --dice-face: #fff0a6;
+  --dice-pip: #1d1233;
+  --dice-speed: #ff3e9d;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

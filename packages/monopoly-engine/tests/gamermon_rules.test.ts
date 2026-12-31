@@ -1,0 +1,268 @@
+import { describe, expect, it } from "vitest";
+import {
+  acceptRoll,
+  buildUpgrade,
+  CHANCE_CARDS,
+  createChanceDeck,
+  createCryptoRng,
+  createDiceBag,
+  createGame,
+  createSeededRng,
+  DICE_BAG_RESHUFFLE_AT,
+  drawHybrid2d6,
+  getMaxBuildLevel,
+  getRentTaxRate,
+  handleTimeout,
+  mortgageProperty,
+  resolveMysteryChoice,
+  rollDice,
+  STANDARD_CHANCE_IDS,
+  useRerollCharge,
+} from "../src/index.js";
+
+describe("Gamermon Logic 1 building rule", () => {
+  it("allows building up to Lv 2 on a solo property, Lv 3 on 2/3, and Lv 5 on full set", () => {
+    const state = createGame({
+      id: "logic1",
+      mode: "custom",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      customRules: { oneBuildPerGroupPerTurn: false },
+      rng: createSeededRng(1),
+    });
+
+    // Amazon (#26), AliExpress (#27), eBay (#29) = Marketplaces (3-tile group)
+    state.properties[26]!.ownerId = "p1";
+    expect(getMaxBuildLevel(state.properties, "p1", "marketplaces", state.rules)).toBe(2);
+
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(true);
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(true);
+    expect(state.properties[26]!.buildingLevel).toBe(2);
+    // Blocked at Lv 2 until owning a 2nd company
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(false);
+
+    // Own 2 of 3 -> unlocks Lv 3
+    state.properties[27]!.ownerId = "p1";
+    expect(getMaxBuildLevel(state.properties, "p1", "marketplaces", state.rules)).toBe(3);
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(true);
+    expect(state.properties[26]!.buildingLevel).toBe(3);
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(false);
+
+    // Own all 3 -> unlocks Corporation (Lv 5) and enforces even building
+    state.properties[29]!.ownerId = "p1";
+    expect(getMaxBuildLevel(state.properties, "p1", "marketplaces", state.rules)).toBe(5);
+    expect(buildUpgrade(state, "p1", 26).ok).toBe(false); // must level up 27 & 29 first
+  });
+
+  it("lets another player mortgage their bare property even if rival built in same sector", () => {
+    const state = createGame({
+      id: "logic1-mort",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(2),
+    });
+    state.properties[1]!.ownerId = "p1"; // Lidl
+    state.properties[3]!.ownerId = "p2"; // Walmart
+    expect(buildUpgrade(state, "p1", 1).ok).toBe(true);
+
+    // Switch turn to Bob and verify he can mortgage his own bare Walmart
+    state.currentPlayerIndex = 1;
+    expect(mortgageProperty(state, "p2", 3).ok).toBe(true);
+  });
+});
+
+describe("Gamermon 23-card Mystery deck & 5 custom cards", () => {
+  it("trims duplicate Birthday & Investment Matures cards and adds 5 custom cards", () => {
+    expect(STANDARD_CHANCE_IDS).toHaveLength(23);
+    const deck = createChanceDeck(false, createSeededRng(7));
+    expect(deck).toHaveLength(23);
+    const showdownDeck = createChanceDeck(true, createSeededRng(7));
+    expect(showdownDeck).toHaveLength(24);
+    expect("birthday" in CHANCE_CARDS).toBe(false);
+    expect("investment_matures" in CHANCE_CARDS).toBe(false);
+    expect("shared_cash_gift" in CHANCE_CARDS).toBe(true);
+    expect("self_level_up" in CHANCE_CARDS).toBe(true);
+    expect("opponent_level_up" in CHANCE_CARDS).toBe(true);
+    expect("self_demolition" in CHANCE_CARDS).toBe(true);
+    expect("opponent_demolition" in CHANCE_CARDS).toBe(true);
+  });
+
+  it("bypasses Logic 1 cap on free Level Up Mystery cards (up to Lv 5 Corp)", () => {
+    const state = createGame({
+      id: "mystery-lvl",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(3),
+    });
+    state.properties[26]!.ownerId = "p1";
+    state.properties[26]!.buildingLevel = 2; // already at Logic 1 solo cap
+    state.phase = {
+      kind: "mystery_choice",
+      playerId: "p1",
+      cardId: "self_level_up",
+      eligiblePlayerIds: [],
+      eligiblePositions: [26],
+      diceTotal: 7,
+    };
+
+    const res = resolveMysteryChoice(state, "p1", { position: 26 }, 1000, createSeededRng(4));
+    expect(res.ok).toBe(true);
+    expect(state.properties[26]!.buildingLevel).toBe(3); // bypassed Logic 1 cap!
+  });
+
+  it("emits luck no-op message when no opponent has built property for demolition", () => {
+    const state = createGame({
+      id: "mystery-noop",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(5),
+    });
+    // Force drawer to land on Chance (#2) with opponent_demolition on top of deck
+    state.chanceDeck = ["opponent_demolition"];
+    state.properties[1]!.ownerId = "p2"; // bare property, level 0
+    state.players[0]!.position = 0;
+    state.rules.rerollChargesEnabled = false;
+    // Put >12 pairs in bag with [1, 1] on top so drawHybrid2d6 pops [1, 1] without reshuffling.
+    state.diceBag = [...Array.from({ length: 13 }, () => [3, 4] as [number, number]), [1, 1]];
+    const rng = { next: () => 0.1 }; // draws from bag
+    const res = rollDice(state, "p1", 1000, rng);
+    expect(res.ok).toBe(true);
+    const noop = res.events.find((e) => e.type === "mystery_no_target");
+    expect(noop?.message).toContain("Blame your luck!");
+    const drawn = res.events.find((e) => e.type === "chance_drawn");
+    expect(drawn?.data?.reveal).toBe(true);
+  });
+
+  it("awards Shared Cash Gift to both drawer and chosen player", () => {
+    const state = createGame({
+      id: "mystery-gift",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      rng: createSeededRng(9),
+    });
+    const beforeA = state.players[0]!.cash;
+    const beforeB = state.players[1]!.cash;
+    state.phase = {
+      kind: "mystery_choice",
+      playerId: "p1",
+      cardId: "shared_cash_gift",
+      eligiblePlayerIds: ["p2"],
+      eligiblePositions: [],
+      diceTotal: 6,
+    };
+    const res = resolveMysteryChoice(state, "p1", { targetPlayerId: "p2" }, 1000, createSeededRng(9));
+    expect(res.ok).toBe(true);
+    expect(state.players[0]!.cash).toBe(beforeA + 2000);
+    expect(state.players[1]!.cash).toBe(beforeB + 2000);
+  });
+});
+
+describe("Hybrid Fate Dice & Reroll Charges", () => {
+  it("supports crypto RNG and reshuffles bag early at <= 12 remaining", () => {
+    const cryptoRng = createCryptoRng();
+    const val = cryptoRng.next();
+    expect(val).toBeGreaterThanOrEqual(0);
+    expect(val).toBeLessThan(1);
+
+    const bag = createDiceBag(createSeededRng(42)).slice(0, DICE_BAG_RESHUFFLE_AT);
+    const drawn = drawHybrid2d6(bag, { next: () => 0.1 }); // force bag path
+    expect(drawn.fromBag).toBe(true);
+    expect(drawn.bag.length).toBe(35); // reshuffled to 36 then popped 1
+  });
+
+  it("offers reroll_decision when holding a charge and keeps unused charge after timeout/salary end", () => {
+    const state = createGame({
+      id: "reroll",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      nowMs: 0,
+      rng: createSeededRng(11),
+    });
+    state.players[0]!.rerollCharges = 1;
+    const rollRes = rollDice(state, "p1", 1000, createSeededRng(12));
+    expect(rollRes.ok).toBe(true);
+    expect(state.phase.kind).toBe("reroll_decision");
+
+    // Accepting keeps the charge untouched
+    const keepRes = acceptRoll(state, "p1", 2000, createSeededRng(12));
+    expect(keepRes.ok).toBe(true);
+    expect(state.players[0]!.rerollCharges).toBe(1);
+
+    // Using consumes the charge
+    state.currentPlayerIndex = 0;
+    state.phase = { kind: "pre_roll" };
+    rollDice(state, "p1", 3000, createSeededRng(13));
+    expect(state.phase.kind).toBe("reroll_decision");
+    const rerollRes = useRerollCharge(state, "p1", 4000, createSeededRng(14));
+    expect(rerollRes.ok).toBe(true);
+    expect(state.players[0]!.rerollCharges).toBe(0);
+
+    // Auto-timeout during reroll_decision accepts without charging a timeout strike
+    state.players[0]!.rerollCharges = 1;
+    state.currentPlayerIndex = 0;
+    state.phase = { kind: "pre_roll" };
+    rollDice(state, "p1", 5000, createSeededRng(15));
+    expect(state.phase.kind).toBe("reroll_decision");
+    handleTimeout(state, 5000 + state.rules.rerollDecisionSeconds * 1000 + 100, createSeededRng(16));
+    expect(state.phase.kind).not.toBe("reroll_decision");
+    expect(state.players[0]!.consecutiveTimeouts).toBe(0);
+    expect(state.players[0]!.rerollCharges).toBe(1);
+  });
+});
+
+describe("3-way Rent Tax presets", () => {
+  it("supports soft (default), off, and harsh presets", () => {
+    const soft = createGame({
+      id: "t-soft",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "A" },
+        { id: "p2", name: "B" },
+      ],
+    }).rules;
+    expect(soft.rentTaxMode).toBe("soft");
+    expect(getRentTaxRate(soft, 59)).toBe(0);
+    expect(getRentTaxRate(soft, 60)).toBeCloseTo(0.15);
+    expect(getRentTaxRate(soft, 200)).toBeCloseTo(0.5); // capped at 50%
+
+    const off = createGame({
+      id: "t-off",
+      mode: "custom",
+      customRules: { rentTaxMode: "off" },
+      players: [
+        { id: "p1", name: "A" },
+        { id: "p2", name: "B" },
+      ],
+    }).rules;
+    expect(getRentTaxRate(off, 500)).toBe(0);
+
+    const harsh = createGame({
+      id: "t-harsh",
+      mode: "custom",
+      customRules: { rentTaxMode: "harsh" },
+      players: [
+        { id: "p1", name: "A" },
+        { id: "p2", name: "B" },
+      ],
+    }).rules;
+    expect(getRentTaxRate(harsh, 61)).toBeCloseTo(0.5);
+    expect(getRentTaxRate(harsh, 200)).toBeCloseTo(0.99);
+  });
+});

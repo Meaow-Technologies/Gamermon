@@ -1,0 +1,22 @@
+# Gamermon — Local & Production Secrets Template
+# Copy to `apps/server/.dev.vars` for local Wrangler development.
+# For production, set these with `bunx wrangler secret put <NAME>`.
+# NEVER commit `.dev.vars` or real credentials!
+
+# Base URL of the deployed site (used for OAuth redirects and cookies)
+APP_ORIGIN=http://localhost:5173
+
+# Session signing secret (generate a long random string, e.g. `openssl rand -hex 32`)
+SESSION_SECRET=replace-with-a-long-random-secret
+
+# Discord OAuth2 credentials (https://discord.com/developers/applications)
+# Leave blank until ready; guest nickname login works without these.
+DISCORD_CLIENT_ID=your-discord-client-id
+DISCORD_CLIENT_SECRET=your-discord-client-secret
+DISCORD_REDIRECT_URI=http://localhost:8787/api/auth/discord/callback
+
+# Secret /dev testing console access (returns 404 to everyone else)
+# Comma-separated Discord user IDs or internal player IDs allowed to access /dev
+DEV_ACCESS_IDS=
+# Optional local/guest passphrase token for accessing /dev before Discord OAuth is set up
+DEV_ACCESS_TOKEN=

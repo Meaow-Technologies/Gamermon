@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.output/
+.vite/
+.turbo/
+*.tsbuildinfo
+
+# Cloudflare / Wrangler
+.wrangler/
+.mf/
+worker-configuration.d.ts
+
+# Secrets & local environment (keep only *.example tracked)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+.git-credentials
+
+# Local reference folder (never committed or bundled)
+Example/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Test / coverage / logs
+coverage/
+*.log
+npm-debug.log*
+bun.lockb
