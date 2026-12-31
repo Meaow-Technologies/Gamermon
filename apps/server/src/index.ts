@@ -10,6 +10,7 @@ import { getSessionUserById } from "./auth/store.js";
 import { isDevAuthorized } from "./dev/auth.js";
 import { GameRoomDO } from "./durable-objects/GameRoomDO.js";
 import { LobbyDirectoryDO } from "./durable-objects/LobbyDirectoryDO.js";
+import { getFullPlayerProfile, getLeaderboardEntries } from "./stats/store.js";
 
 export { GameRoomDO, LobbyDirectoryDO };
 
@@ -59,6 +60,30 @@ app.get("/api/health", (c) =>
 );
 
 app.route("/api/auth", authRoutes);
+
+// Live unified cross-game profile (requires session)
+app.get("/api/profile", async (c) => {
+  const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  if (!playerId) return c.json({ error: "Not authenticated." }, 401);
+  const profile = await getFullPlayerProfile(c.env.DB, playerId);
+  if (!profile) return c.json({ error: "Profile not found." }, 404);
+  return c.json(profile);
+});
+
+// Live leaderboard (Global XP or per-game Monopoly)
+app.get("/api/leaderboard", async (c) => {
+  const scopeParam = c.req.query("game");
+  const sortParam = c.req.query("sort");
+  const scope: "global" | "monopoly" = scopeParam === "monopoly" ? "monopoly" : "global";
+  const sort: "xp" | "wins" | "net_worth" =
+    sortParam === "wins" || sortParam === "net_worth" ? sortParam : "xp";
+  try {
+    const entries = await getLeaderboardEntries(c.env.DB, scope, sort);
+    return c.json({ scope, sort, entries });
+  } catch {
+    return c.json({ scope, sort, entries: [] });
+  }
+});
 
 // Open room list from LobbyDirectoryDO
 app.get("/api/rooms", async (c) => {
