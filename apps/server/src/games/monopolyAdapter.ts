@@ -134,39 +134,24 @@ export const monopolyAdapter: GameAdapter<
   gameId: "monopoly",
 
   createInitialState(roomId, players, rules, nowMs, rng) {
-    // Pass Gamermon toggles via custom mode whenever non-default or explicit custom mode is used
-    const needsCustom =
-      rules.mode === "custom" ||
-      rules.customRules !== undefined ||
-      rules.rerollChargesEnabled !== true ||
-      rules.rentTaxMode !== "soft" ||
-      rules.requireFullSetToBuild !== false ||
-      rules.setCompletionBonusEnabled !== true;
-
-    const effectiveMode: GameMode = needsCustom ? "custom" : rules.mode;
-    const baseMode =
-      rules.customRules?.baseMode ??
-      (rules.mode === "speed" || rules.mode === "showdown" ? "speed" : "classic");
-
+    // Preserve exact game mode (showdown deal/fieldDestruction, team2v2 seating, etc.)
+    // while cleanly overlaying Gamermon toggles!
     return createGame({
       id: roomId,
-      mode: effectiveMode,
+      mode: rules.mode,
       players: players.map((p) => ({
         id: p.id,
         name: p.name,
         isBot: p.isBot,
         botDifficulty: p.isBot ? (p.botDifficulty ?? "normal") : undefined,
       })),
-      customRules: needsCustom
-        ? {
-            ...rules.customRules,
-            baseMode,
-            rerollChargesEnabled: rules.rerollChargesEnabled,
-            rentTaxMode: rules.rentTaxMode,
-            requireFullSetToBuild: rules.requireFullSetToBuild,
-            setCompletionBonusEnabled: rules.setCompletionBonusEnabled,
-          }
-        : undefined,
+      customRules: {
+        ...rules.customRules,
+        rerollChargesEnabled: rules.rerollChargesEnabled,
+        rentTaxMode: rules.rentTaxMode,
+        requireFullSetToBuild: rules.requireFullSetToBuild,
+        setCompletionBonusEnabled: rules.setCompletionBonusEnabled,
+      },
       nowMs,
       rng,
     });
@@ -278,10 +263,9 @@ export const monopolyAdapter: GameAdapter<
     return { ok: res.ok, error: res.error, state, events: res.events };
   },
 
-  projectView(state, viewerId) {
+  projectView(state, viewerId, nowMs = Date.now()) {
     // Strip internal shuffled decks/diceBag so clients can never peek or count cards.
     const { diceBag: _bag, chanceDeck, chanceDiscard, ...publicState } = state;
-    const nowMs = Date.now();
     const isTurnPhase =
       state.phase.kind === "pre_roll" ||
       state.phase.kind === "jail_turn" ||

@@ -108,9 +108,35 @@ export function createRulesConfig(
   mode: GameMode,
   custom?: CustomRulesOverrides,
 ): RulesConfig {
+  const applyGamermonToggles = (base: RulesConfig): RulesConfig => {
+    const rentTaxMode: RentTaxMode = custom?.rentTaxMode ?? base.rentTaxMode;
+    const taxPreset = getRentTaxPresetConfig(rentTaxMode, base.baseMode);
+    const rentTaxStartMinutes =
+      rentTaxMode === "off"
+        ? taxPreset.rentTaxStartMinutes
+        : clamp(
+            Math.max(custom?.rentTaxStartMinutes ?? taxPreset.rentTaxStartMinutes, base.salaryStopMinutes),
+            10,
+            150,
+          );
+    return {
+      ...base,
+      ...taxPreset,
+      rentTaxStartMinutes,
+      requireFullSetToBuild: custom?.requireFullSetToBuild ?? base.requireFullSetToBuild,
+      rerollChargesEnabled: custom?.rerollChargesEnabled ?? base.rerollChargesEnabled,
+      sharedCashGiftAmount: custom?.sharedCashGiftAmount ?? base.sharedCashGiftAmount,
+      setCompletionBonusEnabled: custom?.setCompletionBonusEnabled ?? base.setCompletionBonusEnabled,
+      turnTimerSeconds:
+        custom?.turnTimerSeconds !== undefined
+          ? clampStep(custom.turnTimerSeconds, 30, 120, 15)
+          : base.turnTimerSeconds,
+    };
+  };
+
   switch (mode) {
     case "classic":
-      return {
+      return applyGamermonToggles({
         ...SHARED_AUCTION_AND_ECONOMY_DEFAULTS,
         mode: "classic",
         baseMode: "classic",
@@ -131,10 +157,10 @@ export function createRulesConfig(
         dealBoardAtStart: false,
         teamMode: false,
         enforceTradeBalance: true,
-      };
+      });
 
     case "speed":
-      return {
+      return applyGamermonToggles({
         ...SHARED_AUCTION_AND_ECONOMY_DEFAULTS,
         mode: "speed",
         baseMode: "speed",
@@ -155,10 +181,10 @@ export function createRulesConfig(
         dealBoardAtStart: false,
         teamMode: false,
         enforceTradeBalance: true,
-      };
+      });
 
     case "showdown":
-      return {
+      return applyGamermonToggles({
         ...SHARED_AUCTION_AND_ECONOMY_DEFAULTS,
         mode: "showdown",
         baseMode: "speed",
@@ -179,10 +205,10 @@ export function createRulesConfig(
         dealBoardAtStart: true,
         teamMode: false,
         enforceTradeBalance: true,
-      };
+      });
 
     case "team2v2":
-      return {
+      return applyGamermonToggles({
         ...SHARED_AUCTION_AND_ECONOMY_DEFAULTS,
         mode: "team2v2",
         baseMode: "classic",
@@ -203,7 +229,7 @@ export function createRulesConfig(
         dealBoardAtStart: false,
         teamMode: true,
         enforceTradeBalance: true,
-      };
+      });
 
     case "custom": {
       const baseMode = custom?.baseMode ?? "classic";

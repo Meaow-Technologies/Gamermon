@@ -85,13 +85,17 @@ export class GameRoomDO extends DurableObject<Env> {
       isPrivate: this.room.isPrivate,
       createdAtMs: this.room.createdAtMs,
     };
-    const stub = this.env.LOBBY_DIRECTORY.get(this.env.LOBBY_DIRECTORY.idFromName("global"));
-    const path = this.room.status === "ended" ? "https://internal/remove" : "https://internal/upsert";
-    await stub.fetch(path, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(this.room.status === "ended" ? { code: this.room.code } : summary),
-    });
+    try {
+      const stub = this.env.LOBBY_DIRECTORY.get(this.env.LOBBY_DIRECTORY.idFromName("global"));
+      const path = this.room.status === "ended" ? "https://internal/remove" : "https://internal/upsert";
+      await stub.fetch(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(this.room.status === "ended" ? { code: this.room.code } : summary),
+      });
+    } catch {
+      // Never abort active room gameplay if directory notification blips.
+    }
   }
 
   private async scheduleNextAlarm(nowMs = Date.now()): Promise<void> {
@@ -409,11 +413,18 @@ export class GameRoomDO extends DurableObject<Env> {
       if (action.kind === "leave_room") {
         if (this.room.status === "lobby") {
           this.room.seats = this.room.seats.filter((s) => s.id !== meta.userId);
-          if (this.room.hostId === meta.userId && this.room.seats.length > 0) {
-            const nextHuman = this.room.seats.find((s) => !s.isBot);
-            if (nextHuman) this.room.hostId = nextHuman.id;
+          const nextHuman = this.room.seats.find((s) => !s.isBot);
+          if (!nextHuman) {
+            // No humans remain — close zombie lobby room and delist from directory.
+            this.room.seats = [];
+            this.room.status = "ended";
+            await this.ctx.storage.deleteAlarm();
+          } else {
+            if (this.room.hostId === meta.userId) {
+              this.room.hostId = nextHuman.id;
+            }
+            await this.addSystemChat(`${meta.handle} left the room.`);
           }
-          await this.addSystemChat(`${meta.handle} left the room.`);
           await this.persist();
           await this.syncDirectory();
           this.broadcastState();
@@ -448,11 +459,24 @@ export class GameRoomDO extends DurableObject<Env> {
 
       if (action.kind === "update_config" && this.room.status === "lobby") {
         const c = action.config;
-        if (c.mode) this.room.mode = c.mode;
-        if (typeof c.isPrivate === "boolean" && !this.room.isDevSandbox) this.room.isPrivate = c.isPrivate;
-        if (typeof c.maxPlayers === "number") {
+        const targetMode = c.mode ?? this.room.mode;
+        if (targetMode === "showdown" && this.room.seats.length > 3) {
+          ws.send(JSON.stringify({ type: "error", code: "too_many_players", message: "Showdown supports exactly 3 players. Remove a seat first." } satisfies ServerRoomMessage));
+          return;
+        }
+        if (targetMode === "team2v2" && this.room.seats.length > 4) {
+          ws.send(JSON.stringify({ type: "error", code: "too_many_players", message: "Teams 2v2 supports exactly 4 players. Remove a seat first." } satisfies ServerRoomMessage));
+          return;
+        }
+        this.room.mode = targetMode;
+        if (targetMode === "showdown") {
+          this.room.maxPlayers = 3;
+        } else if (targetMode === "team2v2") {
+          this.room.maxPlayers = 4;
+        } else if (typeof c.maxPlayers === "number") {
           this.room.maxPlayers = Math.max(this.room.seats.length, Math.min(5, Math.max(2, c.maxPlayers)));
         }
+        if (typeof c.isPrivate === "boolean" && !this.room.isDevSandbox) this.room.isPrivate = c.isPrivate;
         if (typeof c.rerollChargesEnabled === "boolean") this.room.rerollChargesEnabled = c.rerollChargesEnabled;
         if (c.rentTaxMode) this.room.rentTaxMode = c.rentTaxMode;
         if (typeof c.requireFullSetToBuild === "boolean") this.room.requireFullSetToBuild = c.requireFullSetToBuild;

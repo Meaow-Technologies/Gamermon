@@ -69,4 +69,57 @@ describe("monopolyAdapter", () => {
     expect(afterAlarm.ok).toBe(true);
     expect(afterAlarm.events.length).toBeGreaterThan(0);
   });
+
+  it("preserves Showdown and Team 2v2 signature rules when Gamermon toggles are overridden", () => {
+    const rng = createSeededRng(123);
+    const showdown = monopolyAdapter.createInitialState(
+      "SHD123",
+      [
+        { id: "p1", name: "A", isBot: false },
+        { id: "p2", name: "B", isBot: false },
+        { id: "p3", name: "C", isBot: false },
+      ],
+      {
+        mode: "showdown",
+        rerollChargesEnabled: false,
+        rentTaxMode: "off",
+        requireFullSetToBuild: false,
+        setCompletionBonusEnabled: true,
+      },
+      1000,
+      rng,
+    );
+    expect(showdown.rules.mode).toBe("showdown");
+    expect(showdown.rules.dealBoardAtStart).toBe(true);
+    expect(showdown.rules.fieldDestructionCard).toBe(true);
+    expect(showdown.rules.auctionOwnMortgage).toBe(true);
+    expect(showdown.rules.buildingSellBackRatio).toBe(0.75);
+    expect(showdown.rules.rerollChargesEnabled).toBe(false);
+    expect(showdown.rules.rentTaxMode).toBe("off");
+    expect(showdown.chanceDeck).toHaveLength(24);
+    expect(Object.values(showdown.properties).every((p) => p.ownerId !== null)).toBe(true);
+
+    const team = monopolyAdapter.createInitialState(
+      "TM2V2A",
+      [
+        { id: "a1", name: "A1", isBot: false },
+        { id: "b1", name: "B1", isBot: false },
+        { id: "a2", name: "A2", isBot: false },
+        { id: "b2", name: "B2", isBot: false },
+      ],
+      {
+        mode: "team2v2",
+        rerollChargesEnabled: false,
+        rentTaxMode: "harsh",
+        requireFullSetToBuild: false,
+        setCompletionBonusEnabled: true,
+      },
+      1000,
+      rng,
+    );
+    expect(team.rules.mode).toBe("team2v2");
+    expect(team.rules.teamMode).toBe(true);
+    expect(team.rules.rentTaxMode).toBe("harsh");
+    expect(team.players.every((p) => p.team === 0 || p.team === 1)).toBe(true);
+  });
 });

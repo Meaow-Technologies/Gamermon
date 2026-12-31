@@ -65,13 +65,22 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
     }
   }
 
-  private broadcastRooms(): void {
-    this.broadcast({
+  private broadcastRooms(exclude?: WebSocket): void {
+    const activeCount = this.ctx.getWebSockets().filter((ws) => ws !== exclude).length;
+    const raw = JSON.stringify({
       type: "rooms",
       rooms: this.getSortedPublicRooms(),
-      onlineCount: this.ctx.getWebSockets().length,
+      onlineCount: activeCount,
       chat: this.chat,
-    });
+    } satisfies ServerLobbyMessage);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exclude) continue;
+      try {
+        ws.send(raw);
+      } catch {
+        // Closed socket will be cleaned up automatically
+      }
+    }
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -178,10 +187,8 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
     this.broadcast({ type: "chat_message", message: chatMsg });
   }
 
-  override async webSocketClose(): Promise<void> {
-    // Do not call ensureLoaded unnecessarily if nothing changed
-    if (this.loaded) {
-      this.broadcastRooms();
-    }
+  override async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.ensureLoaded();
+    this.broadcastRooms(ws);
   }
 }

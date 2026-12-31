@@ -37,7 +37,7 @@ function isSecureRequest(url: string): boolean {
   return url.startsWith("https://");
 }
 
-function isSameOriginMutation(req: Request, env: Env): boolean {
+export function isSameOriginMutation(req: Request, env: Env): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true; // Non-browser clients / same-origin curl
   const reqOrigin = new URL(req.url).origin;

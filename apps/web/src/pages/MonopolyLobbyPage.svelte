@@ -41,6 +41,12 @@
   ];
 
   $effect(() => {
+    // Reconnect when user signs in/changes nickname so lobby chat stops showing "Visitor".
+    const _uid = auth.user?.id ?? "anon";
+    const _handle = auth.user?.handle ?? "Visitor";
+    void _uid;
+    void _handle;
+    if (!auth.loaded) return;
     socket = new ManagedSocket<ServerLobbyMessage>({
       path: "/ws/lobby",
       onStatus: (s) => (wsStatus = s),

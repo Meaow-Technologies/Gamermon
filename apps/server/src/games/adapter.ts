@@ -38,7 +38,7 @@ export interface GameAdapter<TState, TAction, TView, TRules> {
     rng: Rng,
   ): TState;
   applyAction(state: TState, playerId: string, action: TAction, nowMs: number, rng: Rng): AdapterOutcome<TState>;
-  projectView(state: TState, viewerId: string): TView;
+  projectView(state: TState, viewerId: string, nowMs?: number): TView;
   getNextAlarmMs(state: TState, nowMs: number): number | null;
   onAlarm(state: TState, nowMs: number, rng: Rng): AdapterOutcome<TState>;
   isGameOver(state: TState): boolean;

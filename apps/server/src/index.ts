@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { CreateRoomSchema, DevSandboxCreateSchema, GAME_REGISTRY, RoomCodeSchema } from "@gamermon/shared";
-import { authRoutes, getAuthenticatedPlayerId, isDiscordConfigured } from "./auth/routes.js";
+import {
+  authRoutes,
+  getAuthenticatedPlayerId,
+  isDiscordConfigured,
+  isSameOriginMutation,
+} from "./auth/routes.js";
 import { getSessionUserById } from "./auth/store.js";
 import { isDevAuthorized } from "./dev/auth.js";
 import { GameRoomDO } from "./durable-objects/GameRoomDO.js";
@@ -67,6 +72,9 @@ app.get("/api/rooms", async (c) => {
 
 // Create a Monopoly room
 app.post("/api/rooms", async (c) => {
+  if (!isSameOriginMutation(c.req.raw, c.env)) {
+    return c.json({ error: "Cross-origin request rejected." }, 403);
+  }
   const playerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
   if (!playerId) {
     return c.json({ error: "Sign in with a guest nickname or Discord to create a room." }, 401);
@@ -180,6 +188,9 @@ app.get("/api/dev/me", async (c) => {
 });
 
 app.post("/api/dev/sandbox", async (c) => {
+  if (!isSameOriginMutation(c.req.raw, c.env)) {
+    return c.json({ error: "Cross-origin request rejected." }, 403);
+  }
   const dev = await isDevAuthorized(c.req.raw, c.env);
   if (!dev.ok) return c.notFound();
 
@@ -211,7 +222,12 @@ app.post("/api/dev/sandbox", async (c) => {
       config: {
         gameId: "monopoly",
         isPrivate: true,
-        maxPlayers: Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length),
+        maxPlayers:
+          parsed.data.mode === "showdown"
+            ? 3
+            : parsed.data.mode === "team2v2"
+              ? 4
+              : Math.min(5, Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length)),
         mode: parsed.data.mode,
         rerollChargesEnabled: parsed.data.rerollChargesEnabled,
         rentTaxMode: parsed.data.rentTaxMode,
