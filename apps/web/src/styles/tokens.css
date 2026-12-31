@@ -117,3 +117,11 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* Clean flat editorial in Modern; bold crisp 90s offset ink shadow in Vintage */
+[data-edition="vintage"] .retro-shadow {
+  box-shadow: 4px 4px 0 #1d1233;
+}
+[data-edition="modern"] .retro-shadow {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+}
