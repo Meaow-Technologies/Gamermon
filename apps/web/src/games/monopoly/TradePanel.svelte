@@ -81,6 +81,13 @@
   }
 
   const incomingCount = $derived(pendingTrades.filter((t) => t.toPlayerId === viewerId).length);
+  const tradeRows = $derived(
+    pendingTrades.map((trade) => ({
+      trade,
+      fromName: players.find((p) => p.id === trade.fromPlayerId)?.name ?? "?",
+      toName: players.find((p) => p.id === trade.toPlayerId)?.name ?? "?",
+    })),
+  );
 </script>
 
 <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
@@ -213,11 +220,9 @@
     {:else if pendingTrades.length === 0}
       <p class="py-8 text-center opacity-70">No pending trade offers right now.</p>
     {:else}
-      {#each pendingTrades as trade (trade.id)}
-        {@const from = players.find((p) => p.id === trade.fromPlayerId)}
-        {@const to = players.find((p) => p.id === trade.toPlayerId)}
+      {#each tradeRows as { trade, fromName, toName } (trade.id)}
         <div class="space-y-2 rounded border-2 border-paper-rule bg-white/70 p-2.5">
-          <div class="font-bold">{from?.name ?? "?"} → {to?.name ?? "?"}</div>
+          <div class="font-bold">{fromName} → {toName}</div>
           <div class="grid grid-cols-2 gap-2 font-mono text-[10px]">
             <div>Gives: {fmtCash(trade.offer.cash)} + {trade.offer.properties.length} prop(s)</div>
             <div>Wants: {fmtCash(trade.request.cash)} + {trade.request.properties.length} prop(s)</div>

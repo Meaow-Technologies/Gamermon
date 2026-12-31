@@ -36,8 +36,39 @@
   const activeMortgages = $derived(
     Object.values(properties)
       .filter((p) => p.ownerId === viewerId && p.mortgaged)
-      .sort((a, b) => (a.mortgageRoundsLeft ?? 99) - (b.mortgageRoundsLeft ?? 99)),
+      .sort((a, b) => (a.mortgageRoundsLeft ?? 99) - (b.mortgageRoundsLeft ?? 99))
+      .map((prop) => {
+        const c = getCompany(prop.position);
+        return {
+          prop,
+          c,
+          cost: getUnmortgageCost(c),
+          canRedeem: unmortgageablePositions.includes(prop.position),
+          urgent: (prop.mortgageRoundsLeft ?? 99) <= 2,
+        };
+      }),
   );
+
+  const buildRows = $derived(
+    upgradablePositions.map((pos) => {
+      const c = getCompany(pos);
+      return { pos, c, p: properties[pos]!, cap: getMaxBuildLevel(properties, viewerId, c.group, rules) };
+    }),
+  );
+
+  const sellRows = $derived(
+    sellablePositions.map((pos) => {
+      const c = getCompany(pos);
+      return {
+        pos,
+        c,
+        p: properties[pos]!,
+        refund: Math.floor((c.buildCost ?? 0) * rules.buildingSellBackRatio),
+      };
+    }),
+  );
+
+  const mortRows = $derived(mortgageablePositions.map((pos) => ({ pos, c: getCompany(pos) })));
 </script>
 
 <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
@@ -78,10 +109,7 @@
           Nothing upgradable right now. Build before rolling; Logic 1 caps solo tiles at Lv 2, 2/3 at Lv 3, full set at Corp.
         </p>
       {:else}
-        {#each upgradablePositions as pos}
-          {@const c = getCompany(pos)}
-          {@const p = properties[pos]!}
-          {@const cap = getMaxBuildLevel(properties, viewerId, c.group, rules)}
+        {#each buildRows as { pos, c, p, cap } (pos)}
           <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 font-bold">
@@ -106,10 +134,7 @@
       {#if sellablePositions.length === 0}
         <p class="py-6 text-center opacity-75">No buildings available to sell right now.</p>
       {:else}
-        {#each sellablePositions as pos}
-          {@const c = getCompany(pos)}
-          {@const p = properties[pos]!}
-          {@const refund = Math.floor((c.buildCost ?? 0) * rules.buildingSellBackRatio)}
+        {#each sellRows as { pos, c, p, refund } (pos)}
           <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 font-bold">
@@ -134,8 +159,7 @@
       {#if mortgageablePositions.length === 0}
         <p class="py-6 text-center opacity-75">No unmortgaged bare companies available to mortgage.</p>
       {:else}
-        {#each mortgageablePositions as pos}
-          {@const c = getCompany(pos)}
+        {#each mortRows as { pos, c } (pos)}
           <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 font-bold">
@@ -160,11 +184,7 @@
       {#if activeMortgages.length === 0}
         <p class="py-6 text-center opacity-75">You have no mortgaged properties.</p>
       {:else}
-        {#each activeMortgages as prop}
-          {@const c = getCompany(prop.position)}
-          {@const cost = getUnmortgageCost(c)}
-          {@const canRedeem = unmortgageablePositions.includes(prop.position)}
-          {@const urgent = (prop.mortgageRoundsLeft ?? 99) <= 2}
+        {#each activeMortgages as { prop, c, cost, canRedeem, urgent } (prop.position)}
           <div class="flex items-center justify-between gap-2 rounded border-2 bg-white/70 p-2 {urgent ? 'border-loss' : 'border-paper-rule'}">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 font-bold">

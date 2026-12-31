@@ -64,6 +64,7 @@
   const progressPct = $derived(nextLevelXp > 0 ? Math.min(100, Math.round((currentLevelXp / nextLevelXp) * 100)) : 0);
 
   const unlockedCount = $derived(profile?.monopoly.achievements.filter((a) => a.unlockedAtMs !== null).length ?? 0);
+  const m = $derived(profile?.monopoly);
 
   const tabs: Array<{ id: ProfileTab; label: string; inDev?: boolean }> = [
     { id: "overview", label: "Overview" },
@@ -213,7 +214,6 @@
         </div>
       {/if}
     {:else if activeTab === "monopoly"}
-      {@const m = profile?.monopoly}
       <section class="grid gap-3 sm:grid-cols-3">
         {#each [
           { label: "Wins / Played", val: `${m?.wins ?? 0} / ${m?.gamesPlayed ?? 0}` },

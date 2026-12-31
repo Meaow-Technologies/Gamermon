@@ -43,6 +43,14 @@
     return getMaxBuildLevel(properties, property.ownerId, space.group, rules);
   });
 
+  const levelBadges = $derived(
+    [1, 2, 3, 4, 5].map((lvl) => {
+      const built = (property?.buildingLevel ?? 0) >= lvl;
+      const locked = Boolean(owner && !rules.requireFullSetToBuild && lvl > sectorCap && !built);
+      return { lvl, built, locked, label: locked ? `🔒${lvl === 5 ? "C" : lvl}` : lvl === 5 ? "C" : String(lvl) };
+    }),
+  );
+
   const rentLabels = ["Base", "1 Branch", "2 Branches", "3 Branches", "4 Branches", "Corporation"];
 </script>
 
@@ -107,17 +115,15 @@
             <span>Build {fmtCash(space.buildCost)}</span>
           </div>
           <div class="grid grid-cols-5 gap-1">
-            {#each [1, 2, 3, 4, 5] as lvl}
-              {@const built = (property?.buildingLevel ?? 0) >= lvl}
-              {@const locked = Boolean(owner && !rules.requireFullSetToBuild && lvl > sectorCap && !built)}
+            {#each levelBadges as b (b.lvl)}
               <div
-                class="rounded border px-1 py-0.5 text-center font-mono text-[10px] font-bold {built
+                class="rounded border px-1 py-0.5 text-center font-mono text-[10px] font-bold {b.built
                   ? 'border-gain bg-gain text-white'
-                  : locked
+                  : b.locked
                     ? 'border-paper-rule bg-paper-rule/30 opacity-55'
                     : 'border-paper-ink/40 bg-white/60'}"
               >
-                {locked ? `🔒${lvl === 5 ? "C" : lvl}` : lvl === 5 ? "C" : lvl}
+                {b.label}
               </div>
             {/each}
           </div>

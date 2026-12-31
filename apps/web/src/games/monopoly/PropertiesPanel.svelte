@@ -22,10 +22,14 @@
       list.push(c);
       map.set(c.group, list);
     }
-    return [...map.entries()];
+    return [...map.entries()].map(([groupId, items]) => ({
+      groupId,
+      info: PROPERTY_GROUPS[groupId],
+      items: items.map((company) => ({ company, prop: properties[company.position]! })),
+    }));
   });
 
-  const totalOwned = $derived(grouped.reduce((sum, [, list]) => sum + list.length, 0));
+  const totalOwned = $derived(grouped.reduce((sum, g) => sum + g.items.length, 0));
 </script>
 
 <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
@@ -47,36 +51,34 @@
     {#if grouped.length === 0}
       <p class="py-8 text-center opacity-70">You don't own any companies yet.</p>
     {:else}
-      {#each grouped as [groupId, items]}
-        {@const info = PROPERTY_GROUPS[groupId]}
+      {#each grouped as grp (grp.groupId)}
         <div class="rounded border border-paper-rule bg-white/60 p-2">
           <div class="mb-1.5 flex items-center justify-between gap-2">
             <span class="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase">
-              <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(groupId)}"></span>
-              {info.name}
+              <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(grp.groupId)}"></span>
+              {grp.info.name}
             </span>
             <span class="font-mono text-[10px] font-bold opacity-75">
-              {items.length}/{info.positions.length}
+              {grp.items.length}/{grp.info.positions.length}
             </span>
           </div>
           <div class="space-y-1">
-            {#each items as company}
-              {@const prop = properties[company.position]!}
+            {#each grp.items as entry (entry.company.position)}
               <button
                 type="button"
                 class="flex min-h-9 w-full items-center justify-between rounded border border-paper-rule/70 bg-paper px-2.5 py-1 text-left hover:border-paper-ink"
-                onclick={() => onInspect(company.position)}
+                onclick={() => onInspect(entry.company.position)}
               >
-                <span class="font-bold">{company.name}</span>
+                <span class="font-bold">{entry.company.name}</span>
                 <span class="flex items-center gap-1.5 font-mono text-[10px] tabular-nums">
-                  {#if prop.mortgaged}
-                    <span class="rounded bg-loss px-1.5 py-0.5 font-bold text-white">M · {prop.mortgageRoundsLeft ?? 0}r</span>
-                  {:else if prop.buildingLevel === 5}
+                  {#if entry.prop.mortgaged}
+                    <span class="rounded bg-loss px-1.5 py-0.5 font-bold text-white">M · {entry.prop.mortgageRoundsLeft ?? 0}r</span>
+                  {:else if entry.prop.buildingLevel === 5}
                     <span class="rounded bg-gain px-1.5 py-0.5 font-bold text-white">Corp</span>
-                  {:else if prop.buildingLevel > 0}
-                    <span class="rounded bg-paper-ink px-1.5 py-0.5 font-bold text-paper">Lv {prop.buildingLevel}</span>
+                  {:else if entry.prop.buildingLevel > 0}
+                    <span class="rounded bg-paper-ink px-1.5 py-0.5 font-bold text-paper">Lv {entry.prop.buildingLevel}</span>
                   {/if}
-                  <span class="opacity-70">{fmtCash(company.price)}</span>
+                  <span class="opacity-70">{fmtCash(entry.company.price)}</span>
                 </span>
               </button>
             {/each}

@@ -140,10 +140,27 @@
     else if (newest.type === "auction_bid") playSfx("auction", sfxEnabled);
   });
 
-  // Live right-rail badges
-  const myOwnedCount = $derived(
-    Object.values(gs.properties).filter((p) => p.ownerId === viewerId).length,
+  // Live right-rail badges + precomputed player cards (O(P + properties) once per update)
+  const propCountsByOwner = $derived.by(() => {
+    const map = new Map<string, number>();
+    for (const p of Object.values(gs.properties)) {
+      if (p.ownerId) map.set(p.ownerId, (map.get(p.ownerId) ?? 0) + 1);
+    }
+    return map;
+  });
+  const playerCards = $derived(
+    gs.players.map((p, idx) => {
+      const isActive = p.id === projected.currentPlayerId && !p.bankrupt;
+      return {
+        p,
+        tok: getSeatToken(idx),
+        isActive,
+        propCount: propCountsByOwner.get(p.id) ?? 0,
+        timerLeft: isActive && projected.turnDeadlineMs ? Math.max(0, projected.turnDeadlineMs - nowMs) : null,
+      };
+    }),
   );
+  const myOwnedCount = $derived(propCountsByOwner.get(viewerId) ?? 0);
   const myMortgages = $derived(
     Object.values(gs.properties).filter((p) => p.ownerId === viewerId && p.mortgaged),
   );
@@ -231,12 +248,7 @@
   <aside class="flex w-full flex-col gap-2 lg:max-h-full lg:w-56 lg:shrink-0 lg:overflow-y-auto xl:w-64">
     <!-- Mobile horizontal player strip / Desktop vertical cards -->
     <div class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-      {#each gs.players as p, idx (p.id)}
-        {@const tok = getSeatToken(idx)}
-        {@const isActive = p.id === projected.currentPlayerId && !p.bankrupt}
-        {@const propCount = Object.values(gs.properties).filter((x) => x.ownerId === p.id).length}
-        {@const timerLeft = isActive && projected.turnDeadlineMs ? Math.max(0, projected.turnDeadlineMs - nowMs) : null}
-
+      {#each playerCards as { p, tok, isActive, propCount, timerLeft } (p.id)}
         <div
           class="min-w-[9.5rem] shrink-0 rounded-[var(--radius-control)] border-2 bg-surface p-2.5 transition-colors lg:min-w-0 {isActive
             ? 'border-accent ring-1 ring-accent'

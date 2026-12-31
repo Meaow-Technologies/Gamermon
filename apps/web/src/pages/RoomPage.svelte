@@ -64,6 +64,7 @@
           viewerId = msg.viewerId;
           isSpectator = msg.isSpectator;
           view = (msg.view as ProjectedView | null) ?? null;
+          events = ((msg.events as GameEvent[] | undefined) ?? []).slice(-120);
           chat = msg.chat;
           errorMsg = null;
         } else if (msg.type === "events") {

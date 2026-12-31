@@ -40,7 +40,6 @@
     <text x="18" y="22.5" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="800" fill="var(--gm-loss)">$</text>
   </svg>
 {:else if space.kind === "company"}
-  {@const code = COMPANY_MONOGRAMS[space.id] ?? space.name.slice(0, 2).toUpperCase()}
   <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
     <rect
       x="3"
@@ -62,7 +61,7 @@
       font-weight="800"
       fill="var(--tile-ink)"
     >
-      {code}
+      {COMPANY_MONOGRAMS[space.id] ?? space.name.slice(0, 2).toUpperCase()}
     </text>
   </svg>
 {/if}
