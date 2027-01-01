@@ -41,14 +41,14 @@ function setupBuyDecision(position: number, declinerCash = 15000) {
 }
 
 describe("economy-aware anonymous auctions", () => {
-  it("opens dynamically between 50% (hardcoded base-price floor) and 100% with mythological masks", () => {
-    const state = setupBuyDecision(1); // Lidl = $600 -> floor $300
+  it("scales opening price and max-decrease floor intelligently from base-price tier + live economy", () => {
+    const state = setupBuyDecision(1); // Lidl = $600 starter lot
     const res = declineProperty(state, "p1", 1000, createSeededRng(42));
     expect(res.ok).toBe(true);
     expect(state.phase.kind).toBe("auction");
     if (state.phase.kind !== "auction") return;
 
-    expect(state.phase.openingBid).toBeGreaterThanOrEqual(300);
+    expect(state.phase.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
     expect(state.phase.openingBid).toBeLessThanOrEqual(600);
     expect(state.phase.currentBid).toBe(state.phase.openingBid);
     expect(state.phase.minIncrement).toBeGreaterThanOrEqual(50);
@@ -65,14 +65,17 @@ describe("economy-aware anonymous auctions", () => {
     expect(startEv.message).not.toContain("Carol");
   });
 
-  it("never drops a $4,000 property below its $2,000 base-price floor and marks it unsold when unaffordable", () => {
-    const state = setupBuyDecision(39); // Flagship = $4,000 -> floor $2,000
+  it("protects higher base-price properties with a stronger intelligent reserve floor and marks unaffordable lots unsold", () => {
+    const state = setupBuyDecision(39); // Flagship = $4,000
     state.players[1]!.cash = 400;
     state.players[2]!.cash = 250;
 
-    const quote = computeAuctionOpeningQuote(state, 39, ["p2", "p3"], "declined", 90 * 60_000);
-    expect(quote.openingBid).toBe(2000);
-    expect(quote.openingRatio).toBe(0.5);
+    const cheapQuote = computeAuctionOpeningQuote(state, 1, ["p2", "p3"], "declined", 90 * 60_000);
+    const flagshipQuote = computeAuctionOpeningQuote(state, 39, ["p2", "p3"], "declined", 90 * 60_000);
+    // No flat hardcoded %: flagship retains a higher reserve ratio than a $600 starter lot
+    expect(flagshipQuote.floorRatio).toBeGreaterThan(cheapQuote.floorRatio);
+    expect(flagshipQuote.openingBid).toBe(flagshipQuote.floorBid);
+    expect(flagshipQuote.openingBid).toBeGreaterThan(1000); // never drops to 1-2 digits or bargain trash
 
     const res = declineProperty(state, "p1", 90 * 60_000, createSeededRng(5));
     expect(res.ok).toBe(true);
@@ -80,7 +83,7 @@ describe("economy-aware anonymous auctions", () => {
     expect(state.phase.kind).toBe("post_roll");
     const unsold = res.events.find((e) => e.type === "auction_unsold");
     expect(unsold).toBeDefined();
-    expect(unsold!.message).toContain("$2,000");
+    expect(unsold!.message).toContain(`$${flagshipQuote.openingBid.toLocaleString()}`);
   });
 
   it("scales opening price higher in hot contested late-game economies and cools during rent tax crunches", () => {
@@ -121,12 +124,14 @@ describe("economy-aware anonymous auctions", () => {
     expect(hotQuote.economyIndex).toBeGreaterThan(earlyQuote.economyIndex);
     expect(hotQuote.openingBid).toBeGreaterThan(earlyQuote.openingBid);
 
-    // Cash crunch with rent tax active (90 min elapsed) should cool opening price cleanly to the 50% floor ($2,000)
+    // Cash crunch with rent tax active (90 min elapsed) cools both opening bid and reserve floor naturally
     late.players[1]!.cash = 1400;
     late.players[2]!.cash = 1100;
     const crunchQuote = computeAuctionOpeningQuote(late, 39, ["p2", "p3"], "declined", 90 * 60_000);
     expect(crunchQuote.openingBid).toBeLessThan(hotQuote.openingBid);
-    expect(crunchQuote.openingBid).toBeGreaterThanOrEqual(2000);
+    expect(crunchQuote.floorBid).toBeLessThan(hotQuote.floorBid);
+    expect(crunchQuote.openingBid).toBeGreaterThanOrEqual(crunchQuote.floorBid);
+    expect(crunchQuote.floorBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
   });
 
   it("enforces round-robin bidding, dynamic minIncrement, custom bids, and winner unmasking", () => {

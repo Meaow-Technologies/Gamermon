@@ -285,7 +285,7 @@
         <h3 class="font-display font-bold leading-tight {compact ? 'text-base' : 'text-2xl'}">{buyView.company.name}</h3>
         <div class="mt-0.5 font-mono font-extrabold tabular-nums {compact ? 'text-lg' : 'text-2xl'}">{fmtCash(buyView.phase.price)}</div>
         {#if !compact}
-          <p class="text-[11px] opacity-70">Declining opens an anonymous economy-scaled auction (50%–100%)</p>
+          <p class="text-[11px] opacity-70">Declining opens an anonymous economy-scaled auction</p>
         {/if}
       </div>
       {#if buyView.isActor}

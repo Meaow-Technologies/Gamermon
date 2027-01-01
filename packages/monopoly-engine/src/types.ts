@@ -258,8 +258,12 @@ export type AuctionMood = "cold" | "cool" | "balanced" | "warm" | "hot";
 
 export interface AuctionQuote {
   openingBid: number;
-  /** Effective opening fraction of listed price after floor/cap (0.15..1.00). */
+  /** Effective opening fraction of listed price after dynamic reserve/cap. */
   openingRatio: number;
+  /** Intelligent max-decrease reserve floor computed from base-price tier + live economy. */
+  floorBid: number;
+  /** Effective dynamic reserve floor fraction of listed price. */
+  floorRatio: number;
   /** Economy-scaled minimum bid increment. */
   minIncrement: number;
   /** Composite 0..1 economy heat score. */

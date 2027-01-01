@@ -47,7 +47,7 @@
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
       <div class="font-bold">Economy-Aware Anonymous Auctions</div>
       <p class="mt-0.5 opacity-80">
-        Applies only to auctions (direct buys, rents, taxes, and events stay at 100%). Opening prices scale between 50% (hard floor, min $150) and 100% of list price using table liquidity, scarcity, set heat, and rent-tax cooling. Unaffordable lots go unsold. Opponents bid behind mythological masks until the gavel drops (teammates stay visible in 2v2).
+        Applies only to auctions (direct buys, rents, taxes, and events stay at 100%). Both the opening price and the max-decrease reserve floor scale intelligently from each company's base-price tier, table liquidity, scarcity, set heat, and rent-tax cooling (absolute $150 floor). Unaffordable lots go unsold. Opponents bid behind mythological masks until the gavel drops (teammates stay visible in 2v2).
       </p>
     </div>
 

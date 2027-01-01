@@ -12,14 +12,16 @@ import type {
   PublicAuctionView,
 } from "./types.js";
 
-/** Hard minimum opening bid so auctions never drop to single- or two-digit prices. */
+/** Hard absolute dollar floor so no auction can ever drop to single- or two-digit bids. */
 export const AUCTION_HARD_FLOOR = 150;
 
-/** Minimum opening fraction of a company's listed price (hardcoded 50% floor). */
-export const AUCTION_MIN_OPENING_RATIO = 0.5;
-
-/** Maximum opening fraction of a company's listed price (100% original price). */
+/** Lower/upper bounds for dynamic opening price curve. */
+export const AUCTION_MIN_OPENING_RATIO = 0.2;
 export const AUCTION_MAX_OPENING_RATIO = 1.0;
+
+/** Lowest/highest possible reserve ratio produced by the intelligent floor engine. */
+const DYNAMIC_FLOOR_ABS_MIN = 0.2;
+const DYNAMIC_FLOOR_ABS_MAX = 0.85;
 
 /** Mythological & fictional character masks assigned randomly during every auction. */
 export const AUCTION_MASKS: readonly string[] = [
@@ -118,10 +120,11 @@ export function computeAuctionMinIncrement(
 /**
  * Economy-aware auction valuation engine (applies ONLY to auctions — never to direct buys,
  * rents, taxes, or other events).
- * Evaluates live table liquidity, board scarcity, sector contention / set-completion heat,
- * macro development cycle, rent-tax deflation cooling, and a two-bidder affordability guard.
- * Opening ratio dynamically moves between 50% (hardcoded base-price floor) and 100% of listed price,
- * with a $150 absolute floor. If no bidder can afford the floor, the lot goes unsold.
+ * Evaluates BOTH the dynamic opening bid AND the intelligent maximum-decrease floor
+ * (`dynamicFloor`) from the property's original base price tier, live liquidity, scarcity,
+ * sector contention / set-completion heat, development density, and rent-tax cooling.
+ * Absolute safety floor is $150 (never single/two digits). If no bidder can afford the
+ * intelligent floor, the lot goes cleanly unsold.
  */
 export function computeAuctionOpeningQuote(
   state: GameState,
@@ -186,7 +189,8 @@ export function computeAuctionOpeningQuote(
   const salaryFactor = isSalaryActive(state, nowMs) ? 0.2 : 0;
   const macroNorm = clamp(devDensity * 0.8 + salaryFactor, 0, 1);
   const elapsedMin = getActiveElapsedMinutes(state, nowMs);
-  const rentTaxCooling = getRentTaxRate(state.rules, elapsedMin) * 0.38;
+  const rentTaxRate = getRentTaxRate(state.rules, elapsedMin);
+  const rentTaxCooling = rentTaxRate * 0.38;
 
   const economyIndex = clamp(
     0.32 * liquidityNorm +
@@ -198,19 +202,34 @@ export function computeAuctionOpeningQuote(
     1,
   );
 
-  // Opening ratio moves dynamically between the hardcoded 50% floor and 100% of listed price
+  // 5. Intelligent max-decrease floor (no flat hardcoded percentage!).
+  //    Anchored to the property's original base-price tier (blue-chips resist fire-sales
+  //    more strongly than starter lots) and continuously adjusted by live market conditions.
+  const priceTier = clamp((company.price - 600) / (4000 - 600), 0, 1);
+  const intrinsicReserve = 0.24 + 0.2 * priceTier + (!groupInfo.buildable ? 0.04 : 0);
+  const dynamicFloorRatio = clamp(
+    intrinsicReserve +
+      0.18 * scarcityRatio +
+      0.2 * sectorHeat +
+      0.12 * liquidityNorm +
+      0.1 * devDensity -
+      0.14 * rentTaxRate,
+    DYNAMIC_FLOOR_ABS_MIN,
+    DYNAMIC_FLOOR_ABS_MAX,
+  );
+  const dynamicFloor = Math.min(
+    company.price,
+    Math.max(AUCTION_HARD_FLOOR, roundTo50(company.price * dynamicFloorRatio)),
+  );
+
+  // Opening bid scales cleanly between dynamicFloor and 100% of listed price
   const rawRatio =
     AUCTION_MIN_OPENING_RATIO +
     (AUCTION_MAX_OPENING_RATIO - AUCTION_MIN_OPENING_RATIO) * economyIndex;
+  let openingBid = Math.max(dynamicFloor, roundTo50(company.price * rawRatio));
 
-  const priceFloor = Math.min(
-    company.price,
-    Math.max(AUCTION_HARD_FLOOR, roundTo50(company.price * AUCTION_MIN_OPENING_RATIO)),
-  );
-  let openingBid = Math.max(priceFloor, roundTo50(company.price * rawRatio));
-
-  // 5. Competitive affordability guard: can cool opening down toward priceFloor,
-  //    but NEVER drops below the hardcoded base-price floor.
+  // 6. Competitive affordability guard: can cool opening down toward dynamicFloor,
+  //    but NEVER breaches the intelligent max-decrease reserve floor.
   let affordabilityCapped = false;
   if (eligibleCashAsc.length > 0) {
     const highestCash = eligibleCashAsc[eligibleCashAsc.length - 1]!;
@@ -218,8 +237,8 @@ export function computeAuctionOpeningQuote(
       eligibleCashAsc.length >= 2 ? eligibleCashAsc[eligibleCashAsc.length - 2]! : highestCash;
     const fairCap = Math.floor((referenceCash * 0.65) / 50) * 50;
 
-    if (openingBid > fairCap && openingBid > priceFloor) {
-      openingBid = Math.max(priceFloor, fairCap);
+    if (openingBid > fairCap && openingBid > dynamicFloor) {
+      openingBid = Math.max(dynamicFloor, fairCap);
       affordabilityCapped = true;
     }
   }
@@ -228,12 +247,16 @@ export function computeAuctionOpeningQuote(
   openingBid = Math.min(company.price, openingBid);
   const openingRatio =
     company.price > 0 ? Number((openingBid / company.price).toFixed(2)) : AUCTION_MIN_OPENING_RATIO;
+  const floorRatio =
+    company.price > 0 ? Number((dynamicFloor / company.price).toFixed(2)) : DYNAMIC_FLOOR_ABS_MIN;
   const mood = getAuctionMood(economyIndex);
   const minIncrement = computeAuctionMinIncrement(company.price, openingBid, economyIndex, 0);
 
   return {
     openingBid,
     openingRatio,
+    floorBid: dynamicFloor,
+    floorRatio,
     minIncrement,
     economyIndex: Number(economyIndex.toFixed(3)),
     mood,
