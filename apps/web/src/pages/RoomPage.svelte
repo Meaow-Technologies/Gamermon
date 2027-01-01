@@ -478,8 +478,8 @@
           previewError = d?.error ?? "Could not send request.";
           return;
         }
-        const d = (await res.json().catch(() => ({}))) as { autoAccepted?: boolean };
-        previewData = { ...previewData, relation: d.autoAccepted ? "friend" : "outgoing" };
+        const d = (await res.json().catch(() => ({}))) as { status?: string };
+        previewData = { ...previewData, relation: d.status === "accepted" ? "friend" : "outgoing" };
       }
     } catch {
       previewError = "Network error.";

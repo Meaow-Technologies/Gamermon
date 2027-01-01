@@ -84,8 +84,8 @@
           error = d?.error ?? "Could not send request.";
           return;
         }
-        const d = (await res.json().catch(() => ({}))) as { autoAccepted?: boolean };
-        data = { ...data, relation: d.autoAccepted ? "friend" : "outgoing" };
+        const d = (await res.json().catch(() => ({}))) as { status?: string };
+        data = { ...data, relation: d.status === "accepted" ? "friend" : "outgoing" };
       }
     } catch {
       error = "Network error.";

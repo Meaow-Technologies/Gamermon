@@ -386,8 +386,8 @@
         friendBtnStatus = { ...friendBtnStatus, [targetId]: "error" };
         return;
       }
-      const d = (await res.json().catch(() => ({}))) as { autoAccepted?: boolean };
-      friendBtnStatus = { ...friendBtnStatus, [targetId]: d.autoAccepted ? "friends" : "sent" };
+      const d = (await res.json().catch(() => ({}))) as { status?: string };
+      friendBtnStatus = { ...friendBtnStatus, [targetId]: d.status === "accepted" ? "friends" : "sent" };
     } catch {
       friendBtnError = "Network error.";
       friendBtnStatus = { ...friendBtnStatus, [targetId]: "error" };

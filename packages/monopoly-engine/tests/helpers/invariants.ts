@@ -1106,6 +1106,32 @@ export function checkInvariants(state: GameState): Violation[] {
       }
       break;
     }
+    case "reroll_decision": {
+      const actor = state.players.find((p) => p.id === phase.playerId);
+      if (!actor || actor.bankrupt) {
+        push("phase.reroll-actor", "high", "reroll_decision actor must be an active player", { playerId: phase.playerId });
+      }
+      if (currentId !== null && phase.playerId !== currentId) {
+        push("phase.reroll-current", "high", "reroll_decision actor must be current player", { playerId: phase.playerId, currentId });
+      }
+      if (!isFiniteNum(phase.deadlineMs)) {
+        push("phase.reroll-deadline", "medium", "reroll_decision deadlineMs must be finite");
+      }
+      break;
+    }
+    case "mystery_choice": {
+      const actor = state.players.find((p) => p.id === phase.playerId);
+      if (!actor || actor.bankrupt) {
+        push("phase.mystery-actor", "high", "mystery_choice actor must be an active player", { playerId: phase.playerId });
+      }
+      if (!CHANCE_CARDS[phase.cardId]) {
+        push("phase.mystery-card", "high", "mystery_choice cardId must exist in CHANCE_CARDS", { cardId: phase.cardId });
+      }
+      if (phase.eligiblePlayerIds.length === 0 && phase.eligiblePositions.length === 0) {
+        push("phase.mystery-empty", "high", "mystery_choice must offer at least one eligible player or position");
+      }
+      break;
+    }
     default: {
       push("phase.unknown", "critical", "unknown phase kind", {
         kind: (phase as { kind?: unknown }).kind,
