@@ -15,8 +15,8 @@ import type {
 /** Hard minimum opening bid so auctions never drop to single- or two-digit prices. */
 export const AUCTION_HARD_FLOOR = 150;
 
-/** Minimum opening fraction of a company's listed price (15%). */
-export const AUCTION_MIN_OPENING_RATIO = 0.15;
+/** Minimum opening fraction of a company's listed price (hardcoded 50% floor). */
+export const AUCTION_MIN_OPENING_RATIO = 0.5;
 
 /** Maximum opening fraction of a company's listed price (100% original price). */
 export const AUCTION_MAX_OPENING_RATIO = 1.0;
@@ -116,10 +116,12 @@ export function computeAuctionMinIncrement(
 }
 
 /**
- * Economy-aware auction valuation engine.
+ * Economy-aware auction valuation engine (applies ONLY to auctions — never to direct buys,
+ * rents, taxes, or other events).
  * Evaluates live table liquidity, board scarcity, sector contention / set-completion heat,
  * macro development cycle, rent-tax deflation cooling, and a two-bidder affordability guard.
- * Opening ratio dynamically moves anywhere between 15% and 100% of listed price, floored at $150.
+ * Opening ratio dynamically moves between 50% (hardcoded base-price floor) and 100% of listed price,
+ * with a $150 absolute floor. If no bidder can afford the floor, the lot goes unsold.
  */
 export function computeAuctionOpeningQuote(
   state: GameState,
@@ -196,28 +198,28 @@ export function computeAuctionOpeningQuote(
     1,
   );
 
-  // Opening ratio moves dynamically between 15% and 100% of listed price
+  // Opening ratio moves dynamically between the hardcoded 50% floor and 100% of listed price
   const rawRatio =
     AUCTION_MIN_OPENING_RATIO +
     (AUCTION_MAX_OPENING_RATIO - AUCTION_MIN_OPENING_RATIO) * economyIndex;
 
-  const priceFloor = Math.max(AUCTION_HARD_FLOOR, roundTo50(company.price * AUCTION_MIN_OPENING_RATIO));
+  const priceFloor = Math.min(
+    company.price,
+    Math.max(AUCTION_HARD_FLOOR, roundTo50(company.price * AUCTION_MIN_OPENING_RATIO)),
+  );
   let openingBid = Math.max(priceFloor, roundTo50(company.price * rawRatio));
 
-  // 5. Competitive affordability guard: aim to keep >= 2 bidders able to compete
+  // 5. Competitive affordability guard: can cool opening down toward priceFloor,
+  //    but NEVER drops below the hardcoded base-price floor.
   let affordabilityCapped = false;
   if (eligibleCashAsc.length > 0) {
     const highestCash = eligibleCashAsc[eligibleCashAsc.length - 1]!;
     const referenceCash =
       eligibleCashAsc.length >= 2 ? eligibleCashAsc[eligibleCashAsc.length - 2]! : highestCash;
-    const fairCap = Math.max(AUCTION_HARD_FLOOR, Math.floor((referenceCash * 0.65) / 50) * 50);
+    const fairCap = Math.floor((referenceCash * 0.65) / 50) * 50;
 
-    if (openingBid > fairCap) {
+    if (openingBid > fairCap && openingBid > priceFloor) {
       openingBid = Math.max(priceFloor, fairCap);
-      affordabilityCapped = true;
-    }
-    if (highestCash >= AUCTION_HARD_FLOOR && openingBid > highestCash) {
-      openingBid = Math.max(AUCTION_HARD_FLOOR, Math.floor(highestCash / 50) * 50);
       affordabilityCapped = true;
     }
   }

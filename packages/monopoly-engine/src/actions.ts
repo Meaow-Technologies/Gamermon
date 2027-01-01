@@ -1132,6 +1132,24 @@ function startAuction(
   }
 
   const quote = computeAuctionOpeningQuote(state, position, eligibleOrder, reason, nowMs);
+  const anyoneCanAfford = eligibleOrder.some((id) => (getPlayer(state, id)?.cash ?? 0) >= quote.openingBid);
+  if (!anyoneCanAfford) {
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "auction_unsold",
+        `Auction for ${company.name} went unsold: no eligible bidder can afford the minimum opening price of $${quote.openingBid.toLocaleString()}.`,
+        undefined,
+        { position, openingBid: quote.openingBid, reason },
+      ),
+    );
+    if (reason === "mortgage_expired" || reason === "own_mortgage") {
+      releaseMortgageAuctionProperty(state, position, originPlayerId);
+    }
+    return false;
+  }
+
   const masks = assignAuctionMasks(eligibleOrder, rng);
 
   const auction: AuctionState = {
@@ -1271,6 +1289,26 @@ function drainAuctionQueue(
 
     // Re-evaluate live economy & freshly shuffle masks when queued lot opens
     const quote = computeAuctionOpeningQuote(state, next.position, next.eligibleOrder, next.reason, nowMs);
+    const anyoneCanAfford = next.eligibleOrder.some(
+      (id) => (getPlayer(state, id)?.cash ?? 0) >= quote.openingBid,
+    );
+    if (!anyoneCanAfford) {
+      if (next.reason !== "declined") {
+        releaseMortgageAuctionProperty(state, next.position, next.originPlayerId);
+      }
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "auction_unsold",
+          `Auction for ${getCompany(next.position).name} went unsold: no eligible bidder can afford the minimum opening price of $${quote.openingBid.toLocaleString()}.`,
+          undefined,
+          { position: next.position, openingBid: quote.openingBid, reason: next.reason },
+        ),
+      );
+      continue;
+    }
+
     next.openingBid = quote.openingBid;
     next.openingRatio = quote.openingRatio;
     next.currentBid = quote.openingBid;

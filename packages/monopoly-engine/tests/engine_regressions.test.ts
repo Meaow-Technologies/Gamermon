@@ -505,7 +505,7 @@ describe("auction queue and eligibility hardening (F2)", () => {
       state.properties[pos]!.mortgageRoundsLeft = 1;
     }
     state.properties[39]!.ownerId = "p2"; // Microsoft, mortgage value $2,000
-    state.players[1]!.cash = 350;
+    state.players[1]!.cash = 600;
     state.currentPlayerIndex = 2; // p3's turn ends -> p1's turn starts and expires both mortgages
     state.phase = { kind: "post_roll" };
     expect(endTurn(state, "p3", 1000).ok).toBe(true);

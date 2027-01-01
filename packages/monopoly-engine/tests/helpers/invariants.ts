@@ -18,6 +18,7 @@
  */
 import {
   AUCTION_HARD_FLOOR,
+  AUCTION_MIN_OPENING_RATIO,
   CHANCE_CARDS,
   COMPANY_SPACES,
   PROPERTY_GROUPS,
@@ -660,10 +661,15 @@ export function checkInvariants(state: GameState): Violation[] {
     if (new Set(a.passedPlayerIds).size !== a.passedPlayerIds.length) {
       push("auction.passed-duplicate", "low", "passedPlayerIds contains duplicates", { where });
     }
-    if (!isInt(a.openingBid) || a.openingBid < AUCTION_HARD_FLOOR || a.openingBid > company.price) {
-      push("auction.opening-bid", "high", "openingBid must be within [AUCTION_HARD_FLOOR, company.price]", {
+    const minBaseFloor = Math.min(
+      company.price,
+      Math.max(AUCTION_HARD_FLOOR, Math.round((company.price * AUCTION_MIN_OPENING_RATIO) / 50) * 50),
+    );
+    if (!isInt(a.openingBid) || a.openingBid < minBaseFloor || a.openingBid > company.price) {
+      push("auction.opening-bid", "high", "openingBid must be within [base-price 50% floor, company.price]", {
         where,
         openingBid: a.openingBid,
+        minBaseFloor,
         price: company.price,
       });
     }

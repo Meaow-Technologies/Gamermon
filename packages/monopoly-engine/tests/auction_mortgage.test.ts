@@ -41,14 +41,14 @@ function setupBuyDecision(position: number, declinerCash = 15000) {
 }
 
 describe("economy-aware anonymous auctions", () => {
-  it("opens dynamically between 15% and 100% with a $150 hard floor and mythological masks", () => {
-    const state = setupBuyDecision(1); // Lidl = $600
+  it("opens dynamically between 50% (hardcoded base-price floor) and 100% with mythological masks", () => {
+    const state = setupBuyDecision(1); // Lidl = $600 -> floor $300
     const res = declineProperty(state, "p1", 1000, createSeededRng(42));
     expect(res.ok).toBe(true);
     expect(state.phase.kind).toBe("auction");
     if (state.phase.kind !== "auction") return;
 
-    expect(state.phase.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
+    expect(state.phase.openingBid).toBeGreaterThanOrEqual(300);
     expect(state.phase.openingBid).toBeLessThanOrEqual(600);
     expect(state.phase.currentBid).toBe(state.phase.openingBid);
     expect(state.phase.minIncrement).toBeGreaterThanOrEqual(50);
@@ -63,6 +63,24 @@ describe("economy-aware anonymous auctions", () => {
     expect(startEv.playerId).toBeUndefined();
     expect(startEv.message).not.toContain("Bob");
     expect(startEv.message).not.toContain("Carol");
+  });
+
+  it("never drops a $4,000 property below its $2,000 base-price floor and marks it unsold when unaffordable", () => {
+    const state = setupBuyDecision(39); // Flagship = $4,000 -> floor $2,000
+    state.players[1]!.cash = 400;
+    state.players[2]!.cash = 250;
+
+    const quote = computeAuctionOpeningQuote(state, 39, ["p2", "p3"], "declined", 90 * 60_000);
+    expect(quote.openingBid).toBe(2000);
+    expect(quote.openingRatio).toBe(0.5);
+
+    const res = declineProperty(state, "p1", 90 * 60_000, createSeededRng(5));
+    expect(res.ok).toBe(true);
+    expect(state.properties[39]!.ownerId).toBeNull();
+    expect(state.phase.kind).toBe("post_roll");
+    const unsold = res.events.find((e) => e.type === "auction_unsold");
+    expect(unsold).toBeDefined();
+    expect(unsold!.message).toContain("$2,000");
   });
 
   it("scales opening price higher in hot contested late-game economies and cools during rent tax crunches", () => {
@@ -103,12 +121,12 @@ describe("economy-aware anonymous auctions", () => {
     expect(hotQuote.economyIndex).toBeGreaterThan(earlyQuote.economyIndex);
     expect(hotQuote.openingBid).toBeGreaterThan(earlyQuote.openingBid);
 
-    // Cash crunch with rent tax active (90 min elapsed) should cool opening price cleanly
+    // Cash crunch with rent tax active (90 min elapsed) should cool opening price cleanly to the 50% floor ($2,000)
     late.players[1]!.cash = 1400;
     late.players[2]!.cash = 1100;
     const crunchQuote = computeAuctionOpeningQuote(late, 39, ["p2", "p3"], "declined", 90 * 60_000);
     expect(crunchQuote.openingBid).toBeLessThan(hotQuote.openingBid);
-    expect(crunchQuote.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
+    expect(crunchQuote.openingBid).toBeGreaterThanOrEqual(2000);
   });
 
   it("enforces round-robin bidding, dynamic minIncrement, custom bids, and winner unmasking", () => {
