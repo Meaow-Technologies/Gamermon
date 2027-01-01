@@ -9,6 +9,7 @@
   import FriendsPage from "./pages/FriendsPage.svelte";
   import HomePage from "./pages/HomePage.svelte";
   import InDevPage from "./pages/InDevPage.svelte";
+  import InfoPage from "./pages/InfoPage.svelte";
   import LeaderboardPage from "./pages/LeaderboardPage.svelte";
   import MonopolyLobbyPage from "./pages/MonopolyLobbyPage.svelte";
   import NotFoundPage from "./pages/NotFoundPage.svelte";
@@ -63,6 +64,8 @@
       <FriendsPage />
     {:else if router.path === "/profile"}
       <ProfilePage />
+    {:else if router.path === "/info"}
+      <InfoPage />
     {:else if router.path === "/dev"}
       <DevSandboxPage />
     {:else}
@@ -74,7 +77,12 @@
     <footer class="border-t border-line px-4 py-6 text-center text-xs text-muted sm:px-6">
       <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
         <span>
-          <strong class="text-foreground">Gamermon</strong> — Open source by Meaow Technologies (MIT)
+          <a
+            href="https://github.com/Meaow-Technologies/Gamermon"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-bold text-foreground underline-offset-2 hover:underline"
+          >Gamermon</a> — Open source by Meaow Technologies (MIT)
         </span>
         <span class="opacity-80">Independent fan project · Open source</span>
       </div>
