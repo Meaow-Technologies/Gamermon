@@ -186,18 +186,31 @@ authRoutes.get("/discord/callback", async (c) => {
   }
 
   const redirectUri = c.env.DISCORD_REDIRECT_URI ?? `${new URL(c.req.url).origin}/api/auth/discord/callback`;
-  const tokenRes = await fetch("https://discord.com/api/oauth2/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: c.env.DISCORD_CLIENT_ID!,
-      client_secret: c.env.DISCORD_CLIENT_SECRET!,
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: redirectUri,
-    }),
-  });
+  const formBody = new URLSearchParams({
+    client_id: c.env.DISCORD_CLIENT_ID!,
+    client_secret: c.env.DISCORD_CLIENT_SECRET!,
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: redirectUri,
+  }).toString();
+
+  let tokenRes: Response;
+  try {
+    tokenRes = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        accept: "application/json",
+        "user-agent": "Gamermon/1.0 (+https://github.com/Meaow-Technologies/Gamermon)",
+      },
+      body: formBody,
+    });
+  } catch (err) {
+    console.error("Discord token fetch failed:", err instanceof Error ? err.message : "unknown");
+    return c.redirect(`${appOrigin}/?authError=discord_unreachable`, 302);
+  }
   if (!tokenRes.ok) {
+    console.error("Discord token exchange HTTP status:", tokenRes.status);
     return c.redirect(`${appOrigin}/?authError=token_exchange_failed`, 302);
   }
 
@@ -206,10 +219,21 @@ authRoutes.get("/discord/callback", async (c) => {
     return c.redirect(`${appOrigin}/?authError=missing_access_token`, 302);
   }
 
-  const userRes = await fetch("https://discord.com/api/users/@me", {
-    headers: { authorization: `Bearer ${tokenData.access_token}` },
-  });
+  let userRes: Response;
+  try {
+    userRes = await fetch("https://discord.com/api/users/@me", {
+      headers: {
+        authorization: `Bearer ${tokenData.access_token}`,
+        accept: "application/json",
+        "user-agent": "Gamermon/1.0 (+https://github.com/Meaow-Technologies/Gamermon)",
+      },
+    });
+  } catch (err) {
+    console.error("Discord profile fetch failed:", err instanceof Error ? err.message : "unknown");
+    return c.redirect(`${appOrigin}/?authError=discord_unreachable`, 302);
+  }
   if (!userRes.ok) {
+    console.error("Discord profile HTTP status:", userRes.status);
     return c.redirect(`${appOrigin}/?authError=discord_profile_failed`, 302);
   }
 
