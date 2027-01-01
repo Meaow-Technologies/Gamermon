@@ -2,6 +2,7 @@
   import type { GameEvent, GameState } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState, ServerRoomMessage } from "@gamermon/shared";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
+  import CustomSelect from "../components/CustomSelect.svelte";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
@@ -231,15 +232,15 @@
             {#if isHost}
               <div class="flex flex-col gap-3 border-t-2 border-paper-rule pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex gap-2">
-                  <select
-                    aria-label="Bot difficulty"
+                  <CustomSelect
+                    label="Bot difficulty"
                     bind:value={botDiff}
-                    class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2.5 text-xs font-bold"
-                  >
-                    <option value="easy">Easy Bot</option>
-                    <option value="normal">Normal Bot</option>
-                    <option value="hard">Hard Bot</option>
-                  </select>
+                    options={[
+                      { value: "easy", label: "Easy Bot", sub: "Relaxed pace, conservative bids" },
+                      { value: "normal", label: "Normal Bot", sub: "Balanced trading & building" },
+                      { value: "hard", label: "Hard Bot", sub: "Aggressive sets & auctions" },
+                    ]}
+                  />
                   <button
                     type="button"
                     disabled={room.seats.length >= room.maxPlayers}

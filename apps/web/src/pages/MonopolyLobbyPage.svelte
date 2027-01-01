@@ -5,6 +5,7 @@
     type RoomSummary,
     type ServerLobbyMessage,
   } from "@gamermon/shared";
+  import CustomSelect from "../components/CustomSelect.svelte";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
@@ -275,14 +276,17 @@
             </label>
             <div class="flex min-h-12 items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
               <span>Rent Tax</span>
-              <select
+              <CustomSelect
+                label="Rent Tax"
+                align="right"
+                compact
                 bind:value={rentTaxMode}
-                class="rounded border border-paper-ink bg-white px-2 py-1 text-xs font-bold text-paper-ink"
-              >
-                <option value="soft">Soft (15%→50%)</option>
-                <option value="off">Off (0%)</option>
-                <option value="harsh">Harsh (50%→99%)</option>
-              </select>
+                options={[
+                  { value: "soft", label: "Soft (15%→50%)", sub: "Gentle ramp after 60m Classic / 45m Speed" },
+                  { value: "off", label: "Off (0%)", sub: "No rent tax — pure player-to-player payouts" },
+                  { value: "harsh", label: "Harsh (50%→99%)", sub: "Fast late-game cash sink" },
+                ]}
+              />
             </div>
           </div>
 

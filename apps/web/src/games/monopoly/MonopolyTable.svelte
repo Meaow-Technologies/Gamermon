@@ -7,6 +7,7 @@
     type GameState,
   } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState } from "@gamermon/shared";
+  import CustomSelect from "../../components/CustomSelect.svelte";
   import { prefs, setEdition, toggleTheme } from "../../lib/preferences.svelte.js";
   import { navigate } from "../../lib/router.svelte.js";
   import { fmtCash, fmtClock, getSpaceByPos } from "./art/boardData-helper.js";
@@ -1011,12 +1012,16 @@
                     </div>
                     <div class="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
                       <div class="flex gap-1.5">
-                        <select bind:value={sbCardId} class="min-h-8 flex-1 rounded border border-paper-ink bg-white px-2 text-xs">
-                          {#each Object.values(CHANCE_CARDS) as c}
-                            <option value={c.id}>{c.title}</option>
-                          {/each}
-                        </select>
-                        <button type="button" class="min-h-8 rounded border border-paper-ink bg-paper-ink px-2.5 font-bold text-paper" onclick={() => onSandboxAction({ cmd: "force_mystery", cardId: sbCardId })}>Stack Top</button>
+                        <div class="min-w-0 flex-1">
+                          <CustomSelect
+                            label="Mystery Card"
+                            fullWidth
+                            compact
+                            bind:value={sbCardId}
+                            options={Object.values(CHANCE_CARDS).map((c) => ({ value: c.id, label: c.title }))}
+                          />
+                        </div>
+                        <button type="button" class="min-h-8 shrink-0 rounded border border-paper-ink bg-paper-ink px-2.5 font-bold text-paper" onclick={() => onSandboxAction({ cmd: "force_mystery", cardId: sbCardId })}>Stack Top</button>
                       </div>
                       <div class="flex gap-1.5">
                         <input type="number" bind:value={sbCash} class="min-h-8 flex-1 rounded border border-paper-ink bg-white px-2 font-mono text-xs" />

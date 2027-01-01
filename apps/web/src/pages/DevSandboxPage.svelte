@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BOARD_SPACES, type BotDifficulty, type GameMode } from "@gamermon/monopoly-engine";
+  import CustomSelect from "../components/CustomSelect.svelte";
   import CompanyEmblem from "../games/monopoly/art/CompanyEmblem.svelte";
   import DiceFace from "../games/monopoly/art/DiceFace.svelte";
   import { SEAT_TOKENS } from "../games/monopoly/art/tokens.js";
@@ -164,24 +165,34 @@
           <div class="rounded border-2 border-loss bg-loss/10 p-2.5 text-xs font-bold text-loss">{sandboxError}</div>
         {/if}
         <div class="grid gap-3 sm:grid-cols-2">
-          <label class="text-xs font-bold">
-            Mode
-            <select bind:value={mode} class="mt-1 min-h-10 w-full rounded border-2 border-paper-ink bg-white px-2 text-sm">
-              <option value="classic">Classic</option>
-              <option value="speed">Speed</option>
-              <option value="showdown">Showdown (3p)</option>
-              <option value="team2v2">Teams 2v2 (4p)</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          <label class="text-xs font-bold">
-            Rent Tax
-            <select bind:value={rentTaxMode} class="mt-1 min-h-10 w-full rounded border-2 border-paper-ink bg-white px-2 text-sm">
-              <option value="soft">Soft (15%→50%)</option>
-              <option value="off">Off (0%)</option>
-              <option value="harsh">Harsh (50%→99%)</option>
-            </select>
-          </label>
+          <div class="space-y-1 text-xs font-bold">
+            <span>Mode</span>
+            <CustomSelect
+              label="Mode"
+              fullWidth
+              bind:value={mode}
+              options={[
+                { value: "classic", label: "Classic" },
+                { value: "speed", label: "Speed" },
+                { value: "showdown", label: "Showdown (3p)" },
+                { value: "team2v2", label: "Teams 2v2 (4p)" },
+                { value: "custom", label: "Custom" },
+              ]}
+            />
+          </div>
+          <div class="space-y-1 text-xs font-bold">
+            <span>Rent Tax</span>
+            <CustomSelect
+              label="Rent Tax"
+              fullWidth
+              bind:value={rentTaxMode}
+              options={[
+                { value: "soft", label: "Soft (15%→50%)" },
+                { value: "off", label: "Off (0%)" },
+                { value: "harsh", label: "Harsh (50%→99%)" },
+              ]}
+            />
+          </div>
         </div>
 
         <div class="grid gap-2 sm:grid-cols-2 text-xs font-bold">
@@ -221,27 +232,37 @@
       <section class="retro-shadow max-w-2xl space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-6 text-paper-ink">
         <h2 class="font-display text-2xl font-bold">Headless AI-vs-AI Simulator (Web Worker)</h2>
         <div class="grid gap-3 sm:grid-cols-3">
-          <label class="text-xs font-bold">
-            Mode
-            <select bind:value={mode} class="mt-1 min-h-10 w-full rounded border-2 border-paper-ink bg-white px-2 text-sm">
-              <option value="classic">Classic</option>
-              <option value="speed">Speed</option>
-              <option value="showdown">Showdown</option>
-              <option value="team2v2">Teams 2v2</option>
-            </select>
-          </label>
+          <div class="space-y-1 text-xs font-bold">
+            <span>Mode</span>
+            <CustomSelect
+              label="Mode"
+              fullWidth
+              bind:value={mode}
+              options={[
+                { value: "classic", label: "Classic" },
+                { value: "speed", label: "Speed" },
+                { value: "showdown", label: "Showdown" },
+                { value: "team2v2", label: "Teams 2v2" },
+              ]}
+            />
+          </div>
           <label class="text-xs font-bold">
             Games (5–100)
             <input type="number" min="5" max="100" bind:value={simRuns} class="mt-1 min-h-10 w-full rounded border-2 border-paper-ink bg-white px-2 font-mono text-sm" />
           </label>
-          <label class="text-xs font-bold">
-            Rent Tax
-            <select bind:value={rentTaxMode} class="mt-1 min-h-10 w-full rounded border-2 border-paper-ink bg-white px-2 text-sm">
-              <option value="soft">Soft</option>
-              <option value="off">Off</option>
-              <option value="harsh">Harsh</option>
-            </select>
-          </label>
+          <div class="space-y-1 text-xs font-bold">
+            <span>Rent Tax</span>
+            <CustomSelect
+              label="Rent Tax"
+              fullWidth
+              bind:value={rentTaxMode}
+              options={[
+                { value: "soft", label: "Soft" },
+                { value: "off", label: "Off" },
+                { value: "harsh", label: "Harsh" },
+              ]}
+            />
+          </div>
         </div>
 
         <button

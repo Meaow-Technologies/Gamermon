@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CustomSelect from "../components/CustomSelect.svelte";
   import { GAME_REGISTRY, type GameId } from "@gamermon/shared";
 
   interface LeaderboardEntry {
@@ -60,11 +61,13 @@
   </header>
 
   <div class="sm:hidden">
-    <select aria-label="Select leaderboard" bind:value={activeTab} class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-sm font-bold text-foreground">
-      {#each tabs as tab}
-        <option value={tab.id}>{tab.label}{tab.inDev ? " (In Dev)" : ""}</option>
-      {/each}
-    </select>
+    <CustomSelect
+      ariaLabel="Select leaderboard"
+      variant="surface"
+      fullWidth
+      bind:value={activeTab}
+      options={tabs.map((tab) => ({ value: tab.id, label: `${tab.label}${tab.inDev ? " (In Dev)" : ""}` }))}
+    />
   </div>
 
   <div class="hidden flex-wrap gap-2 sm:flex" role="tablist">

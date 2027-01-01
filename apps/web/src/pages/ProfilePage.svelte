@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GAME_REGISTRY, type GameId } from "@gamermon/shared";
+  import CustomSelect from "../components/CustomSelect.svelte";
   import { auth, logout, openAuthModal, startDiscordLogin } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
 
@@ -145,11 +146,14 @@
       <label class="mb-1.5 block font-mono text-[11px] font-bold uppercase tracking-widest text-muted" for="profile-game-select">
         View stats for
       </label>
-      <select id="profile-game-select" bind:value={activeTab} class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-sm font-bold text-foreground">
-        {#each tabs as tab}
-          <option value={tab.id}>{tab.label}{tab.inDev ? " (In Dev)" : ""}</option>
-        {/each}
-      </select>
+      <CustomSelect
+        id="profile-game-select"
+        label="View stats for"
+        variant="surface"
+        fullWidth
+        bind:value={activeTab}
+        options={tabs.map((tab) => ({ value: tab.id, label: `${tab.label}${tab.inDev ? " (In Dev)" : ""}` }))}
+      />
     </div>
 
     <!-- Desktop horizontal tabs -->
