@@ -3,8 +3,8 @@
 # For production, set these with `bunx wrangler secret put <NAME>`.
 # NEVER commit `.dev.vars` or real credentials!
 
-# Base URL of the deployed site (used for OAuth redirects and cookies)
-APP_ORIGIN=http://localhost:5173
+# Base URL of the deployed site (leave commented out locally so both localhost and LAN IP work!)
+# APP_ORIGIN=https://gamermon.yourdomain.com
 
 # Session signing secret (generate a long random string, e.g. `openssl rand -hex 32`)
 SESSION_SECRET=replace-with-a-long-random-secret
@@ -13,7 +13,8 @@ SESSION_SECRET=replace-with-a-long-random-secret
 # Leave blank until ready; guest nickname login works without these.
 DISCORD_CLIENT_ID=your-discord-client-id
 DISCORD_CLIENT_SECRET=your-discord-client-secret
-DISCORD_REDIRECT_URI=http://localhost:8787/api/auth/discord/callback
+# Leave commented out locally to derive callback URL from request origin (add both localhost + LAN callbacks in Discord Portal!)
+# DISCORD_REDIRECT_URI=https://gamermon.yourdomain.com/api/auth/discord/callback
 
 # Secret /dev testing console access (returns 404 to everyone else)
 # Comma-separated Discord user IDs or internal player IDs allowed to access /dev

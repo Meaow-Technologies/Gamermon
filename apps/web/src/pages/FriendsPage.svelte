@@ -212,9 +212,18 @@
         <div class="space-y-2">
           {#each invites as inv (inv.id)}
             <div class="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3.5 py-2.5">
-              <div class="text-sm">
-                <strong>{inv.fromHandle}</strong> invited you to room
-                <span class="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-bold">#{inv.roomCode}</span>
+              <div class="flex items-center gap-2.5 text-sm">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface-2 font-mono text-[10px] font-black">
+                  {#if inv.fromAvatarUrl}
+                    <img src={inv.fromAvatarUrl} alt={inv.fromHandle} class="h-full w-full object-cover" />
+                  {:else}
+                    {inv.fromHandle.slice(0, 1).toUpperCase()}
+                  {/if}
+                </span>
+                <span>
+                  <strong>{inv.fromHandle}</strong> invited you to room
+                  <span class="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs font-bold">#{inv.roomCode}</span>
+                </span>
               </div>
               <div class="flex gap-2">
                 <button
@@ -264,7 +273,16 @@
         <div class="space-y-2 pt-1">
           {#each searchResults as p (p.id)}
             <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/80 px-3.5 py-2">
-              <span class="truncate text-sm font-bold">{p.handle}</span>
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-paper-ink/25 bg-paper font-mono text-[10px] font-black">
+                  {#if p.avatarUrl}
+                    <img src={p.avatarUrl} alt={p.handle} class="h-full w-full object-cover" />
+                  {:else}
+                    {p.handle.slice(0, 1).toUpperCase()}
+                  {/if}
+                </span>
+                <span class="truncate text-sm font-bold">{p.handle}</span>
+              </div>
               {#if p.relation === "friend"}
                 <span class="font-mono text-xs font-bold text-gain">Friends</span>
               {:else if p.relation === "outgoing"}
@@ -302,7 +320,16 @@
           <div class="space-y-2">
             {#each incoming as p (p.id)}
               <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2 px-3 py-2">
-                <span class="truncate text-sm font-bold">{p.handle}</span>
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface font-mono text-[10px] font-black">
+                    {#if p.avatarUrl}
+                      <img src={p.avatarUrl} alt={p.handle} class="h-full w-full object-cover" />
+                    {:else}
+                      {p.handle.slice(0, 1).toUpperCase()}
+                    {/if}
+                  </span>
+                  <span class="truncate text-sm font-bold">{p.handle}</span>
+                </div>
                 <div class="flex gap-1.5">
                   <button type="button" class="min-h-8 rounded border border-paper-ink bg-gain px-2.5 text-xs font-bold text-white" onclick={() => respond(p.id, true)}>Accept</button>
                   <button type="button" class="min-h-8 rounded border border-line-strong px-2.5 text-xs font-bold text-muted" onclick={() => respond(p.id, false)}>Decline</button>
@@ -322,7 +349,16 @@
           <div class="space-y-2">
             {#each outgoing as p (p.id)}
               <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2 px-3 py-2">
-                <span class="truncate text-sm font-bold">{p.handle}</span>
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface font-mono text-[10px] font-black">
+                    {#if p.avatarUrl}
+                      <img src={p.avatarUrl} alt={p.handle} class="h-full w-full object-cover" />
+                    {:else}
+                      {p.handle.slice(0, 1).toUpperCase()}
+                    {/if}
+                  </span>
+                  <span class="truncate text-sm font-bold">{p.handle}</span>
+                </div>
                 <button type="button" class="min-h-8 rounded border border-loss/60 px-2.5 text-xs font-bold text-loss" onclick={() => removeUser(p.id)}>Cancel</button>
               </div>
             {/each}

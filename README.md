@@ -1,5 +1,9 @@
 # Gamermon
 
+<p align="center">
+  <img src="apps/web/public/brand.jpg" alt="Gamermon" width="96" />
+</p>
+
 **Open-source multiplayer board & party games for friends across the world — hosted on Cloudflare.**
 
 Built by [Meaow Technologies](https://github.com/Meaow-Technologies) with **TypeScript**, **Bun**, **Vite**, **Svelte 5**, **Tailwind CSS v4**, **Hono**, **Cloudflare Durable Objects**, and **D1**.
@@ -13,18 +17,21 @@ Built by [Meaow Technologies](https://github.com/Meaow-Technologies) with **Type
 
 | Game | Status | Notes |
 | :--- | :---: | :--- |
-| **Monopoly** | Active | 40-space real-company board, 5 modes, **Logic 1** sector-scaled building, **23-card Mystery deck**, **Hybrid Fate Dice + toggleable Reroll Charges**, 10%-open round-robin auctions, Casino corner, **Modern & 90s Vibrant Vintage** editions |
+| **Monopoly** | Playable | 40-space real-company board with 28 bundled logos, 5 modes, **Logic 1** sector-scaled building, **+1 level color-set bonus**, **23-card Mystery deck**, **Unbiased Multi-Factor Dice + toggleable Reroll Charges**, 10%-open round-robin auctions, Casino corner, **Modern & 90s Vibrant Vintage** editions |
 | **Mafia** | In Development | Social deduction with server-hidden roles |
 | **Cards Against Humanity** | In Development | Party card game with private hands |
 | **Blitz** | In Development | Secret-codename guessing elimination game |
 
 ## Features
 
-- **Real-time worldwide multiplayer** powered by SQLite-backed **Cloudflare Durable Objects** with WebSocket Hibernation and alarm-driven timers.
-- **Zero-friction access:** Play immediately with a guest nickname, or link/sign in with **Discord OAuth2**.
+- **Real-time worldwide multiplayer** powered by SQLite-backed **Cloudflare Durable Objects** with WebSocket Hibernation and alarm-driven turn/auction/debt clocks.
+- **Instant access + Discord OAuth2:** Play immediately with a guest nickname, or sign in with **Discord** to sync your username and avatar, unlock **Friends & 1-click room invites**, and save progress across devices.
+- **List-style Waiting Rooms:** Unique per-player colour picker, post-creation **Change setup** modal, open/private toggle, bot management, invite link copy, and live room chat.
+- **Mobile-first Monopoly Table:** Zero-dead-space full-viewport layout with live buy/turn cards inside the board cavity, glossy shining price bands, floating deed inspection, unified chronological Chat + Events feed (`Chat only` toggle), and a right-edge swipe drawer for `Properties`, `Build / Sell`, `Mortgage`, and `Trade`.
+- **Desktop Board Polish:** Dead-center board with embedded unified Chat + Events feed, edge-anchored `DeedCard` popups next to each tile, toggle-close on repeat click, true CSS 3D thrown dice with 1s settled hold & spoiler-gated reveals, and custom accessible dropdowns (`CustomSelect`).
+- **Comprehensive Win Report:** Standings, newly unlocked achievements, *Almost There* progress bars, itemized XP breakdown, and global level progression.
 - **Unified Global XP & Level:** One Gamermon XP pool summed across all games, with per-game profile tabs and leaderboards.
-- **Zero cosmetics:** Strictly focused on clean gameplay, stats, XP, levels, and achievements.
-- **Light & Dark UI** + **Modern & 90s Vibrant Vintage** Monopoly board themes.
+- **Light & Dark UI** + **Modern & 90s Vibrant Vintage** board themes.
 
 ## Architecture
 
@@ -32,7 +39,17 @@ Built by [Meaow Technologies](https://github.com/Meaow-Technologies) with **Type
 Gamermon/
 ├── apps/
 │   ├── web/                    # Svelte 5 + Vite + Tailwind CSS v4 (SPA)
+│   │   └── public/
+│   │       ├── brand.jpg       # Gamermon brand emblem & favicon
+│   │       └── logos/          # 28 bundled company SVG logos
 │   └── server/                 # Cloudflare Worker (Hono) + Durable Objects + D1
+│       ├── migrations/         # 0001_init.sql, 0002_friends.sql
+│       └── src/
+│           ├── auth/           # HMAC sessions + Discord OAuth2
+│           ├── dev/            # Stealth allowlisted /dev sandbox auth
+│           ├── durable-objects/# LobbyDirectoryDO, GameRoomDO
+│           ├── friends/        # Friend requests & room invites (D1)
+│           └── stats/          # Achievements, XP reports, leaderboards
 ├── packages/
 │   ├── shared/                 # Game registry, WebSocket protocol, Zod schemas
 │   └── monopoly-engine/        # Pure deterministic TypeScript Monopoly engine
@@ -47,18 +64,25 @@ Requires **Bun ≥ 1.2**.
 ```bash
 bun install
 cp .dev.vars.example apps/server/.dev.vars
+cd apps/server && bunx wrangler d1 migrations apply gamermon --local && cd ../..
 bun run typecheck
 bun run test
 bun run simulate
 bun run build
 ```
 
+For local LAN testing (e.g. phone on the same Wi-Fi), run Wrangler with `--ip 0.0.0.0`:
+
+```bash
+cd apps/server && bunx wrangler dev --ip 0.0.0.0 --port 8787 --local
+```
+
+> **NixOS tip:** If local `workerd` throws an internal error on outbound Discord OAuth2 `fetch`, pass your CA bundle and prefer IPv4:
+> `SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt NODE_OPTIONS=--dns-result-order=ipv4first bunx wrangler dev --ip 0.0.0.0 --port 8787 --local`
+
 ## Deploying to Cloudflare
 
-1. Install dependencies with `bun install`.
-2. Create a D1 database (`bunx wrangler d1 create gamermon`) and update `database_id` in `apps/server/wrangler.jsonc`.
-3. Set secrets (`SESSION_SECRET`, optional `DISCORD_*`, optional `DEV_ACCESS_*`) via `bunx wrangler secret put <NAME>`.
-4. Run `bun run deploy`.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step D1 setup, migrations, Worker secrets, and `bun run deploy`.
 
 ## Contributing
 

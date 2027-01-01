@@ -501,7 +501,7 @@ export interface GameState {
   pendingM1PlayerId: string | null;
   /** True once the current turn has been charged its single missed-turn timeout strike. */
   turnTimeoutCharged: boolean;
-  /** Hybrid Fate Dice shuffled 36-combo bag (reshuffled early when <= 12 remain). */
+  /** Legacy unused bag field retained for backwards compatibility with persisted rooms. */
   diceBag: Array<[number, number]>;
   /** True once the "GO salary ended" Reroll Charge cutoff event has been emitted. */
   salaryEndAnnounced: boolean;

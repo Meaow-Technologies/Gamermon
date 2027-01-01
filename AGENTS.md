@@ -6,10 +6,10 @@ Guide for AI coding agents working in **Gamermon** (`github.com/Meaow-Technologi
 
 Gamermon is an open-source multiplayer party & board game platform by **Meaow Technologies**, hosted on **Cloudflare Workers with Static Assets**, **Durable Objects** (WebSocket Hibernation + SQLite + alarms), and **D1**.
 
-- **Toolchain:** Bun (workspaces, scripts, tests) + Vite + **Svelte 5** (runes) + **Tailwind CSS v4** + TypeScript (strict) + **Hono** + **Zod** + Wrangler.
+- **Toolchain:** Bun (workspaces, scripts, tests) + Vite + **Svelte 5** (runes, avoid deprecated `{@const}` tags) + **Tailwind CSS v4** + TypeScript (strict) + **Hono** + **Zod** + Wrangler.
 - **Games:** **Monopoly** (playable first); **Mafia**, **Cards Against Humanity**, and **Blitz** (codename elimination) route to "Still in Development" pages until built.
-- **Zero cosmetics:** Unified **Global Gamermon XP & Level** across all games + per-game stats, achievements, and leaderboards. Do **not** add skins, cases, shops, or loot systems.
-- **Original assets only:** Monopolymon was referenced strictly for engine logic. Never copy images, fonts, SVGs, or branding from Monopolymon or `Example/`.
+- **Progression model:** Unified **Global Gamermon XP & Level** across all games + per-game stats, achievements, and leaderboards. Do **not** add skins, cases, shops, or loot systems — and do **not** add a "Zero cosmetics" tagline to user-facing pages or README.
+- **Brand & assets:** Gamermon's brand mark and favicon live at `apps/web/public/brand.jpg` (rendered via `BrandMark.svelte`). The 28 real-company board SVGs are bundled in `apps/web/public/logos/`. Never copy images, fonts, SVGs, or branding from Monopolymon or `Example/`.
 
 ## Layer Boundaries
 
@@ -17,20 +17,35 @@ Gamermon is an open-source multiplayer party & board game platform by **Meaow Te
 packages/monopoly-engine/  Pure TS game engine (zero DOM/Worker/Node fs deps)
 packages/shared/           Shared game registry, WS envelopes, Zod schemas
 apps/server/               Cloudflare Worker (Hono) + Durable Objects + D1 (Web APIs only)
+  migrations/              0001_init.sql, 0002_friends.sql
+  src/friends/             Friends & room invites (canonical pairs, Discord accounts)
+  src/stats/               Achievements, itemized match reports, leaderboards
 apps/web/                  Svelte 5 + Vite + Tailwind CSS v4 SPA
+  src/components/          Navbar, BrandMark, AuthModal, CustomSelect (no native <select>)
+  src/pages/               Home, Lobby, Room (list + colour picker + setup), Friends, Profile, Leaderboard, Dev
+  src/games/monopoly/      Board, Table, DeedCard, PhaseCard, 3D Dice, WinReportModal, motion controller
 ```
 
 ## Custom Monopoly Rules (Gamermon Defaults)
 
 - **Building Rule (Logic 1):** No full set required to build (`Solo → Lv 2`, `2 of 3 → Lv 3`, `Full set → Lv 5 Corp`). Classic full-set rule remains toggleable in Custom mode (`requireFullSetToBuild`).
+- **Color-Set Bonus:** First player to complete a buildable color set receives a free one-time +1 level on every unmortgaged tile in that sector (`setCompletionBonusEnabled`).
 - **Mystery Deck (23 standard / 24 Showdown):** Duplicate `Birthday` and `Investment Matures` removed; 5 new public-reveal cards added (`Shared Cash Gift`, `Self Level Up`, `Opponent Level Up`, `Self Demolition`, `Opponent Demolition`). Level Up cards bypass Logic 1 cap (max Lv 5 Corp). No-target draws safely resolve with tailored luck messages.
-- **Roll Logic (Unbiased Multi-Factor Dice):** Pure unbiased `2d6` (zero bag cushion, zero streak guardrail) using exact rejection sampling over uint32 (`randomIntUnbiased`), fed in production by fresh `crypto.getRandomValues()` XORed with a **SHA-256** digest of live server-observed table entropy (match ID, event sequence, arrival timing delta, player positions) (`createSeededRng` in tests).
+- **Roll Logic (Unbiased Multi-Factor Dice):** Pure unbiased `2d6` (zero bag cushion, zero streak guardrail) using exact rejection sampling over uint32 (`randomIntUnbiased`), fed in production by fresh `crypto.getRandomValues()` XORed with a **SHA-256** digest of live server-observed table entropy (match ID, event sequence, arrival timing delta, player positions/cash) (`createSeededRng` in tests). Casino die & jackpot rolls also use `randomIntUnbiased`.
 - **Reroll Charges:** Toggleable (`rerollChargesEnabled`). Max 1 held, earned on passing GO while GO salary is active; stops granting after GO salary ends, **unused charge is kept**.
 - **Rent Tax (3-way toggle):** `soft` (default: min 60 Classic / 45 Speed, `15%`, `+5%` / 10 min, cap `50%`), `off` (0%), `harsh` (`50% → 99%`).
 - **Custom Auctions:** 10% opening bid, round-robin (20s clock), `+$2`/`+$10`/`+$50`/`+$100` + custom bid, decliner excluded by default.
+
+## UI & Social Conventions
+
+- **No native `<select>` tags:** Always use `apps/web/src/components/CustomSelect.svelte` (desktop anchored popover + mobile retro bottom sheet).
+- **Dice reveal gating:** `MonopolyMotion` holds settled 3D dice faces for `1000ms` after landing (`showDiceResultPauseMs`), then hops the token and reveals landed events/cards/Mystery flips. Tapping skips immediately.
+- **Waiting rooms:** List layout (not card grid), per-player `colorIndex` (`0..4`, carried into gameplay), post-creation `Change setup` modal, live `Make open` / `Make private` syncing with `LobbyDirectoryDO`, and `Invite Friends` modal.
+- **Friends system:** Canonical `friendships` (`user_a < user_b`) + `room_invites` (2h TTL) gated to Discord-linked accounts (`provider === 'discord'`). Discord display name & avatar (with default Discord avatar fallback) render in Navbar, Profile, Friends, Room, and MonopolyTable.
 
 ## Security & Git Hygiene
 
 - Never read, log, or commit `.dev.vars`, `.env*`, secrets, or `Example/`.
 - `/dev` and `/api/dev/*` must stay server-gated by `DEV_ACCESS_IDS` / `DEV_ACCESS_TOKEN` and return `404` when unauthorized.
 - Verify with `bun run typecheck && bun run test && bun run build` (plus `bun run simulate` when touching `packages/monopoly-engine/`).
+- On NixOS, run local `wrangler dev` with `SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt NODE_OPTIONS=--dns-result-order=ipv4first` so outbound Discord OAuth2 TLS succeeds.

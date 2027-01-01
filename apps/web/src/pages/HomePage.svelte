@@ -27,9 +27,9 @@
   <!-- Hero -->
   <section class="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
     <div class="space-y-6 lg:col-span-7">
-      <div class="inline-flex items-center gap-2 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-muted">
-        <span class="h-2 w-2 rounded-full bg-gain"></span>
-        Open source · Worldwide multiplayer · Free
+      <div class="inline-flex items-center gap-2 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-muted sm:text-[11px]">
+        <span class="h-2 w-2 shrink-0 rounded-full bg-gain"></span>
+        <span>Open source · Worldwide · Free</span>
       </div>
 
       <h1 class="font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-6xl">

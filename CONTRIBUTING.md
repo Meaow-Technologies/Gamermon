@@ -23,8 +23,8 @@ bun run build
 
 ## Design & Product Principles
 
-- **Zero cosmetics:** No skins, loot boxes, cases, crafting wheels, or cosmetic shops. Gamermon tracks gameplay stats, unified Global XP, levels, achievements, and leaderboards only.
-- **Original assets only:** Do not copy third-party logos, copyrighted art, or assets from other repositories.
+- **Gameplay-focused progression:** No skins, loot boxes, cases, crafting wheels, or shops. Gamermon tracks gameplay stats, unified Global XP, levels, achievements, and leaderboards only.
+- **Custom controls & mobile-first polish:** Use `CustomSelect.svelte` instead of native `<select>` elements, avoid Svelte `{@const}` tags, and verify mobile layouts at `360px`–`430px`.
 - **Server-authoritative multiplayer:** Every room validates actions, timestamps, roles, and hidden state inside `GameRoomDO`.
 - **Stealth `/dev` console:** Never expose `/dev` or `/api/dev/*` in public menus or weaken server-side allowlist checks.
 

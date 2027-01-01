@@ -87,10 +87,10 @@ export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return result;
 }
 
-/** Number of remaining combinations at which the Hybrid Fate Dice bag reshuffles early. */
+/** Legacy constant kept for backwards compatibility (unused by default rolls). */
 export const DICE_BAG_RESHUFFLE_AT = 12;
 
-/** Probability of drawing from the fair 36-combo bag (remainder = pure random 2d6). */
+/** Legacy constant kept for backwards compatibility (unused by default rolls). */
 export const DICE_BAG_DRAW_PROBABILITY = 0.75;
 
 /** Creates a shuffled bag containing all 36 (die1, die2) pairs. */
@@ -105,9 +105,8 @@ export function createDiceBag(rng: Rng): Array<[number, number]> {
 }
 
 /**
- * Draws a 2d6 pair using Gamermon's Hybrid Fate Dice rule:
- * - 75% chance: draw from the shuffled 36-combo bag (reshuffled early at <= 12 remaining).
- * - 25% chance: pure independent random 2d6 (keeps genuine luck and blocks card-counting).
+ * Legacy Hybrid Fate Dice helper kept for backwards compatibility with older tests.
+ * Active Monopoly matches use `rollDiceValues` + `randomIntUnbiased` (zero bag cushion).
  */
 export function drawHybrid2d6(
   bag: Array<[number, number]>,

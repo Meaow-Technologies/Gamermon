@@ -252,8 +252,9 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private async syncDirectory(): Promise<void> {
-    if (!this.room || this.room.isPrivate || this.room.isDevSandbox) return;
+    if (!this.room || this.room.isDevSandbox) return;
     const hostSeat = this.room.seats.find((s) => s.id === this.room!.hostId) ?? this.room.seats[0];
+    const shouldRemove = this.room.isPrivate || this.room.status === "ended";
     const summary: RoomSummary = {
       code: this.room.code,
       gameId: this.room.gameId,
@@ -267,11 +268,11 @@ export class GameRoomDO extends DurableObject<Env> {
     };
     try {
       const stub = this.env.LOBBY_DIRECTORY.get(this.env.LOBBY_DIRECTORY.idFromName("global"));
-      const path = this.room.status === "ended" ? "https://internal/remove" : "https://internal/upsert";
+      const path = shouldRemove ? "https://internal/remove" : "https://internal/upsert";
       await stub.fetch(path, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(this.room.status === "ended" ? { code: this.room.code } : summary),
+        body: JSON.stringify(shouldRemove ? { code: this.room.code } : summary),
       });
     } catch {
       // Never abort active room gameplay if directory notification blips.
