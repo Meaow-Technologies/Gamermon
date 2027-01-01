@@ -165,6 +165,8 @@ export const LobbyActionSchema = z.discriminatedUnion("kind", [
     replaceSeatId: z.string().min(1).max(64).optional(),
   }),
   z.object({ kind: z.literal("respond_seat_invite"), accept: z.boolean() }),
+  z.object({ kind: z.literal("take_seat") }),
+  z.object({ kind: z.literal("become_spectator") }),
   z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
   z.object({ kind: z.literal("start_game") }),

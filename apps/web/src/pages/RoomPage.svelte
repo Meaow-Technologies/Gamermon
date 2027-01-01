@@ -1,10 +1,9 @@
 <script lang="ts">
-  import {
-    createRulesConfig,
-    type GameEvent,
-    type GameState,
-    type PublicAuctionView,
-    type PublicSealedAuctionView,
+  import type {
+    GameEvent,
+    GameState,
+    PublicAuctionView,
+    PublicSealedAuctionView,
   } from "@gamermon/monopoly-engine";
   import type {
     ChatMessage,
@@ -230,18 +229,6 @@
 
   const seatRows = $derived(
     room ? room.seats.map((seat, idx) => ({ seat, tok: seatTokenFor(seat, idx) })) : [],
-  );
-
-  const lobbyRules = $derived(
-    room
-      ? createRulesConfig(room.mode, {
-          ...(room.customRules ?? {}),
-          rerollChargesEnabled: room.rerollChargesEnabled,
-          rentTaxMode: room.rentTaxMode,
-          requireFullSetToBuild: room.requireFullSetToBuild,
-          setCompletionBonusEnabled: room.setCompletionBonusEnabled,
-        })
-      : null,
   );
 
   async function copyRoomCode(): Promise<void> {
@@ -641,9 +628,6 @@
               <h1 class="font-display text-2xl font-bold leading-tight sm:text-3xl">
                 Monopoly Waiting Room
               </h1>
-              <p class="max-w-xl text-xs text-paper-ink/75 sm:text-sm">
-                Pick your colour, invite friends, and lock in the table rules before the host starts the match.
-              </p>
             </div>
 
             <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -691,9 +675,9 @@
           {/if}
           <!-- MAIN WAITING ROOM CARD (Clean list layout inspired by your screenshot!) -->
           <section class="lg:col-span-8">
-            <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+            <div class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
               <!-- Top header bar -->
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-paper-ink bg-paper px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-t-[calc(var(--radius-card)-2px)] border-b-2 border-paper-ink bg-paper px-4 py-3">
                 <div>
                   <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Lobby Roster</div>
                   <h2 class="font-display text-lg font-bold leading-tight">Seated Players</h2>
@@ -780,16 +764,29 @@
                 </div>
               {/each}
 
-              <!-- Empty dashed "+ Add player" list slots -->
+              <!-- Empty dashed "+ Add player" / "Take seat" list slots -->
               {#each emptySeatSlots as slotIdx (slotIdx)}
                 <button
                   type="button"
-                  disabled={!isHost}
-                  class="flex min-h-14 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-dashed border-paper-ink/25 bg-transparent px-3 py-2 text-xs font-bold text-paper-ink/60 transition-colors {isHost ? 'hover:border-paper-ink hover:bg-white/60 hover:text-paper-ink' : 'cursor-default opacity-60'}"
-                  onclick={() => (isHost ? openInviteModal() : undefined)}
+                  disabled={!isHost && !isSpectator}
+                  class="flex min-h-14 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-dashed bg-transparent px-3 py-2 text-xs font-bold transition-colors {isSpectator
+                    ? 'border-gain/60 text-gain hover:border-gain hover:bg-gain/10'
+                    : isHost
+                      ? 'border-paper-ink/25 text-paper-ink/60 hover:border-paper-ink hover:bg-white/60 hover:text-paper-ink'
+                      : 'cursor-default border-paper-ink/25 text-paper-ink/60 opacity-60'}"
+                  onclick={() => {
+                    if (isSpectator) sendLobby({ kind: "take_seat" });
+                    else if (isHost) openInviteModal();
+                  }}
                 >
                   <span class="text-lg leading-none">+</span>
-                  <span>{isHost ? "Add player or invite friend" : "Open seat"}</span>
+                  <span>
+                    {isSpectator
+                      ? "Take this open seat"
+                      : isHost
+                        ? "Add player or invite friend"
+                        : "Open seat"}
+                  </span>
                 </button>
               {/each}
             </div>
@@ -822,7 +819,7 @@
             {/if}
 
             <!-- Host & Player Action Toolbar -->
-            <div class="space-y-3 border-t-2 border-paper-rule bg-paper-rule/20 p-4">
+            <div class="space-y-3 rounded-b-[calc(var(--radius-card)-2px)] border-t-2 border-paper-rule bg-paper-rule/20 p-4">
               <div class="flex flex-wrap items-center gap-2">
                 {#if isHost}
                   <!-- Joined [Difficulty ⌄ | Add Bot] button matching screenshot -->
@@ -958,13 +955,34 @@
 
           <!-- Separate Spectators List (collapsed by default on mobile to save space; open on desktop) -->
           <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
-            <button
-              type="button"
-              class="flex w-full items-center justify-between border-b border-paper-rule bg-paper-rule/20 px-4 py-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/75 lg:pointer-events-none"
-              onclick={() => (mobileSpectatorsOpen = !mobileSpectatorsOpen)}
-            >
-              <span>Spectators</span>
-              <span class="flex items-center gap-1.5 text-paper-ink">
+            <div class="flex w-full items-center justify-between gap-2 border-b border-paper-rule bg-paper-rule/20 px-4 py-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/75">
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-2 text-left transition-opacity {room.status === 'lobby' && mySeat && !isSpectator
+                  ? 'cursor-pointer hover:opacity-100'
+                  : 'lg:pointer-events-none'}"
+                title={room.status === "lobby" && mySeat && !isSpectator ? "Click to switch to Spectator" : undefined}
+                onclick={() => {
+                  if (room && room.status === "lobby" && mySeat && !isSpectator) {
+                    sendLobby({ kind: "become_spectator" });
+                  } else {
+                    mobileSpectatorsOpen = !mobileSpectatorsOpen;
+                  }
+                }}
+              >
+                <span>Spectators</span>
+                {#if room.status === "lobby" && mySeat && !isSpectator}
+                  <span class="rounded border border-paper-ink/40 bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-paper-ink">
+                    Switch
+                  </span>
+                {/if}
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle spectators list"
+                class="flex shrink-0 items-center gap-1.5 text-paper-ink lg:pointer-events-none"
+                onclick={() => (mobileSpectatorsOpen = !mobileSpectatorsOpen)}
+              >
                 <span>{room.spectators?.length ?? room.spectatorCount}</span>
                 <svg
                   width="12"
@@ -978,8 +996,8 @@
                 >
                   <path d="m6 9 6 6 6-6" />
                 </svg>
-              </span>
-            </button>
+              </button>
+            </div>
             <div class="max-h-44 space-y-1.5 overflow-y-auto px-3.5 py-2.5 {mobileSpectatorsOpen ? 'block' : 'hidden'} lg:block">
               {#if !room.spectators || room.spectators.length === 0}
                 <div class="text-xs text-paper-ink/60">No spectators watching right now.</div>
@@ -1047,49 +1065,6 @@
           </div>
         </aside>
         </div>
-
-        <!-- Rich Lobby-Only Table Snapshot (mirrors Homepage 3-pillar layout; hidden during active gameplay!) -->
-        {#if lobbyRules}
-          <section class="grid gap-4 sm:grid-cols-3">
-            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
-              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">01 / Turn Pace</div>
-              <h3 class="mt-2 font-display text-lg font-bold capitalize">{lobbyRules.mode} Table</h3>
-              <p class="mt-1.5 text-xs leading-relaxed text-muted">
-                Start with <strong class="text-foreground">${lobbyRules.startingCash.toLocaleString()}</strong>,
-                <strong class="text-foreground">{lobbyRules.turnTimerSeconds}s</strong> turns, and
-                <strong class="text-foreground">${lobbyRules.goSalary.toLocaleString()}</strong> GO salary
-                until minute <strong class="text-foreground">{lobbyRules.salaryStopMinutes}</strong>.
-              </p>
-            </div>
-
-            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
-              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">02 / Building &amp; Tax</div>
-              <h3 class="mt-2 font-display text-lg font-bold">
-                {lobbyRules.requireFullSetToBuild ? "Classic Full Set" : "Logic 1 Scaling"}
-              </h3>
-              <p class="mt-1.5 text-xs leading-relaxed text-muted">
-                {lobbyRules.requireFullSetToBuild
-                  ? "Own a full color group before building."
-                  : "Build early without a full set (1→Lv 2, 2/3→Lv 3, full→Corp)."}
-                Set bonus: <strong class="text-foreground">{lobbyRules.setCompletionBonusEnabled ? "+1 Lv Free" : "Off"}</strong>.
-                {#if lobbyRules.rentTaxMode === "off"}
-                  Rent tax: <strong class="text-foreground">Off</strong>.
-                {:else}
-                  Rent tax: <strong class="text-foreground">{Math.round(lobbyRules.rentTaxStartPercent * 100)}%→{Math.round(lobbyRules.rentTaxMaxPercent * 100)}%</strong> (min {lobbyRules.rentTaxStartMinutes}).
-                {/if}
-              </p>
-            </div>
-
-            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
-              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">03 / Auctions &amp; Deck</div>
-              <h3 class="mt-2 font-display text-lg font-bold">Anonymous &amp; Tarot</h3>
-              <p class="mt-1.5 text-xs leading-relaxed text-muted">
-                Economy-scaled masked auctions (teammates visible in 2v2), public 3D Tarot Mystery deck with Surprise Auction, and Reroll Charges:
-                <strong class="text-foreground">{lobbyRules.rerollChargesEnabled ? "On (max 1 ⚡)" : "Off"}</strong>.
-              </p>
-            </div>
-          </section>
-        {/if}
 
         <!-- Invite Code & Pre-Game Quick Guide (lobby only) -->
         <section class="retro-shadow flex flex-col gap-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-4 text-paper-ink sm:flex-row sm:items-center sm:justify-between sm:p-5">

@@ -972,6 +972,103 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
 
+      if (action.kind === "take_seat") {
+        if (this.room.status !== "lobby") return;
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
+        if (this.bannedIds.includes(meta.userId)) {
+          ws.send(JSON.stringify({ type: "error", code: "banned", message: "You were banned from this room." } satisfies ServerRoomMessage));
+          return;
+        }
+        if (this.room.seats.some((s) => s.id === meta.userId)) return;
+        if (this.room.seats.length >= this.room.maxPlayers) {
+          ws.send(JSON.stringify({ type: "error", code: "room_full", message: "No open seats left." } satisfies ServerRoomMessage));
+          return;
+        }
+        this.room.seats.push({
+          id: meta.userId,
+          name: meta.handle,
+          isBot: false,
+          botDifficulty: null,
+          connected: true,
+          avatarUrl: meta.avatarUrl,
+          colorIndex: this.pickFreeColorIndex(),
+        });
+        for (const sock of this.ctx.getWebSockets()) {
+          const m = sock.deserializeAttachment() as SocketMeta | null;
+          if (m?.userId === meta.userId) {
+            m.isSpectator = false;
+            sock.serializeAttachment(m);
+          }
+        }
+        if (this.originalHostId && meta.userId === this.originalHostId && this.room.hostId !== meta.userId) {
+          this.room.hostId = meta.userId;
+          await this.addSystemChat(`${meta.handle} took an open seat and reclaimed Host!`);
+        } else {
+          await this.addSystemChat(`${meta.handle} moved from Spectators into an open seat.`);
+        }
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "become_spectator") {
+        if (this.room.status !== "lobby") return;
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
+        const wasSeated = this.room.seats.some((s) => s.id === meta.userId);
+        if (!wasSeated) return;
+        this.room.seats = this.room.seats.filter((s) => s.id !== meta.userId);
+        if (this.pendingSeatInvite?.replaceSeatId === meta.userId) {
+          this.pendingSeatInvite = null;
+        }
+        if (this.room.readyCheck) {
+          this.room.readyCheck.readyIds = this.room.readyCheck.readyIds.filter((id) => id !== meta.userId);
+        }
+        for (const sock of this.ctx.getWebSockets()) {
+          const m = sock.deserializeAttachment() as SocketMeta | null;
+          if (m?.userId === meta.userId) {
+            m.isSpectator = true;
+            sock.serializeAttachment(m);
+          }
+        }
+        const nextHuman = this.room.seats.find((s) => !s.isBot);
+        if (this.room.hostId === meta.userId && nextHuman) {
+          this.room.hostId = nextHuman.id;
+          if (this.originalHostId === meta.userId) {
+            this.originalHostId = nextHuman.id;
+          }
+          await this.addSystemChat(`${meta.handle} moved to Spectators. ${nextHuman.name} is now Host.`);
+        } else {
+          await this.addSystemChat(`${meta.handle} moved to Spectators.`);
+        }
+        if (this.room.readyCheck && this.room.seats.length < this.getMinPlayersForMode()) {
+          this.room.readyCheck = null;
+          this.room.startingUntilMs = null;
+          await this.addSystemChat("Ready check cancelled (not enough players).");
+        } else if (
+          this.room.readyCheck &&
+          this.room.seats.some((s) => !s.isBot) &&
+          this.allHumansReady() &&
+          this.room.seats.length >= this.getMinPlayersForMode()
+        ) {
+          this.room.readyCheck = null;
+          this.room.startingUntilMs = now + 3400;
+          await this.addSystemChat("Everyone is ready! Launching game…");
+        }
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+        return;
+      }
+
       if (action.kind === "ready_confirm" && this.room.status === "lobby" && this.room.readyCheck) {
         const isSeated = this.room.seats.some((s) => s.id === meta.userId && !s.isBot);
         if (!isSeated) return;
