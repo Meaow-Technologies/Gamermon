@@ -18,6 +18,7 @@
     lastRevealedCard,
     diceRolling = false,
     diceSettleKey = 0,
+    compact = false,
     onAction,
     onLobbyAction,
     onOpenManage,
@@ -30,6 +31,7 @@
     lastRevealedCard: { cardId: string; title: string; description: string } | null;
     diceRolling?: boolean;
     diceSettleKey?: number;
+    compact?: boolean;
     onAction: (action: Record<string, unknown>) => void;
     onLobbyAction: (action: Record<string, unknown>) => void;
     onOpenManage: (tab: "sell" | "mortgage") => void;
@@ -170,11 +172,13 @@
 </script>
 
 <div
-  class="mx-auto flex h-full w-full flex-col justify-center gap-3 overflow-y-auto rounded-[6px] border-2 border-paper-ink bg-paper p-4 text-center text-paper-ink sm:p-6 lg:h-auto lg:max-h-full lg:max-w-[24rem]"
+  class="mx-auto flex w-full flex-col justify-center overflow-y-auto rounded-[6px] border-2 border-paper-ink bg-paper text-center text-paper-ink {compact
+    ? 'max-h-full max-w-[16.5rem] gap-1.5 p-2.5'
+    : 'h-full gap-3 p-4 sm:p-6 lg:h-auto lg:max-h-full lg:max-w-[24rem]'}"
   style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.22), 0 18px 36px rgba(0,0,0,0.42);"
 >
   {#key cardTransitionKey}
-  <div class="gm-phase-content-in space-y-3">
+  <div class="gm-phase-content-in {compact ? 'space-y-1.5' : 'space-y-3'}">
   {#if gs.paused}
     <div class="space-y-2.5">
       <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-amber-700">
@@ -246,29 +250,31 @@
       {/if}
     </div>
   {:else if buyView}
-    <div class="space-y-3">
-      <div class="mx-auto inline-flex items-center gap-1.5 rounded border border-paper-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white" style="background: var(--sector-{buyView.company.group})">
+    <div class={compact ? "space-y-1.5" : "space-y-3"}>
+      <div class="mx-auto inline-flex items-center gap-1.5 rounded border border-paper-ink px-2 py-0.5 font-mono font-bold uppercase text-white {compact ? 'text-[8.5px]' : 'text-[10px]'}" style="background: var(--sector-{buyView.company.group})">
         {buyView.company.profile.sector}
       </div>
-      <div class="mx-auto flex h-16 w-28 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-rule bg-white p-2 shadow-sm">
-        <CompanyEmblem space={buyView.company} size={52} />
+      <div class="mx-auto flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white shadow-sm {compact ? 'h-11 w-22 p-1.5' : 'h-16 w-28 border-2 p-2'}">
+        <CompanyEmblem space={buyView.company} size={compact ? 36 : 52} />
       </div>
       <div>
-        <h3 class="font-display text-2xl font-bold leading-tight">{buyView.company.name}</h3>
-        <div class="mt-0.5 font-mono text-2xl font-extrabold tabular-nums">{fmtCash(buyView.phase.price)}</div>
-        <p class="text-[11px] opacity-70">Declining opens auction at {fmtCash(buyView.opening)} (10%)</p>
+        <h3 class="font-display font-bold leading-tight {compact ? 'text-base' : 'text-2xl'}">{buyView.company.name}</h3>
+        <div class="mt-0.5 font-mono font-extrabold tabular-nums {compact ? 'text-lg' : 'text-2xl'}">{fmtCash(buyView.phase.price)}</div>
+        {#if !compact}
+          <p class="text-[11px] opacity-70">Declining opens auction at {fmtCash(buyView.opening)} (10%)</p>
+        {/if}
       </div>
       {#if buyView.isActor}
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" disabled={!buyView.canAfford} class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-3 text-sm font-bold text-white disabled:opacity-40" onclick={() => onAction({ kind: "buy" })}>
-            Buy {fmtCash(buyView.phase.price)}
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" disabled={!buyView.canAfford} class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-bold text-white disabled:opacity-40 {compact ? 'min-h-9 px-2 text-xs' : 'min-h-11 px-3 text-sm'}" onclick={() => onAction({ kind: "buy" })}>
+            {compact ? "Buy" : `Buy ${fmtCash(buyView.phase.price)}`}
           </button>
-          <button type="button" class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-sm font-bold" onclick={() => onAction({ kind: "decline" })}>
-            Decline (Auction)
+          <button type="button" class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white font-bold {compact ? 'min-h-9 px-2 text-[11px]' : 'min-h-11 px-3 text-sm'}" onclick={() => onAction({ kind: "decline" })}>
+            {compact ? "Auction" : "Decline (Auction)"}
           </button>
         </div>
       {:else}
-        <p class="text-xs opacity-75">Waiting for {current.name} to buy or auction…</p>
+        <p class="text-[11px] opacity-75">Waiting for {current.name}…</p>
       {/if}
     </div>
   {:else if auctionView}
@@ -403,14 +409,14 @@
       {/if}
     </div>
   {:else}
-    <div class="space-y-3">
+    <div class={compact ? "space-y-2" : "space-y-3"}>
       <div>
-        <h3 class="font-display text-2xl font-bold leading-tight">
+        <h3 class="font-display font-bold leading-tight {compact ? 'text-lg' : 'text-2xl'}">
           {isMyTurn ? "Your turn!" : `${current.name}'s turn`}
         </h3>
-        <p class="mt-0.5 text-xs opacity-75">
+        <p class="mt-0.5 opacity-75 {compact ? 'text-[10.5px] leading-snug' : 'text-xs'}">
           {#if phase.kind === "jail_turn"}
-            In Jail (attempt {current.jailAttempts + 1}/3) — roll doubles, pay {fmtCash(gs.rules.jailFine)}, or use card.
+            In Jail ({current.jailAttempts + 1}/3) — doubles, pay {fmtCash(gs.rules.jailFine)}, or card.
           {:else if phase.kind === "post_roll"}
             {gs.extraTurnGranted ? "Doubles earned an extra roll!" : "Finish managing or end your turn."}
           {:else}
@@ -420,30 +426,30 @@
       </div>
 
       {#if isMyTurn}
-        <div class="flex flex-wrap justify-center gap-2">
+        <div class="flex flex-wrap justify-center gap-1.5">
           {#if phase.kind === "pre_roll" || phase.kind === "jail_turn"}
-            <button type="button" class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-6 text-sm font-bold text-paper hover:opacity-90" onclick={() => onAction({ kind: "roll" })}>
+            <button type="button" class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink font-bold text-paper hover:opacity-90 {compact ? 'min-h-9 w-full px-4 text-xs' : 'min-h-11 px-6 text-sm'}" onclick={() => onAction({ kind: "roll" })}>
               Roll Dice
             </button>
             {#if phase.kind === "jail_turn"}
-              <button type="button" disabled={current.cash < gs.rules.jailFine} class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold disabled:opacity-40" onclick={() => onAction({ kind: "pay_jail_fine" })}>
+              <button type="button" disabled={current.cash < gs.rules.jailFine} class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white font-bold disabled:opacity-40 {compact ? 'min-h-8 px-2.5 text-[10.5px]' : 'min-h-11 px-3 text-xs'}" onclick={() => onAction({ kind: "pay_jail_fine" })}>
                 Pay {fmtCash(gs.rules.jailFine)}
               </button>
               {#if current.getOutOfJailFreeCards > 0}
-                <button type="button" class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-3 text-xs font-bold" onclick={() => onAction({ kind: "use_jail_card" })}>
+                <button type="button" class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 font-bold {compact ? 'min-h-8 px-2.5 text-[10.5px]' : 'min-h-11 px-3 text-xs'}" onclick={() => onAction({ kind: "use_jail_card" })}>
                   Use Card
                 </button>
               {/if}
             {/if}
           {:else if phase.kind === "post_roll"}
-            <button type="button" class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-6 text-sm font-bold text-white hover:opacity-90" onclick={() => onAction({ kind: "end_turn" })}>
+            <button type="button" class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-bold text-white hover:opacity-90 {compact ? 'min-h-9 w-full px-4 text-xs' : 'min-h-11 px-6 text-sm'}" onclick={() => onAction({ kind: "end_turn" })}>
               {gs.extraTurnGranted ? "Roll Again" : "End Turn"}
             </button>
           {/if}
         </div>
       {/if}
 
-      {#if lastRevealedCard}
+      {#if lastRevealedCard && !compact}
         <div class="mx-auto max-w-xs rounded border border-paper-rule bg-white/60 px-2.5 py-1.5 text-[10px] opacity-80">
           <strong>Last Mystery:</strong> {lastRevealedCard.title}
         </div>

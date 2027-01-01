@@ -139,25 +139,25 @@
         <!-- Outer Color Price Band (clean tab matching real Monopoly proportions) -->
         {#if tile.space.kind === "company"}
           <div
-            class="absolute flex items-center justify-center font-mono font-extrabold leading-none tabular-nums {tile.bandTextDark
+            class="absolute flex items-center justify-center font-mono font-black leading-none tabular-nums {tile.bandTextDark
               ? 'text-slate-950'
               : 'text-white'} {tile.coords.edge === 'top'
-              ? 'inset-x-0 top-0 h-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
+              ? 'inset-x-0 top-0 h-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
               : tile.coords.edge === 'bottom'
-                ? 'inset-x-0 bottom-0 h-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
+                ? 'inset-x-0 bottom-0 h-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
                 : tile.coords.edge === 'left'
-                  ? 'inset-y-0 left-0 w-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
-                  : 'inset-y-0 right-0 w-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'}"
+                  ? 'inset-y-0 left-0 w-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
+                  : 'inset-y-0 right-0 w-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'}"
             style="background: var(--sector-{tile.space.group});"
           >
             <span
-              class="hidden md:inline {tile.coords.edge === 'left'
-                ? '-rotate-90 whitespace-nowrap'
+              class="whitespace-nowrap {tile.coords.edge === 'left'
+                ? '-rotate-90'
                 : tile.coords.edge === 'right'
-                  ? 'rotate-90 whitespace-nowrap'
+                  ? 'rotate-90'
                   : ''}"
             >
-              {tile.prop?.mortgaged ? `M·${tile.prop.mortgageRoundsLeft ?? 0}r` : fmtCash(tile.space.price)}
+              {tile.prop?.mortgaged ? `M${tile.prop.mortgageRoundsLeft ?? 0}` : fmtCash(tile.space.price)}
             </span>
           </div>
 
@@ -283,7 +283,7 @@
           <div class="pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center justify-center gap-[2px]">
             {#each tile.tokensHere as item (`${item.player.id}-${item.hopId}`)}
               <span
-                class="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[2px] border-white text-[7px] font-black leading-none shadow-lg sm:h-5 sm:w-5 sm:text-[10px] {item.hopId >
+                class="flex h-3 w-3 items-center justify-center rounded-full border-[1.5px] border-white text-[6px] font-black leading-none shadow-md sm:h-5 sm:w-5 sm:border-[2px] sm:text-[10px] {item.hopId >
                 0
                   ? item.slam
                     ? 'gm-token-slam'

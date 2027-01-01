@@ -91,6 +91,7 @@
   let chatOnly = $state(false);
   let chatInput = $state("");
   let feedEl = $state<HTMLDivElement | null>(null);
+  let mobileFeedEl = $state<HTMLDivElement | null>(null);
   let sfxEnabled = $state(true);
   let offerProps = $state<number[]>([]);
   let requestProps = $state<number[]>([]);
@@ -300,12 +301,13 @@
     return items.slice(-120);
   });
 
-  // Auto-scroll the embedded center feed to newest item when entries arrive
+  // Auto-scroll both desktop & mobile unified feeds to newest item when entries arrive
   $effect(() => {
     const count = unifiedFeed.length;
-    if (count >= 0 && feedEl) {
+    if (count >= 0 && (feedEl || mobileFeedEl)) {
       queueMicrotask(() => {
         if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+        if (mobileFeedEl) mobileFeedEl.scrollTop = mobileFeedEl.scrollHeight;
       });
     }
   });
@@ -433,8 +435,8 @@
   }
 </script>
 
-<!-- Floating Top-Right Gear Button (replaces the full navbar on game tables so the board is HUGE!) -->
-<div class="fixed right-2.5 top-2.5 z-40 flex items-center gap-1.5 sm:right-4 sm:top-3">
+<!-- Floating Top-Right Gear Button on Desktop (mobile has its own integrated slim top control bar!) -->
+<div class="fixed right-4 top-3 z-40 hidden items-center gap-1.5 lg:flex">
   <button
     type="button"
     aria-label="Game menu and settings"
@@ -530,15 +532,72 @@
   </div>
 {/if}
 
-<!-- Full-Viewport Game Table (Zero navbar overhead -> gigantic board!) -->
-<div class="mx-auto flex w-full max-w-[1600px] flex-col gap-1.5 overflow-x-hidden px-1.5 pb-[4.5rem] pt-1.5 sm:px-2.5 lg:h-dvh lg:flex-row lg:items-center lg:justify-center lg:gap-3 lg:px-4 lg:py-2">
-  <!-- LEFT RAIL: Compact player cards + economy chip (matched width with right rail for dead-center board!) -->
-  <aside class="flex w-full flex-col gap-1.5 pr-12 lg:max-h-full lg:w-52 lg:shrink-0 lg:overflow-y-auto lg:pr-0 xl:w-56">
+<!-- Full-Viewport Game Table (Zero dead space on mobile & gigantic centered board on desktop!) -->
+<div class="mx-auto flex h-dvh w-full max-w-[1600px] flex-col gap-1.5 overflow-hidden px-1.5 pb-[calc(6.35rem+env(safe-area-inset-bottom))] pt-1.5 sm:px-2.5 lg:flex-row lg:items-center lg:justify-center lg:gap-3 lg:px-4 lg:py-2">
+  <!-- MOBILE TOP CONTROL BAR (status pill + pause + mute + gear, matching crisp mobile layout!) -->
+  <div class="flex shrink-0 items-center gap-1.5 lg:hidden">
+    <div class="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 font-mono text-[11px] font-bold tabular-nums">
+      <span class="truncate">
+        {#if projected.salaryActive}
+          ⏳ GO ends {fmtClock(salaryRemainingMs)}
+        {:else if gs.rules.rentTaxMode === "off"}
+          Tax OFF · R{gs.round}
+        {:else}
+          Tax {Math.round(rentTaxRate * 100)}% · R{gs.round}
+        {/if}
+      </span>
+      <span class="ml-auto shrink-0 text-[9.5px] uppercase tracking-wider text-muted">{gs.rules.mode}</span>
+    </div>
+    {#if !isSpectator && !gs.paused && gs.phase.kind !== "game_over"}
+      <button
+        type="button"
+        aria-label="Request pause"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line-strong bg-surface text-foreground active:scale-95"
+        onclick={() => onAction({ kind: "request_pause" })}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+          <path d="M9 5v14M15 5v14" />
+        </svg>
+      </button>
+    {/if}
+    <button
+      type="button"
+      aria-label={sfxEnabled ? "Mute sound" : "Unmute sound"}
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line-strong bg-surface text-foreground active:scale-95"
+      onclick={() => (sfxEnabled = !sfxEnabled)}
+    >
+      {#if sfxEnabled}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        </svg>
+      {:else}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="m22 9-6 6M16 9l6 6" />
+        </svg>
+      {/if}
+    </button>
+    <button
+      type="button"
+      aria-label="Game menu and settings"
+      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line-strong bg-surface text-foreground active:scale-95"
+      onclick={() => (settingsOpen = !settingsOpen)}
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.68.26 1.15.9 1.15 1.63 0 .06 0 .12-.01.18A1.65 1.65 0 0 0 21 12a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51-1Z" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- LEFT RAIL: Compact player cards + economy chip (equal-width row on mobile, vertical rail on desktop!) -->
+  <aside class="flex w-full shrink-0 flex-col gap-1 lg:max-h-full lg:w-52 lg:overflow-y-auto xl:w-56">
     <!-- Mobile horizontal player strip / Desktop vertical cards -->
-    <div class="flex gap-1.5 overflow-x-auto pb-0.5 pt-1 lg:flex-col lg:gap-2 lg:overflow-visible lg:pb-0">
+    <div class="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-2 lg:overflow-visible">
       {#each playerCards as { p, tok, isActive, propCount, timerLeft } (p.id)}
         <div
-          class="relative min-w-[8rem] shrink-0 rounded-[var(--radius-control)] border-2 bg-surface px-2.5 py-2 transition-colors lg:min-w-0 lg:p-2.5 {isActive
+          class="relative min-w-[7.5rem] flex-1 overflow-hidden rounded-[var(--radius-control)] border-2 bg-surface px-2 pb-1.5 pt-2 transition-colors lg:min-w-0 lg:flex-none lg:p-2.5 {isActive
             ? 'border-accent ring-1 ring-accent'
             : 'border-line-strong'} {p.bankrupt ? 'opacity-45 grayscale' : ''} {motion.cardFlash[p.id]?.tone === 'gain'
             ? 'gm-flash-gain'
@@ -546,6 +605,12 @@
               ? 'gm-flash-loss'
               : ''}"
         >
+          <!-- Bold top seat color accent bar (instant turn & color identity on phone!) -->
+          <span
+            class="absolute inset-x-0 top-0 h-[3px]"
+            style="background: {tok.color};"
+            aria-hidden="true"
+          ></span>
           {#if motion.cashFloats[p.id]?.length}
             <div class="pointer-events-none absolute right-1 top-0.5 z-20 flex flex-col items-end gap-0.5 lg:-top-2">
               {#each motion.cashFloats[p.id]! as f (f.id)}
@@ -1003,116 +1068,138 @@
           </form>
         </div>
 
-        <!-- Mobile compact board cavity (settled 3D dice + turn badge!) -->
-        <div class="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-white lg:hidden">
-          <div class="font-mono text-[10px] font-bold uppercase tracking-wider opacity-80">
-            {gs.rules.mode} · R{gs.round}
-          </div>
-          {#if gs.lastRoll && !motion.activeThrow}
-            <div class="flex items-center justify-center gap-2.5 py-1">
-              <Dice3D value={gs.lastRoll.die1} size={34} rolling={false} variant={0} />
-              <Dice3D value={gs.lastRoll.die2} size={34} rolling={false} variant={1} />
-              {#if gs.lastRoll.speedDie}
-                <Dice3D value={gs.lastRoll.speedDie} speed size={34} rolling={false} variant={2} />
+        <!-- Mobile interactive board cavity (live compact PhaseCard!) -->
+        <div class="relative flex h-full w-full flex-col items-center justify-center p-1.5 lg:hidden">
+          {#if motion.revealPending}
+            <div class="flex flex-col items-center gap-1.5 rounded-[var(--radius-control)] border border-white/15 bg-black/65 px-4 py-2.5 text-center text-white/95">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                {motion.activeThrow && !motion.activeThrow.settled ? "Rolling…" : "Moving…"}
+              </div>
+              {#if gs.lastRoll && (!motion.activeThrow || motion.activeThrow.settled)}
+                <div class="font-mono text-xs font-bold opacity-85">Rolled {gs.lastRoll.total}</div>
               {/if}
             </div>
+          {:else}
+            <div class="flex max-h-full w-full flex-col items-center justify-center gap-1.5">
+              {#if gs.lastRoll && (gs.phase.kind === "pre_roll" || gs.phase.kind === "post_roll" || gs.phase.kind === "jail_turn") && !motion.activeThrow}
+                <div class="flex items-center justify-center gap-2">
+                  <Dice3D value={gs.lastRoll.die1} size={26} rolling={false} variant={0} />
+                  <Dice3D value={gs.lastRoll.die2} size={26} rolling={false} variant={1} />
+                  {#if gs.lastRoll.speedDie}
+                    <Dice3D value={gs.lastRoll.speedDie} speed size={26} rolling={false} variant={2} />
+                  {/if}
+                </div>
+              {/if}
+              <PhaseCard
+                state={gs}
+                {viewerId}
+                {isSpectator}
+                {isHost}
+                {nowMs}
+                lastRevealedCard={projected.lastRevealedCard}
+                diceRolling={motion.diceRolling}
+                diceSettleKey={motion.diceSettleKey}
+                compact={true}
+                {onAction}
+                {onLobbyAction}
+                onOpenManage={(tab) => {
+                  overlay = { kind: "manage", tab };
+                  mobileSheetOpen = true;
+                }}
+              />
+            </div>
           {/if}
-          <div class="rounded border-2 border-paper-ink bg-paper px-3 py-1 text-xs font-bold text-paper-ink">
-            {motion.revealPending
-              ? "Moving…"
-              : gs.phase.kind === "game_over"
-                ? "Match Complete"
-                : isMyTurn
-                  ? "● Your turn!"
-                  : `${gs.players[gs.currentPlayerIndex]?.name ?? ""}'s turn`}
-          </div>
         </div>
       {/snippet}
     </MonopolyBoard>
+  </section>
 
-    <!-- Mobile Inline Quick-Action Bar (big thumb targets, zero extra sheet needed for core loop!) -->
-    <div class="mt-2.5 space-y-2 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface p-2.5 lg:hidden">
-      <div class="flex items-center justify-between gap-2 text-[11px]">
-        <span class="truncate text-muted">{visibleEvents[visibleEvents.length - 1]?.message ?? "The board is ready."}</span>
-        <span class="shrink-0 font-mono text-[10px] font-bold text-foreground">
-          {projected.salaryActive ? `GO ${fmtClock(salaryRemainingMs)}` : `R${gs.round}`}
-        </span>
-      </div>
+  <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (fills 100% of remaining height!) -->
+  <div class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-surface lg:hidden">
+    <!-- Top-right floating "Chat only" toggle pill -->
+    <button
+      type="button"
+      class="absolute right-2 top-1.5 z-10 flex items-center gap-1 rounded-[var(--radius-control)] border px-2 py-1 font-mono text-[9.5px] font-bold transition-colors {chatOnly
+        ? 'border-accent bg-accent text-accent-ink'
+        : 'border-line-strong bg-surface-2/95 text-foreground'}"
+      onclick={() => (chatOnly = !chatOnly)}
+    >
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>{chatOnly ? "All feed" : "Chat only"}</span>
+    </button>
 
-      {#if motion.revealPending}
-        <button
-          type="button"
-          class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 text-xs font-bold text-foreground"
-          onclick={() => motion.skipReveal()}
-        >
-          Rolling… (tap to skip)
-        </button>
-      {:else if gs.phase.kind === "game_over"}
-        <button
-          type="button"
-          class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 text-sm font-bold text-paper-ink"
-          onclick={() => (winDismissed = false)}
-        >
-          View Match Results
-        </button>
-      {:else if isMyTurn && gs.phase.kind === "pre_roll"}
-        <button
-          type="button"
-          class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink text-sm font-bold text-paper active:scale-[0.98]"
-          onclick={() => onAction({ kind: "roll" })}
-        >
-          Roll Dice
-        </button>
-      {:else if isMyTurn && gs.phase.kind === "post_roll"}
-        <button
-          type="button"
-          class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white active:scale-[0.98]"
-          onclick={() => onAction({ kind: "end_turn" })}
-        >
-          {gs.extraTurnGranted ? "Roll Again (Doubles)" : "End Turn"}
-        </button>
-      {:else if !isSpectator && gs.phase.kind === "buy_decision" && gs.phase.playerId === viewerId}
-        <div class="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            disabled={(me?.cash ?? 0) < gs.phase.price}
-            class="min-h-12 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white disabled:opacity-40"
-            onclick={() => onAction({ kind: "buy" })}
-          >
-            Buy {fmtCash(gs.phase.price)}
-          </button>
-          <button
-            type="button"
-            class="min-h-12 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper text-sm font-bold text-paper-ink"
-            onclick={() => onAction({ kind: "decline" })}
-          >
-            Auction
-          </button>
+    <div
+      bind:this={mobileFeedEl}
+      class="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 pb-2 pt-2 pr-20 text-[12px] leading-snug"
+    >
+      {#if unifiedFeed.length === 0}
+        <div class="flex h-full items-center justify-center text-[11.5px] text-muted">
+          {chatOnly ? "No chat messages yet — say hi below!" : "Game events & chat will appear here"}
         </div>
       {:else}
-        <button
-          type="button"
-          class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-accent text-sm font-bold text-accent-ink"
-          onclick={() => {
-            overlay = { kind: "none" };
-            mobileSheetOpen = true;
-          }}
-        >
-          {gs.phase.kind === "auction"
-            ? "🔨 Open Live Auction"
-            : gs.phase.kind === "reroll_decision"
-              ? "⚡ Keep or Reroll!"
-              : gs.phase.kind === "mystery_choice"
-                ? "? Pick Mystery Target"
-                : gs.phase.kind === "debt"
-                  ? "Resolve Debt"
-                  : isMyTurn
-                    ? "Open Turn Options"
-                    : `View ${gs.players[gs.currentPlayerIndex]?.name ?? "Table"}`}
-        </button>
+        {#each unifiedFeed as item (item.key)}
+          {#if item.kind === "event"}
+            <div class="flex flex-wrap items-baseline gap-x-1.5 break-words">
+              {#if item.playerName}
+                <span
+                  class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
+                  style="background: color-mix(in srgb, {item.playerColor} 24%, transparent); color: {item.playerColor}; border: 1px solid color-mix(in srgb, {item.playerColor} 40%, transparent);"
+                >
+                  {item.playerName}
+                </span>
+              {/if}
+              <span
+                class={item.eventType === "set_bonus_awarded" || item.eventType === "chance_drawn"
+                  ? "font-semibold text-amber-500"
+                  : item.playerName
+                    ? "text-foreground/90"
+                    : "text-muted"}
+              >
+                {item.rest.trimStart()}
+              </span>
+            </div>
+          {:else if item.system}
+            <div class="rounded bg-surface-2 px-2 py-0.5 text-[11px] italic text-muted">
+              {item.text}
+            </div>
+          {:else}
+            <div class="flex flex-wrap items-baseline gap-x-1.5 rounded-[5px] border border-line bg-surface-2/80 px-2 py-1 text-foreground">
+              <span
+                class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
+                style="background: {item.senderColor}; color: {item.senderInk};"
+              >
+                {item.senderName}
+              </span>
+              <span class="min-w-0 break-words">{item.text}</span>
+            </div>
+          {/if}
+        {/each}
       {/if}
     </div>
-  </section>
+
+    <!-- Always-visible mobile chat input bar -->
+    <form class="flex shrink-0 gap-1.5 border-t border-line bg-surface-2/60 p-1.5" onsubmit={submitChat}>
+      <input
+        type="text"
+        maxlength="300"
+        placeholder="Type a message..."
+        bind:value={chatInput}
+        class="min-h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-xs text-foreground placeholder:text-muted focus-visible:border-accent focus-visible:outline-none"
+      />
+      <button
+        type="submit"
+        class="flex min-h-9 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-paper-ink bg-paper-ink text-paper active:scale-95"
+        aria-label="Send message"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m22 2-7 20-4-9-9-4Z" />
+          <path d="M22 2 11 13" />
+        </svg>
+      </button>
+    </form>
+  </div>
 
   <!-- RIGHT ACTION RAIL (Desktop): Equal width with left rail for dead-center board! -->
   <aside class="hidden w-52 shrink-0 flex-col gap-2 lg:flex xl:w-56">
@@ -1184,17 +1271,13 @@
   </aside>
 </div>
 
-<!-- MOBILE BOTTOM SHEET (compact for deeds, flush above safe-area dock) -->
-{#if mobileSheetOpen && !motion.revealPending}
+<!-- MOBILE FLOATING DEED CARD (shows full rent table + Mortgage + Trade without hiding the outer board, chat, or action bar!) -->
+{#if overlay.kind === "deed" && !motion.revealPending}
   <div
-    class="gm-backdrop-in fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2 pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:hidden"
-    role="presentation"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) closeOverlay();
-    }}
+    class="pointer-events-none fixed inset-x-0 top-[7.5rem] z-40 flex justify-center px-6 pb-[7rem] lg:hidden"
   >
-    {#if overlay.kind === "deed"}
-      <div class="gm-sheet-up flex max-h-[82dvh] w-full justify-center">
+    {#key `m-deed-${overlay.position}`}
+      <div class="gm-card-enter pointer-events-auto flex max-h-[calc(100dvh-14.5rem)] w-full max-w-[17.5rem] justify-center">
         <DeedCard
           space={getSpaceByPos(overlay.position)}
           properties={gs.properties}
@@ -1211,7 +1294,20 @@
           onClose={closeOverlay}
         />
       </div>
-    {:else if overlay.kind === "none"}
+    {/key}
+  </div>
+{/if}
+
+<!-- MOBILE BOTTOM SHEET (for utility panels: Props/Build/Mort/Trade/Rules/Log; deeds float cleanly over the board!) -->
+{#if mobileSheetOpen && !motion.revealPending && overlay.kind !== "deed"}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2 pb-[calc(6.75rem+env(safe-area-inset-bottom))] lg:hidden"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) closeOverlay();
+    }}
+  >
+    {#if overlay.kind === "none"}
       <div class="gm-sheet-up flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl">
         <button
           type="button"
@@ -1367,52 +1463,121 @@
   </div>
 {/if}
 
-<!-- Sticky Mobile Bottom Dock (safe-area aware!) -->
-<nav
-  aria-label="Game tools"
-  class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t-2 border-line-strong bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
->
-  <button
-    type="button"
-    class="flex min-h-14 flex-col items-center justify-center text-[10px] font-bold {overlay.kind === 'properties' && mobileSheetOpen ? 'text-accent' : ''}"
-    onclick={() => openOverlay({ kind: "properties" })}
-  >
-    <span class="font-mono text-xs">{myOwnedCount}</span>
-    <span>Props</span>
-  </button>
-  <button
-    type="button"
-    class="flex min-h-14 flex-col items-center justify-center text-[10px] font-bold {overlay.kind === 'manage' && mobileSheetOpen ? 'text-accent' : projected.eligibility.upgradablePositions.length > 0 ? 'text-gain' : ''}"
-    onclick={() => openOverlay({ kind: "manage", tab: "build" })}
-  >
-    <span class="font-mono text-xs">{projected.eligibility.upgradablePositions.length}</span>
-    <span>Build</span>
-  </button>
-  <button
-    type="button"
-    class="flex min-h-14 flex-col items-center justify-center text-[10px] font-bold {hasUrgentMortgage ? 'text-loss animate-pulse' : ''}"
-    onclick={() => openOverlay({ kind: "manage", tab: "mortgage" })}
-  >
-    <span class="font-mono text-xs">{myMortgages.length}</span>
-    <span>Mort</span>
-  </button>
-  <button
-    type="button"
-    class="flex min-h-14 flex-col items-center justify-center text-[10px] font-bold {incomingTradesCount > 0 ? 'text-amber-400' : ''}"
-    onclick={() => openOverlay({ kind: "trade" })}
-  >
-    <span class="font-mono text-xs">{incomingTradesCount}</span>
-    <span>Trade</span>
-  </button>
-  <button
-    type="button"
-    class="flex min-h-14 flex-col items-center justify-center text-[10px] font-bold"
-    onclick={() => openOverlay({ kind: "log" })}
-  >
-    <span class="font-mono text-xs">≡</span>
-    <span>Chat</span>
-  </button>
-</nav>
+<!-- Sticky Mobile Action Bar + 4-Button Tools Dock (safe-area aware!) -->
+<div class="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+  <!-- Full-width Primary Context Action Button(s) right where your thumb rests -->
+  <div class="px-2 pb-1 pt-1.5">
+    {#if motion.revealPending}
+      <button
+        type="button"
+        class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 text-xs font-bold text-foreground"
+        onclick={() => motion.skipReveal()}
+      >
+        Rolling… (tap to skip)
+      </button>
+    {:else if gs.phase.kind === "game_over"}
+      <button
+        type="button"
+        class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 text-sm font-bold text-paper-ink"
+        onclick={() => (winDismissed = false)}
+      >
+        View Match Results
+      </button>
+    {:else if isMyTurn && (gs.phase.kind === "pre_roll" || gs.phase.kind === "jail_turn")}
+      <button
+        type="button"
+        class="flex min-h-11 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink text-sm font-bold text-paper active:scale-[0.99]"
+        onclick={() => onAction({ kind: "roll" })}
+      >
+        <span>🎲</span>
+        <span>Roll Dice</span>
+      </button>
+    {:else if isMyTurn && gs.phase.kind === "post_roll"}
+      <button
+        type="button"
+        class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white active:scale-[0.99]"
+        onclick={() => onAction({ kind: "end_turn" })}
+      >
+        {gs.extraTurnGranted ? "Roll Again (Doubles)" : "End Turn"}
+      </button>
+    {:else if !isSpectator && gs.phase.kind === "buy_decision" && gs.phase.playerId === viewerId}
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper text-sm font-bold text-paper-ink active:scale-[0.99]"
+          onclick={() => onAction({ kind: "decline" })}
+        >
+          Decline (Auction)
+        </button>
+        <button
+          type="button"
+          disabled={(me?.cash ?? 0) < gs.phase.price}
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white active:scale-[0.99] disabled:opacity-40"
+          onclick={() => onAction({ kind: "buy" })}
+        >
+          Buy {fmtCash(gs.phase.price)}
+        </button>
+      </div>
+    {:else}
+      <button
+        type="button"
+        class="min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-surface-2 text-xs font-bold text-foreground"
+        onclick={() => {
+          overlay = { kind: "none" };
+          mobileSheetOpen = true;
+        }}
+      >
+        {gs.phase.kind === "auction"
+          ? "🔨 Open Live Auction"
+          : gs.phase.kind === "reroll_decision"
+            ? "⚡ Keep or Reroll!"
+            : gs.phase.kind === "mystery_choice"
+              ? "? Pick Mystery Target"
+              : gs.phase.kind === "debt"
+                ? "Resolve Debt"
+                : isMyTurn
+                  ? "Turn Options"
+                  : `${gs.players[gs.currentPlayerIndex]?.name ?? "Opponent"}'s turn…`}
+      </button>
+    {/if}
+  </div>
+
+  <!-- Slim 4-tab game tools dock (Chat is ALWAYS live right above!) -->
+  <nav aria-label="Game tools" class="grid grid-cols-4 border-t border-line">
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1.5 text-[11px] font-bold {overlay.kind === 'properties' && mobileSheetOpen ? 'text-accent' : ''}"
+      onclick={() => openOverlay({ kind: "properties" })}
+    >
+      <span>Props</span>
+      <span class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none">{myOwnedCount}</span>
+    </button>
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1.5 text-[11px] font-bold {overlay.kind === 'manage' && mobileSheetOpen && overlay.tab === 'build' ? 'text-accent' : projected.eligibility.upgradablePositions.length > 0 ? 'text-gain' : ''}"
+      onclick={() => openOverlay({ kind: "manage", tab: "build" })}
+    >
+      <span>Build</span>
+      <span class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none">{projected.eligibility.upgradablePositions.length}</span>
+    </button>
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1.5 text-[11px] font-bold {hasUrgentMortgage ? 'text-loss animate-pulse' : overlay.kind === 'manage' && mobileSheetOpen && overlay.tab === 'mortgage' ? 'text-accent' : ''}"
+      onclick={() => openOverlay({ kind: "manage", tab: "mortgage" })}
+    >
+      <span>Mort</span>
+      <span class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none">{myMortgages.length}</span>
+    </button>
+    <button
+      type="button"
+      class="flex min-h-11 items-center justify-center gap-1.5 text-[11px] font-bold {incomingTradesCount > 0 ? 'text-amber-400' : overlay.kind === 'trade' && mobileSheetOpen ? 'text-accent' : ''}"
+      onclick={() => openOverlay({ kind: "trade" })}
+    >
+      <span>Trade</span>
+      <span class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px] leading-none">{incomingTradesCount}</span>
+    </button>
+  </nav>
+</div>
 
 <!-- Comprehensive Post-Match Win/Results Modal -->
 {#if gs.phase.kind === "game_over" && !winDismissed}

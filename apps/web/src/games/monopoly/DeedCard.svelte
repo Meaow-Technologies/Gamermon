@@ -69,7 +69,7 @@
 
 <!-- Compact, crisp, sector-glowing paper deed card (anchors right next to its tile!) -->
 <div
-  class="flex max-h-full w-full min-w-[16.25rem] max-w-[17.25rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+  class="flex max-h-full w-full min-w-[14rem] max-w-[17.25rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink sm:min-w-[16.25rem]"
   style={space.kind === "company"
     ? `box-shadow: 0 0 0 1px color-mix(in srgb, ${getSectorVar(space.group)} 55%, transparent), 0 0 26px -4px color-mix(in srgb, ${getSectorVar(space.group)} 45%, transparent), 0 16px 34px rgba(0,0,0,0.5);`
     : "box-shadow: 0 0 24px -6px rgba(56,189,248,0.35), 0 16px 34px rgba(0,0,0,0.5);"}
