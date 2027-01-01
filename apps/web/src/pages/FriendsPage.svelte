@@ -341,8 +341,12 @@
           {#each friends as f (f.id)}
             <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line bg-surface-2 px-3.5 py-2.5">
               <div class="flex min-w-0 items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface font-mono text-xs font-black">
-                  {f.handle.slice(0, 1).toUpperCase()}
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface font-mono text-xs font-black">
+                  {#if f.avatarUrl}
+                    <img src={f.avatarUrl} alt={f.handle} class="h-full w-full object-cover" />
+                  {:else}
+                    {f.handle.slice(0, 1).toUpperCase()}
+                  {/if}
                 </span>
                 <span class="truncate text-sm font-bold">{f.handle}</span>
               </div>

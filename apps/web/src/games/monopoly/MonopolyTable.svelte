@@ -216,12 +216,18 @@
     }
     return map;
   });
+  const seatAvatarById = $derived.by(() => {
+    const out: Record<string, string | null> = {};
+    for (const s of room.seats) out[s.id] = s.avatarUrl ?? null;
+    return out;
+  });
   const playerCards = $derived(
     gs.players.map((p, idx) => {
       const isActive = p.id === projected.currentPlayerId && !p.bankrupt && gs.phase.kind !== "game_over";
       return {
         p,
         tok: getSeatToken(seatColorIndexById[p.id] ?? idx),
+        avatarUrl: seatAvatarById[p.id] ?? null,
         isActive,
         propCount: propCountsByOwner.get(p.id) ?? 0,
         timerLeft: isActive && projected.turnDeadlineMs ? Math.max(0, projected.turnDeadlineMs - nowMs) : null,
@@ -629,7 +635,7 @@
   <aside class="flex w-full shrink-0 flex-col gap-1 lg:max-h-full lg:w-52 lg:overflow-y-auto xl:w-56">
     <!-- Mobile horizontal player strip / Desktop vertical cards -->
     <div class="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-2 lg:overflow-visible">
-      {#each playerCards as { p, tok, isActive, propCount, timerLeft } (p.id)}
+      {#each playerCards as { p, tok, avatarUrl, isActive, propCount, timerLeft } (p.id)}
         <div
           class="relative min-w-[7.5rem] flex-1 overflow-hidden rounded-[var(--radius-control)] border-2 bg-surface px-2 pb-1.5 pt-2 transition-colors lg:min-w-0 lg:flex-none lg:p-2.5 {isActive
             ? 'border-accent ring-1 ring-accent'
@@ -665,10 +671,14 @@
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex min-w-0 items-center gap-1.5">
               <span
-                class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white text-[10px] font-bold"
+                class="flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white text-[10px] font-bold"
                 style="background: {tok.color}; color: {tok.ink};"
               >
-                {tok.glyph}
+                {#if avatarUrl}
+                  <img src={avatarUrl} alt={p.name} class="h-full w-full object-cover" />
+                {:else}
+                  {tok.glyph}
+                {/if}
               </span>
               <span class="truncate text-xs font-bold">{p.name}</span>
             </div>

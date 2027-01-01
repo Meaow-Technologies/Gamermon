@@ -142,12 +142,15 @@
       {#if auth.user}
         <a
           href="/profile"
-          class="flex h-10 items-center gap-2 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 px-3 text-sm font-bold hover:bg-accent hover:text-accent-ink"
+          class="flex h-10 items-center gap-2 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 px-2.5 text-sm font-bold hover:bg-accent hover:text-accent-ink"
           onclick={(e) => {
             e.preventDefault();
             go("/profile");
           }}
         >
+          {#if auth.user.avatarUrl}
+            <img src={auth.user.avatarUrl} alt={auth.user.handle} class="h-6 w-6 shrink-0 rounded-[4px] border border-line-strong object-cover" />
+          {/if}
           <span class="max-w-[8rem] truncate">{auth.user.handle}</span>
           <span class="rounded bg-foreground/15 px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
             Lv {auth.user.level}
@@ -248,10 +251,13 @@
         {#if auth.user}
           <button
             type="button"
-            class="min-h-11 truncate rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-2 text-xs font-bold text-accent-ink"
+            class="flex min-h-11 items-center justify-center gap-1.5 truncate rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-2 text-xs font-bold text-accent-ink"
             onclick={() => go("/profile")}
           >
-            {auth.user.handle}
+            {#if auth.user.avatarUrl}
+              <img src={auth.user.avatarUrl} alt={auth.user.handle} class="h-5 w-5 shrink-0 rounded-[3px] border border-black/25 object-cover" />
+            {/if}
+            <span class="truncate">{auth.user.handle}</span>
           </button>
         {:else}
           <button

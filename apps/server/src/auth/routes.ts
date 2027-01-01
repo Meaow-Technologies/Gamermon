@@ -221,7 +221,7 @@ authRoutes.get("/discord/callback", async (c) => {
       .slice(0, 20) || "Player";
   const avatarUrl = discordUser.avatar
     ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=128`
-    : null;
+    : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(discordUser.id) >> 22n) % 6n)}.png`;
 
   const existingGuestId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
   const player = await upsertDiscordPlayer(

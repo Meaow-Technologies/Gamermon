@@ -95,8 +95,12 @@
     <section class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink sm:p-7">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-4">
-          <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-[var(--radius-card)] border-2 border-paper-ink bg-accent font-display text-2xl font-bold text-accent-ink">
-            {auth.user.handle.slice(0, 1).toUpperCase()}
+          <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-accent font-display text-2xl font-bold text-accent-ink">
+            {#if auth.user.avatarUrl}
+              <img src={auth.user.avatarUrl} alt={auth.user.handle} class="h-full w-full object-cover" />
+            {:else}
+              {auth.user.handle.slice(0, 1).toUpperCase()}
+            {/if}
           </div>
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
