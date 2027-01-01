@@ -1028,7 +1028,7 @@
               <!-- Compact Centered Utility Popups (leave unified feed visible around them!) -->
               <div class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-2.5">
                 {#if overlay.kind === "properties"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[88%] w-full max-w-[23.5rem] flex-col">
+                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <PropertiesPanel
                       {viewerId}
                       properties={gs.properties}
@@ -1037,7 +1037,7 @@
                     />
                   </div>
                 {:else if overlay.kind === "manage"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[88%] w-full max-w-[23.5rem] flex-col">
+                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <ManagePanel
                       initialTab={overlay.tab}
                       {viewerId}
@@ -1052,7 +1052,7 @@
                     />
                   </div>
                 {:else if overlay.kind === "trade"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[90%] w-full max-w-[24.5rem] flex-col">
+                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[30rem] flex-col">
                     <TradePanel
                       {viewerId}
                       players={gs.players}
@@ -1075,12 +1075,12 @@
                     </div>
                   </div>
                 {:else if overlay.kind === "rules"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[88%] w-full max-w-[23.5rem] flex-col">
+                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <RulesPanel rules={gs.rules} onClose={closeOverlay} />
                   </div>
                 {:else if overlay.kind === "log"}
                   <div
-                    class="gm-card-enter pointer-events-auto flex max-h-[88%] w-full max-w-[24rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+                    class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
                     style="box-shadow: 0 0 28px -8px rgba(56,189,248,0.28), 0 18px 36px rgba(0,0,0,0.42);"
                   >
                     <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
@@ -1095,7 +1095,7 @@
                   </div>
                 {:else if overlay.kind === "sandbox" && room.isDevSandbox}
                   <div
-                    class="gm-card-enter pointer-events-auto flex max-h-[88%] w-full max-w-[23.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-loss bg-paper text-paper-ink shadow-2xl"
+                    class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[27.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-loss bg-paper text-paper-ink shadow-2xl"
                   >
                     <div class="flex items-center justify-between border-b-2 border-paper-rule px-3 py-2">
                       <h3 class="font-display text-base font-bold text-loss">Sandbox God-Controls</h3>
