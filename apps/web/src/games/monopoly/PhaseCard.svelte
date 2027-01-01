@@ -169,7 +169,7 @@
   );
 </script>
 
-<div class="retro-shadow flex h-full flex-col justify-center gap-3 overflow-y-auto rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-3.5 text-center text-paper-ink sm:p-5">
+<div class="retro-shadow mx-auto flex h-full w-full flex-col justify-center gap-3 overflow-y-auto rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-4 text-center text-paper-ink sm:p-6 lg:h-auto lg:max-h-full lg:max-w-md">
   {#key cardTransitionKey}
   <div class="gm-phase-content-in space-y-3">
   {#if gs.paused}
@@ -399,16 +399,6 @@
     </div>
   {:else}
     <div class="space-y-3">
-      {#if gs.lastRoll}
-        <div class="flex items-center justify-center gap-2">
-          <DiceFace value={gs.lastRoll.die1} size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
-          <DiceFace value={gs.lastRoll.die2} size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
-          {#if gs.lastRoll.speedDie}
-            <DiceFace value={gs.lastRoll.speedDie} speed size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
-          {/if}
-        </div>
-      {/if}
-
       <div>
         <h3 class="font-display text-2xl font-bold leading-tight">
           {isMyTurn ? "Your turn!" : `${current.name}'s turn`}

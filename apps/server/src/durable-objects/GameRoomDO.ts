@@ -442,6 +442,9 @@ export class GameRoomDO extends DurableObject<Env> {
 
       await this.persist();
       await this.syncDirectory();
+      if (this.room.status === "playing") {
+        await this.scheduleNextAlarm(Date.now());
+      }
       this.broadcastState();
       return new Response(null, { status: 101, webSocket: client });
     }

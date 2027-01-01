@@ -65,14 +65,16 @@
     {/if}
   </main>
 
-  <footer class="border-t border-line px-4 py-6 text-center text-xs text-muted sm:px-6">
-    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
-      <span>
-        <strong class="text-foreground">Gamermon</strong> — Open source by Meaow Technologies (MIT)
-      </span>
-      <span class="opacity-80">Zero cosmetics · Independent fan project</span>
-    </div>
-  </footer>
+  {#if !playRoomCode}
+    <footer class="border-t border-line px-4 py-6 text-center text-xs text-muted sm:px-6">
+      <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
+        <span>
+          <strong class="text-foreground">Gamermon</strong> — Open source by Meaow Technologies (MIT)
+        </span>
+        <span class="opacity-80">Zero cosmetics · Independent fan project</span>
+      </div>
+    </footer>
+  {/if}
 
   <AuthModal />
 </div>

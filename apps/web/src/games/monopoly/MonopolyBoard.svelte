@@ -101,15 +101,15 @@
         title="{tile.space.name}{tile.space.kind === 'company' ? ` — ${fmtCash(tile.space.price)}` : ''}"
         onclick={() => onTileClick(tile.space.position)}
       >
-        <!-- Color band for companies -->
+        <!-- Color band for companies (exact axis width/height so left/right never stretch full-tile!) -->
         {#if tile.space.kind === "company"}
           <div
-            class="flex w-full shrink-0 items-center justify-center gap-[1px] font-mono text-[6px] font-extrabold leading-none text-white sm:text-[8px] {tile.coords.edge ===
+            class="flex shrink-0 items-center justify-center gap-[1px] font-mono text-[6px] font-extrabold leading-none text-white sm:text-[8px] {tile.coords.edge ===
             'left'
-              ? 'h-full w-[26%] flex-col self-end'
+              ? 'h-full w-[24%] flex-col'
               : tile.coords.edge === 'right'
-                ? 'h-full w-[26%] flex-col self-start'
-                : 'h-[25%] w-full'}"
+                ? 'h-full w-[24%] flex-col'
+                : 'h-[22%] w-full'}"
             style="background: var(--sector-{tile.space.group}); {tile.coords.edge === 'bottom'
               ? 'order: 3;'
               : tile.coords.edge === 'left'
@@ -120,11 +120,11 @@
           >
             {#if tile.prop && tile.prop.buildingLevel === 5}
               {#key tile.prop.buildingLevel}
-                <span class="gm-level-badge-pop rounded-[1px] bg-black/40 px-[2px] text-[6px] text-amber-300 sm:text-[8px]">C</span>
+                <span class="gm-level-badge-pop rounded-[1px] bg-black/45 px-[2px] text-[6px] text-amber-300 sm:text-[8px]">C</span>
               {/key}
             {:else if tile.prop && tile.prop.buildingLevel > 0}
               {#key tile.prop.buildingLevel}
-                <span class="gm-level-badge-pop rounded-[1px] bg-black/35 px-[2px] text-[6px] sm:text-[8px]">{tile.prop.buildingLevel}</span>
+                <span class="gm-level-badge-pop rounded-[1px] bg-black/40 px-[2px] text-[6px] sm:text-[8px]">{tile.prop.buildingLevel}</span>
               {/key}
             {/if}
           </div>
@@ -134,23 +134,23 @@
         <div
           class="flex min-h-0 flex-1 flex-col items-center justify-center px-[1px] {tile.space.kind ===
             'company' && tile.coords.edge === 'left'
-            ? 'pr-[28%]'
+            ? 'pr-[26%]'
             : tile.space.kind === 'company' && tile.coords.edge === 'right'
-              ? 'pl-[28%]'
-              : ''}"
+              ? 'pl-[26%]'
+              : ''} {tile.tokensHere.length > 0 ? 'pb-3 sm:pb-3.5' : ''}"
         >
           <div class="hidden sm:flex">
-            <CompanyEmblem space={tile.space} size={tile.space.kind === "company" ? 20 : 24} />
+            <CompanyEmblem space={tile.space} size={tile.tokensHere.length > 0 ? 15 : tile.space.kind === "company" ? 19 : 22} />
           </div>
           <div class="flex sm:hidden">
-            <CompanyEmblem space={tile.space} size={tile.space.kind === "company" ? 13 : 16} />
+            <CompanyEmblem space={tile.space} size={tile.space.kind === "company" ? 13 : 15} />
           </div>
 
           <span class="mt-[1px] hidden max-w-full truncate font-sans text-[7px] font-bold leading-none lg:block xl:text-[8px]">
             {SHORT_NAMES[tile.space.position] ?? tile.space.name}
           </span>
 
-          {#if tile.space.kind === "company"}
+          {#if tile.space.kind === "company" && tile.tokensHere.length === 0}
             <span class="hidden font-mono text-[6px] font-bold leading-none opacity-80 tabular-nums md:block xl:text-[7.5px]">
               {tile.prop?.mortgaged
                 ? `M·${tile.prop.mortgageRoundsLeft ?? 0}r`
@@ -218,10 +218,10 @@
       </button>
     {/each}
 
-    <!-- Non-overlapping Center Cavity (exact 9×9 inner region) -->
+        <!-- Non-overlapping Center Cavity (exact 9×9 inner region with subtle tabletop felt gradient) -->
     <div
       class="relative flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-control)] bg-[var(--board-cavity)]"
-      style="grid-row: 2 / 11; grid-column: 2 / 11;"
+      style="grid-row: 2 / 11; grid-column: 2 / 11; background-image: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.06), transparent 72%);"
     >
       {#if center}
         {@render center()}

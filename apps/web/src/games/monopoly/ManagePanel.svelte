@@ -122,10 +122,10 @@
             </div>
             <button
               type="button"
-              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-gain px-3 font-mono text-[11px] font-bold text-white"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-gain px-2.5 font-mono text-[11px] font-bold text-white"
               onclick={() => onAction({ kind: "build", position: pos })}
             >
-              +{fmtCash(c.buildCost ?? 0)}
+              Build {fmtCash(c.buildCost ?? 0)}
             </button>
           </div>
         {/each}
