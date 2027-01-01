@@ -53,10 +53,18 @@
   const isMyTurn = $derived(!isSpectator && current.id === viewerId);
 
   let casinoPicks = $state<number[]>([3]);
-  let customBid = $state<string>("");
-  let sealedBid = $state<string>("");
+  let customBid = $state<string | number | null>("");
+  let sealedBid = $state<string | number | null>("");
   let lastAuctionKey = $state<string>("");
   let lastSealedKey = $state<string>("");
+
+  /** Safely parses Svelte 5 `<input type="number">` values (which may be string, number, or null). */
+  function parseBidInput(raw: string | number | null | undefined): { isBlank: boolean; value: number } {
+    if (raw === null || raw === undefined) return { isBlank: true, value: NaN };
+    const s = String(raw).trim();
+    if (s === "") return { isBlank: true, value: NaN };
+    return { isBlank: false, value: Number(s) };
+  }
 
   $effect(() => {
     if (phase.kind === "auction") {
@@ -210,9 +218,13 @@
       : publicAuctionView?.teammateHighestName
         ? `${publicAuctionView.teammateHighestName} (${publicAuctionView.highestMask ?? "Teammate"})`
         : (publicAuctionView?.highestMask ?? "Anonymous Bidder");
-    const parsedCustom = customBid.trim() === "" ? NaN : Number(customBid);
+    const custom = parseBidInput(customBid);
+    const parsedCustom = custom.value;
     const customValid =
-      Number.isInteger(parsedCustom) && parsedCustom >= minNext && parsedCustom <= (me?.cash ?? 0);
+      !custom.isBlank &&
+      Number.isInteger(parsedCustom) &&
+      parsedCustom >= minNext &&
+      parsedCustom <= (me?.cash ?? 0);
     return {
       company: getCompany(phase.position),
       currentLabel,
@@ -224,6 +236,7 @@
       participants: publicAuctionView?.participants ?? [],
       leftMs: phase.deadlineMs ? Math.max(0, phase.deadlineMs - nowMs) : 0,
       minNext,
+      isBlankCustom: custom.isBlank,
       parsedCustom,
       customValid,
       canBidMin: (me?.cash ?? 0) >= minNext,
@@ -233,8 +246,9 @@
 
   const sealedView = $derived.by(() => {
     if (phase.kind !== "sealed_auction") return null;
-    const isBlank = sealedBid.trim() === "";
-    const parsed = isBlank ? NaN : Number(sealedBid);
+    const sb = parseBidInput(sealedBid);
+    const isBlank = sb.isBlank;
+    const parsed = sb.value;
     const valid =
       !isBlank &&
       Number.isInteger(parsed) &&
@@ -555,43 +569,49 @@
       {/if}
 
       {#if auctionView.isMyBid}
-        <button
-          type="button"
-          disabled={!auctionView.canBidMin}
-          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-10 text-xs' : 'min-h-12 text-sm'}"
-          onclick={() => onAction({ kind: "auction_bid", amount: auctionView.minNext })}
-        >
-          {#if auctionView.phase.hasBid}
-            Bid {fmtCash(auctionView.minNext)} (+{fmtCash(auctionView.phase.minIncrement)} min)
-          {:else}
-            Bid Opening {fmtCash(auctionView.minNext)}
-          {/if}
-        </button>
-        <div class="flex gap-2">
+        <div class="space-y-2">
           <input
             type="number"
             inputmode="numeric"
             min={auctionView.minNext}
             max={me?.cash ?? 0}
             bind:value={customBid}
-            placeholder="Custom bid ≥ {fmtCash(auctionView.minNext)}"
-            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 font-mono font-bold tabular-nums placeholder:opacity-55 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
+            placeholder="Custom bid (blank = {fmtCash(auctionView.minNext)})"
+            class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3.5 font-mono font-bold tabular-nums placeholder:opacity-55 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
           />
-          <button
-            type="button"
-            disabled={!auctionView.customValid}
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-accent px-5 font-bold text-accent-ink disabled:opacity-40 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
-            onclick={() => onAction({ kind: "auction_bid", amount: auctionView.parsedCustom })}
-          >
-            Bid
-          </button>
-          <button
-            type="button"
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-4 font-bold text-white {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
-            onclick={() => onAction({ kind: "auction_pass" })}
-          >
-            Pass
-          </button>
+          {#if !auctionView.isBlankCustom && !auctionView.customValid}
+            <p class="text-left font-mono text-[11px] font-bold text-loss">
+              Enter a whole bid between {fmtCash(auctionView.minNext)} and {fmtCash(me?.cash ?? 0)}.
+            </p>
+          {/if}
+          <div class="flex gap-2">
+            <button
+              type="button"
+              disabled={auctionView.isBlankCustom ? !auctionView.canBidMin : !auctionView.customValid}
+              class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-4 font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-10 text-xs' : 'min-h-12 text-sm'}"
+              onclick={() => {
+                const amount = auctionView.isBlankCustom ? auctionView.minNext : auctionView.parsedCustom;
+                onAction({ kind: "auction_bid", amount });
+              }}
+            >
+              {#if !auctionView.isBlankCustom && auctionView.customValid}
+                Bid {fmtCash(auctionView.parsedCustom)}
+              {:else if !auctionView.isBlankCustom}
+                Invalid Bid
+              {:else if auctionView.phase.hasBid}
+                Bid {fmtCash(auctionView.minNext)} (+{fmtCash(auctionView.phase.minIncrement)} min)
+              {:else}
+                Bid Opening {fmtCash(auctionView.minNext)}
+              {/if}
+            </button>
+            <button
+              type="button"
+              class="shrink-0 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-5 font-bold text-white {compact ? 'min-h-10 text-xs' : 'min-h-12 text-sm'}"
+              onclick={() => onAction({ kind: "auction_pass" })}
+            >
+              Pass
+            </button>
+          </div>
         </div>
       {:else if !compact}
         <p class="text-xs font-semibold opacity-75">Waiting for <strong>{auctionView.currentLabel}</strong> to place a bid…</p>
