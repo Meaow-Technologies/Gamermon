@@ -127,6 +127,16 @@ function getActingBotId(state: GameState): string | null {
   const botTrade = state.pendingTrades.find((t) => getPlayer(state, t.toPlayerId)?.isBot);
   if (botTrade) return botTrade.toPlayerId;
 
+  // Don't let bots advance turn phases while a human pause vote freezes turn timers.
+  if (
+    state.pauseVote !== null &&
+    state.phase.kind !== "auction" &&
+    state.phase.kind !== "sealed_auction" &&
+    state.phase.kind !== "debt"
+  ) {
+    return null;
+  }
+
   switch (state.phase.kind) {
     case "auction": {
       const id = state.phase.eligibleOrder[state.phase.currentBidderIndex];
@@ -269,7 +279,7 @@ export const monopolyAdapter: GameAdapter<
         res = sellBuilding(state, playerId, action.position, nowMs);
         break;
       case "mortgage":
-        res = mortgageProperty(state, playerId, action.position, nowMs);
+        res = mortgageProperty(state, playerId, action.position, nowMs, rng);
         break;
       case "unmortgage":
         res = unmortgageProperty(state, playerId, action.position, nowMs);
@@ -293,7 +303,7 @@ export const monopolyAdapter: GameAdapter<
         res = surrender(state, playerId, nowMs, rng);
         break;
       case "end_turn":
-        res = endTurn(state, playerId, nowMs);
+        res = endTurn(state, playerId, nowMs, rng);
         break;
       case "request_pause":
         res = requestPause(state, playerId, nowMs);
@@ -404,9 +414,16 @@ export const monopolyAdapter: GameAdapter<
     const timeoutRes = handleTimeout(state, nowMs, rng);
     events.push(...timeoutRes.events);
 
-    if (getActingBotId(state) !== null && state.phase.kind !== "game_over" && !state.paused) {
+    // If a timeout just transitioned the table, let getNextAlarmMs schedule BOT_STEP_DELAY_MS
+    // instead of firing an instant zero-delay bot turn in the same alarm tick.
+    if (
+      timeoutRes.events.length === 0 &&
+      getActingBotId(state) !== null &&
+      state.phase.kind !== "game_over" &&
+      !state.paused
+    ) {
       const botRes = runBotStep(state, nowMs, rng);
-      if (botRes?.ok) events.push(...botRes.events);
+      if (botRes?.events?.length) events.push(...botRes.events);
     }
     return { ok: true, state, events };
   },
@@ -437,6 +454,7 @@ export const monopolyAdapter: GameAdapter<
           displayName: p.name,
           isBot: p.isBot,
           placement: idx + 1,
+          won,
           netWorth: getNetWorth(p, state.properties),
           // Human-only XP; bots never receive XP
           xpEarned: p.isBot ? 0 : won ? 250 : Math.max(40, 140 - idx * 25),

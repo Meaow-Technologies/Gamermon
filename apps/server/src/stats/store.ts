@@ -59,75 +59,76 @@ export async function finalizeMonopolyMatchWithReport(
     rerollsUsed: 0,
   };
 
-  // Fast idempotency check before computing player diffs.
-  const alreadyExists = await db
-    .prepare(`SELECT id FROM matches WHERE id = ?1`)
-    .bind(matchId)
-    .first<{ id: string }>();
-  if (alreadyExists) {
-    return {
-      inserted: false,
-      report: {
-        matchId,
-        mode: summary.mode,
-        durationMs: Math.max(0, Math.round(summary.durationMs)),
-        isSandbox: false,
-        participants: summary.participants.map((p) => {
-          const d = (p.playerId && deltasByPlayer[p.playerId]) || {
-            won: p.placement === 1,
-            mode: summary.mode,
-            netWorth: p.netWorth ?? 0,
-            ...zeroStats,
-          };
-          const xp = p.isBot ? { total: 0, lines: [] } : buildMatchXpBreakdown(p.placement, d);
-          return {
-            playerId: p.isBot ? null : p.playerId,
-            displayName: p.displayName,
-            isBot: p.isBot,
-            placement: p.placement,
-            netWorth: p.netWorth ?? 0,
-            xpEarned: xp.total,
-            xpBreakdown: xp.lines,
-            levelBefore: 1,
-            levelAfter: 1,
-            globalXpAfter: 0,
-            currentLevelXp: 0,
-            nextLevelXp: 500,
-            stats: {
-              rentCollected: d.rentCollected,
-              buildingsBuilt: d.buildingsBuilt,
-              auctionsWon: d.auctionsWon,
-              setBonusesEarned: d.setBonusesEarned,
-              mysteryCardsDrawn: d.mysteryCardsDrawn,
-              casinoBets: d.casinoBets,
-              casinoWins: d.casinoWins,
-              casinoJackpots: d.casinoJackpots,
-              rerollsUsed: d.rerollsUsed,
-            },
-            unlockedAchievements: [],
-            almostThere: [],
-          };
-        }),
-      },
-    };
+  const buildAlreadyExistsReport = () => ({
+    inserted: false as const,
+    report: {
+      matchId,
+      mode: summary.mode,
+      durationMs: Math.max(0, Math.round(summary.durationMs)),
+      isSandbox: false,
+      participants: summary.participants.map((p) => {
+        const won = p.won ?? p.placement === 1;
+        const d: MonopolyMatchDelta = (p.playerId && deltasByPlayer[p.playerId])
+          ? { ...deltasByPlayer[p.playerId]!, won }
+          : {
+              won,
+              mode: summary.mode,
+              netWorth: p.netWorth ?? 0,
+              ...zeroStats,
+            };
+        const xp = p.isBot ? { total: 0, lines: [] } : buildMatchXpBreakdown(p.placement, d);
+        return {
+          playerId: p.isBot ? null : p.playerId,
+          displayName: p.displayName,
+          isBot: p.isBot,
+          placement: p.placement,
+          netWorth: p.netWorth ?? 0,
+          xpEarned: xp.total,
+          xpBreakdown: xp.lines,
+          levelBefore: 1,
+          levelAfter: 1,
+          globalXpAfter: 0,
+          currentLevelXp: 0,
+          nextLevelXp: 500,
+          stats: {
+            rentCollected: d.rentCollected,
+            buildingsBuilt: d.buildingsBuilt,
+            auctionsWon: d.auctionsWon,
+            setBonusesEarned: d.setBonusesEarned,
+            mysteryCardsDrawn: d.mysteryCardsDrawn,
+            casinoBets: d.casinoBets,
+            casinoWins: d.casinoWins,
+            casinoJackpots: d.casinoJackpots,
+            rerollsUsed: d.rerollsUsed,
+          },
+          unlockedAchievements: [],
+          almostThere: [],
+        };
+      }),
+    },
+  });
+
+  // Atomically claim the match row BEFORE running player stat increments so concurrent retries never double-count XP/stats.
+  const insertMatchRes = await db
+    .prepare(
+      `INSERT OR IGNORE INTO matches (id, room_code, game_id, mode, started_at_ms, ended_at_ms, duration_ms, summary_json)
+       VALUES (?1, ?2, 'monopoly', ?3, ?4, ?5, ?6, ?7)`,
+    )
+    .bind(
+      matchId,
+      roomCode,
+      summary.mode,
+      startedAtMs,
+      endedAtMs,
+      Math.max(0, Math.round(summary.durationMs)),
+      JSON.stringify({ winner: summary.participants[0]?.displayName ?? null }),
+    )
+    .run();
+  if (!insertMatchRes.meta?.changes) {
+    return buildAlreadyExistsReport();
   }
 
-  const statements: D1PreparedStatement[] = [
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO matches (id, room_code, game_id, mode, started_at_ms, ended_at_ms, duration_ms, summary_json)
-         VALUES (?1, ?2, 'monopoly', ?3, ?4, ?5, ?6, ?7)`,
-      )
-      .bind(
-        matchId,
-        roomCode,
-        summary.mode,
-        startedAtMs,
-        endedAtMs,
-        Math.max(0, Math.round(summary.durationMs)),
-        JSON.stringify({ winner: summary.participants[0]?.displayName ?? null }),
-      ),
-  ];
+  const statements: D1PreparedStatement[] = [];
 
   const reportByPlayer = new Map<string, MatchEndPlayerReport>();
 
@@ -215,13 +216,15 @@ export async function finalizeMonopolyMatchWithReport(
 
   for (const part of summary.participants) {
     const pid = part.isBot ? null : part.playerId;
-    const won = part.placement === 1;
-    const delta: MonopolyMatchDelta = (pid && deltasByPlayer[pid]) || {
-      won,
-      mode: summary.mode,
-      netWorth: part.netWorth ?? 0,
-      ...zeroStats,
-    };
+    const won = part.won ?? part.placement === 1;
+    const delta: MonopolyMatchDelta = (pid && deltasByPlayer[pid])
+      ? { ...deltasByPlayer[pid]!, won }
+      : {
+          won,
+          mode: summary.mode,
+          netWorth: part.netWorth ?? 0,
+          ...zeroStats,
+        };
     const matchXp = part.isBot ? { total: 0, lines: [] } : buildMatchXpBreakdown(part.placement, delta);
 
     // Record participant row with the exact calculated match XP (bots = 0, NULL player_id).

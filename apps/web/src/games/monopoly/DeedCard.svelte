@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getMaxBuildLevel, getUnmortgageCost } from "@gamermon/monopoly-engine";
+  import { getMaxBuildLevel, getUnmortgageCost, groupHasMortgage, ownsFullGroup } from "@gamermon/monopoly-engine";
   import type { PlayerState, PropertyState, RulesConfig } from "@gamermon/monopoly-engine";
   import { fmtCash, getSectorVar, PROPERTY_GROUPS, type BoardSpace } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
@@ -62,6 +62,18 @@
       { idx: 4, label: "4 branches", rent: space.rentTable[4], stars: 4, corp: false },
       { idx: 5, label: "Corporation", rent: space.rentTable[5], stars: 0, corp: true },
     ];
+  });
+
+  const activeRentRowIdx = $derived.by(() => {
+    if (space.kind !== "company" || !owner || property?.mortgaged) return null;
+    if (
+      property?.buildingLevel === 0 &&
+      ownsFullGroup(properties, owner.id, space.group) &&
+      !groupHasMortgage(properties, space.group)
+    ) {
+      return -1;
+    }
+    return property?.buildingLevel ?? 0;
   });
 
   const canShowTrade = $derived(
@@ -138,7 +150,7 @@
         <div class="space-y-1 font-mono tabular-nums">
           {#each rentRows as row (row.label)}
             <div
-              class="flex items-center justify-between rounded px-1.5 py-0.5 text-[12.5px] {property?.buildingLevel === row.idx && owner
+              class="flex items-center justify-between rounded px-1.5 py-0.5 text-[12.5px] {activeRentRowIdx === row.idx
                 ? 'bg-paper-ink font-extrabold text-paper'
                 : 'text-paper-ink/90'}"
             >
@@ -263,7 +275,7 @@
         {:else if space.kind === "casino"}
           Bet {fmtCash(rules.casinoBetAmount)}, pick 1–3 numbers (1–6) for 6× / 3× / 2× payout plus a 1-in-20 shot at the progressive jackpot.
         {:else if space.kind === "chance"}
-          Draw from the 23-card Mystery deck (publicly revealed to everyone!). Includes cash gifts, free upgrades, and demolitions.
+          Draw from the 24-card Mystery deck (25 in Showdown, publicly revealed to everyone!). Includes cash gifts, free upgrades, demolitions, and Surprise Auction.
         {:else if space.kind === "tax"}
           Pay {fmtCash(space.amount)} to the bank.
         {:else if space.kind === "jail"}

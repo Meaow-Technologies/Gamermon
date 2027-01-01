@@ -79,6 +79,7 @@ export class GameRoomDO extends DurableObject<Env> {
   private chat: ChatMessage[] = [];
   private eventLog: unknown[] = [];
   private loaded = false;
+  private loadPromise: Promise<void> | null = null;
   private botSeq = 1;
   private matchId = "";
   private matchStartedAtMs = 0;
@@ -144,9 +145,17 @@ export class GameRoomDO extends DurableObject<Env> {
   private async refreshDeployMeta(): Promise<{ deployKey: string; clientBuildId: string; isRealDeploy: boolean }> {
     const assetBuildId = await readAssetBuildId(this.env.ASSETS);
     const cfVersionId = this.env.CF_VERSION_METADATA?.id?.trim() ?? "";
+    // If version.json transiently failed to load while CF_VERSION_METADATA matches the stored
+    // deploy key prefix, keep the stored key to avoid spurious 5-second update pauses.
+    const sameCfVersionPrefix =
+      assetBuildId === null && cfVersionId !== "" && this.deployVersion.startsWith(`${cfVersionId}:`);
     const clientBuildId = assetBuildId || cfVersionId || "dev";
     const isRealDeploy = Boolean(cfVersionId) || Boolean(assetBuildId && assetBuildId !== "dev");
-    const deployKey = isRealDeploy ? `${cfVersionId}:${assetBuildId ?? ""}` : "dev";
+    const deployKey = sameCfVersionPrefix
+      ? this.deployVersion
+      : isRealDeploy
+        ? `${cfVersionId}:${assetBuildId ?? ""}`
+        : "dev";
     this.clientBuildId = clientBuildId;
     return { deployKey, clientBuildId, isRealDeploy };
   }
@@ -156,6 +165,15 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private async ensureLoaded(): Promise<void> {
+    if (this.loaded) return;
+    if (this.loadPromise) return this.loadPromise;
+    this.loadPromise = this.loadState().finally(() => {
+      this.loadPromise = null;
+    });
+    return this.loadPromise;
+  }
+
+  private async loadState(): Promise<void> {
     if (this.loaded) return;
     this.room = (await this.ctx.storage.get<RoomState>("room")) ?? null;
     this.gameState = (await this.ctx.storage.get<GameState>("gameState")) ?? null;
@@ -222,6 +240,7 @@ export class GameRoomDO extends DurableObject<Env> {
     const shouldPauseForUpdate =
       this.room.status === "playing" &&
       this.gameState !== null &&
+      !this.gameState.paused &&
       !this.isUpdating(now) &&
       (migration.changed || versionChanged);
 
@@ -400,15 +419,19 @@ export class GameRoomDO extends DurableObject<Env> {
     if (!monopolyAdapter.isGameOver(this.gameState)) return;
 
     const summary = monopolyAdapter.summarizeMatch(this.gameState, nowMs);
+    const matchIdSnap = this.matchId || `${this.room.code}_${nowMs}`;
     if (this.room.isDevSandbox) {
       if (!this.matchReport) {
         this.matchReport = {
-          matchId: this.matchId || `${this.room.code}_${nowMs}`,
+          matchId: matchIdSnap,
           mode: summary.mode,
           durationMs: Math.max(0, Math.round(summary.durationMs)),
           isSandbox: true,
           participants: summary.participants.map((p) => {
-            const d = (p.playerId && this.playerDeltas[p.playerId]) || this.getOrCreateDelta(p.playerId ?? p.displayName);
+            const won = p.won ?? p.placement === 1;
+            const d = (p.playerId && this.playerDeltas[p.playerId])
+              ? { ...this.playerDeltas[p.playerId]!, won }
+              : { ...this.getOrCreateDelta(p.playerId ?? p.displayName), won };
             const xp = p.isBot ? { total: 0, lines: [] } : buildMatchXpBreakdown(p.placement, d);
             return {
               playerId: p.isBot ? null : p.playerId,
@@ -455,7 +478,9 @@ export class GameRoomDO extends DurableObject<Env> {
         this.matchStartedAtMs || nowMs,
         nowMs,
       );
-      this.matchReport = res.report;
+      if (this.room?.status === "ended" && this.gameState && this.matchId === (this.matchId || matchIdSnap)) {
+        this.matchReport = res.report;
+      }
     } catch {
       // Allow retry on next alarm/persist only if D1 write threw unexpectedly.
       this.statsPersisted = false;
@@ -820,6 +845,9 @@ export class GameRoomDO extends DurableObject<Env> {
     // WebSocket upgrade for players & spectators
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
       if (!this.room) return new Response("Room not found", { status: 404 });
+      if (this.room.status === "ended") {
+        return new Response("This room is closed.", { status: 410 });
+      }
 
       const userId = url.searchParams.get("uid") ?? "";
       const handle = (url.searchParams.get("handle") ?? "Player").slice(0, 20);
@@ -831,12 +859,17 @@ export class GameRoomDO extends DurableObject<Env> {
         return new Response("You have been banned from this room.", { status: 403 });
       }
 
-      // Seat existing player, join open lobby seat, or connect as spectator
+      // Seat existing player, join open lobby seat (unless ready check / launch is active), or connect as spectator
       let seat = this.room.seats.find((s) => s.id === userId);
       let isSpectator = false;
       let joinedNewSeat = false;
       if (!seat) {
-        if (this.room.status === "lobby" && this.room.seats.length < this.room.maxPlayers) {
+        if (
+          this.room.status === "lobby" &&
+          !this.room.readyCheck &&
+          !this.room.startingUntilMs &&
+          this.room.seats.length < this.room.maxPlayers
+        ) {
           seat = {
             id: userId,
             name: handle,
@@ -951,24 +984,18 @@ export class GameRoomDO extends DurableObject<Env> {
 
     if (env.type === "lobby_action") {
       const action = env.action;
-      const canTouchLobby =
-        action.kind !== "leave_room" &&
-        action.kind !== "close_room" &&
-        (action.kind === "ready_confirm" ||
-          action.kind === "pick_color" ||
-          action.kind === "take_seat" ||
-          action.kind === "become_spectator" ||
-          action.kind === "respond_seat_invite" ||
-          meta.userId === this.room.hostId ||
-          meta.isDevAuthorized);
-      if (canTouchLobby) {
-        this.touchActivity(now);
-      }
       if (action.kind === "leave_room") {
         if (this.room.status === "lobby") {
           const wasSeated = this.room.seats.some((s) => s.id === meta.userId);
           if (!wasSeated) return;
           this.room.seats = this.room.seats.filter((s) => s.id !== meta.userId);
+          for (const sock of this.ctx.getWebSockets()) {
+            const m = sock.deserializeAttachment() as SocketMeta | null;
+            if (m?.userId === meta.userId) {
+              m.isSpectator = true;
+              sock.serializeAttachment(m);
+            }
+          }
           if (this.pendingSeatInvite?.replaceSeatId === meta.userId) {
             this.pendingSeatInvite = null;
           }
@@ -1094,6 +1121,7 @@ export class GameRoomDO extends DurableObject<Env> {
         } else {
           await this.addSystemChat(`${meta.handle} moved from Spectators into an open seat.`);
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
         await this.scheduleNextAlarm(now);
@@ -1124,7 +1152,23 @@ export class GameRoomDO extends DurableObject<Env> {
           }
         }
         const nextHuman = this.room.seats.find((s) => !s.isBot);
-        if (this.room.hostId === meta.userId && nextHuman) {
+        if (!nextHuman) {
+          // Last seated human stepped out — close lobby so no zombie spectator-hosted room remains.
+          this.room.seats = [];
+          this.room.readyCheck = null;
+          this.room.startingUntilMs = null;
+          this.room.idleCloseAtMs = null;
+          this.pendingSeatInvite = null;
+          this.idleWarned = false;
+          this.room.status = "ended";
+          await this.addSystemChat(`${meta.handle} moved to Spectators. Room closed (no seated players remain).`);
+          await this.persist();
+          await this.syncDirectory();
+          await this.ctx.storage.deleteAlarm();
+          this.broadcastState();
+          return;
+        }
+        if (this.room.hostId === meta.userId) {
           this.room.hostId = nextHuman.id;
           if (this.originalHostId === meta.userId) {
             this.originalHostId = nextHuman.id;
@@ -1147,6 +1191,7 @@ export class GameRoomDO extends DurableObject<Env> {
           this.room.startingUntilMs = now + 3400;
           await this.addSystemChat("Everyone is ready! Launching game…");
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
         await this.scheduleNextAlarm(now);
@@ -1212,6 +1257,8 @@ export class GameRoomDO extends DurableObject<Env> {
         }
         if (this.bannedIds.includes(meta.userId)) {
           ws.send(JSON.stringify({ type: "error", code: "banned", message: "You were banned from this room." } satisfies ServerRoomMessage));
+          await this.persist();
+          this.broadcastState();
           return;
         }
         const alreadySeated = this.room.seats.some((s) => s.id === meta.userId);
@@ -1227,6 +1274,12 @@ export class GameRoomDO extends DurableObject<Env> {
               return;
             }
             const displaced = this.room.seats[seatIdx]!;
+            if (displaced.id === this.room.hostId) {
+              ws.send(JSON.stringify({ type: "error", code: "cannot_swap_host", message: "Cannot swap the current host out of their seat." } satisfies ServerRoomMessage));
+              await this.persist();
+              this.broadcastState();
+              return;
+            }
             const inheritedColor = displaced.colorIndex ?? this.pickFreeColorIndex();
 
             // Replace seat in-place so slot order & colour transfer cleanly
@@ -1305,11 +1358,16 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "add_bot" && this.room.status === "lobby") {
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
         const botId = this.addBotSeat(action.difficulty);
         if (!botId) {
           ws.send(JSON.stringify({ type: "error", code: "room_full", message: "Room is full." } satisfies ServerRoomMessage));
           return;
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
         this.broadcastState();
@@ -1317,6 +1375,10 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "remove_bot" && this.room.status === "lobby") {
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
         const removed = this.room.seats.find((s) => s.id === action.seatId && s.isBot);
         if (!removed) return;
         this.room.seats = this.room.seats.filter((s) => s.id !== action.seatId);
@@ -1330,10 +1392,8 @@ export class GameRoomDO extends DurableObject<Env> {
             this.room.startingUntilMs = null;
             await this.addSystemChat("Ready check cancelled (not enough players).");
           }
-        } else if (this.room.startingUntilMs && this.room.seats.length < this.getMinPlayersForMode()) {
-          this.room.startingUntilMs = null;
-          await this.addSystemChat("Start cancelled (not enough players).");
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
         await this.scheduleNextAlarm(now);
@@ -1342,6 +1402,10 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "update_config" && this.room.status === "lobby") {
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
         const c = action.config;
         const targetMode = c.mode ?? this.room.mode;
         if (targetMode === "showdown" && this.room.seats.length > 3) {
@@ -1352,6 +1416,13 @@ export class GameRoomDO extends DurableObject<Env> {
           ws.send(JSON.stringify({ type: "error", code: "too_many_players", message: "Teams 2v2 supports exactly 4 players. Remove a seat first." } satisfies ServerRoomMessage));
           return;
         }
+        const rulesChanged =
+          c.mode !== undefined ||
+          c.rerollChargesEnabled !== undefined ||
+          c.rentTaxMode !== undefined ||
+          c.requireFullSetToBuild !== undefined ||
+          c.setCompletionBonusEnabled !== undefined ||
+          c.customRules !== undefined;
         this.room.mode = targetMode;
         if (targetMode === "showdown") {
           this.room.maxPlayers = 3;
@@ -1372,11 +1443,12 @@ export class GameRoomDO extends DurableObject<Env> {
         } else if (targetMode !== "custom") {
           delete this.room.customRules;
         }
-        if ((this.room.readyCheck || this.room.startingUntilMs) && this.room.seats.length < this.getMinPlayersForMode()) {
+        if (this.room.readyCheck && (rulesChanged || this.room.seats.length < this.getMinPlayersForMode())) {
           this.room.readyCheck = null;
           this.room.startingUntilMs = null;
           await this.addSystemChat("Ready check cancelled (room settings changed).");
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
         await this.scheduleNextAlarm(now);
@@ -1432,6 +1504,10 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if ((action.kind === "kick_player" || action.kind === "ban_player") && this.room.status === "lobby") {
+        if (this.room.startingUntilMs) {
+          ws.send(JSON.stringify({ type: "error", code: "game_starting", message: "Game is already launching." } satisfies ServerRoomMessage));
+          return;
+        }
         const target = this.room.seats.find((s) => s.id === action.seatId && !s.isBot);
         if (!target) return;
         if (target.id === meta.userId || target.id === this.room.hostId) {
@@ -1440,7 +1516,10 @@ export class GameRoomDO extends DurableObject<Env> {
         }
         const isBan = action.kind === "ban_player";
         this.room.seats = this.room.seats.filter((s) => s.id !== target.id);
-        if (this.pendingSeatInvite?.replaceSeatId === target.id || (isBan && this.pendingSeatInvite?.spectatorId === target.id)) {
+        if (this.originalHostId === target.id) {
+          this.originalHostId = this.room.hostId;
+        }
+        if (this.pendingSeatInvite?.replaceSeatId === target.id) {
           this.pendingSeatInvite = null;
         }
         if (isBan && !this.bannedIds.includes(target.id)) {
@@ -1457,15 +1536,17 @@ export class GameRoomDO extends DurableObject<Env> {
             this.room.startingUntilMs = now + 3400;
             await this.addSystemChat("Everyone is ready! Launching game…");
           }
-        } else if (this.room.startingUntilMs && this.room.seats.length < this.getMinPlayersForMode()) {
-          this.room.startingUntilMs = null;
-          await this.addSystemChat("Start cancelled (not enough players).");
         }
         await this.addSystemChat(
           isBan
             ? `${target.name} was banned from the room by the host.`
             : `${target.name} was kicked from the room by the host.`,
         );
+        this.touchActivity(now);
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
         this.disconnectUserSockets(
           target.id,
           isBan ? 4002 : 4001,
@@ -1474,10 +1555,6 @@ export class GameRoomDO extends DurableObject<Env> {
             : "You were kicked from this room by the host. You can rejoin with the room link.",
           isBan ? "banned" : "kicked",
         );
-        await this.persist();
-        await this.syncDirectory();
-        await this.scheduleNextAlarm(now);
-        this.broadcastState();
         return;
       }
 
@@ -1522,13 +1599,26 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "rematch" && this.room.status === "ended") {
+        if (this.room.seats.length === 0) {
+          ws.send(JSON.stringify({ type: "error", code: "room_closed", message: "This room is closed and cannot be restarted." } satisfies ServerRoomMessage));
+          return;
+        }
         this.gameState = null;
         this.matchReport = null;
+        this.eventLog = [];
+        this.statsPersisted = false;
+        this.playerDeltas = {};
+        this.matchId = "";
+        this.matchStartedAtMs = 0;
         this.room.readyCheck = null;
         this.room.startingUntilMs = null;
+        this.room.updatingUntilMs = null;
+        this.room.idleCloseAtMs = null;
+        this.idleWarned = false;
         this.pendingSeatInvite = null;
         this.room.status = "lobby";
         this.serverSeq += 1;
+        this.touchActivity(now);
         await this.addSystemChat("Room returned to lobby for a rematch!");
         await this.persist();
         await this.syncDirectory();
@@ -1540,7 +1630,7 @@ export class GameRoomDO extends DurableObject<Env> {
     }
 
     if (env.type === "sandbox_action") {
-      if (!this.room.isDevSandbox || !meta.isDevAuthorized || !this.gameState) {
+      if (!this.room.isDevSandbox || !meta.isDevAuthorized || !this.gameState || this.room.status !== "playing") {
         ws.send(JSON.stringify({ type: "error", code: "forbidden", message: "Not available." } satisfies ServerRoomMessage));
         return;
       }
@@ -1556,6 +1646,7 @@ export class GameRoomDO extends DurableObject<Env> {
       }
       this.serverSeq += 1;
       this.touchActivity(now);
+      this.recordMatchEvents(outcome.events);
       if (monopolyAdapter.isGameOver(this.gameState)) {
         this.room.status = "ended";
         await this.maybeFinalizeStats(now);
@@ -1653,6 +1744,7 @@ export class GameRoomDO extends DurableObject<Env> {
         await this.persist();
         await this.scheduleNextAlarm(now);
         this.broadcastState();
+        if (this.room.status !== "playing") return;
       }
     }
 
@@ -1684,8 +1776,38 @@ export class GameRoomDO extends DurableObject<Env> {
       if (unready.length > 0) {
         const unreadyIds = new Set(unready.map((s) => s.id));
         this.room.seats = this.room.seats.filter((s) => !unreadyIds.has(s.id));
+        if (this.pendingSeatInvite?.replaceSeatId && unreadyIds.has(this.pendingSeatInvite.replaceSeatId)) {
+          this.pendingSeatInvite = null;
+        }
         const names = unready.map((s) => s.name).join(", ");
         await this.addSystemChat(`Kicked for not readying up: ${names}.`);
+
+        const remainingHumans = this.room.seats.filter((s) => !s.isBot);
+        const closedEmpty = remainingHumans.length === 0;
+        let spectatorIdsToDisconnect: string[] = [];
+        if (closedEmpty) {
+          spectatorIdsToDisconnect = [
+            ...new Set(
+              this.ctx
+                .getWebSockets()
+                .map((sock) => (sock.deserializeAttachment() as SocketMeta | null)?.userId)
+                .filter((id): id is string => Boolean(id) && !unreadyIds.has(id!)),
+            ),
+          ];
+          this.room.seats = [];
+          this.room.idleCloseAtMs = null;
+          this.idleWarned = false;
+          this.pendingSeatInvite = null;
+          this.room.status = "ended";
+        } else if (unreadyIds.has(wasHostId)) {
+          this.room.hostId = remainingHumans[0]!.id;
+          await this.addSystemChat(`${remainingHumans[0]!.name} is temporarily Host until the original host rejoins.`);
+        }
+
+        await this.persist();
+        await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
         for (const u of unready) {
           this.disconnectUserSockets(
             u.id,
@@ -1694,15 +1816,15 @@ export class GameRoomDO extends DurableObject<Env> {
             "ready_timeout",
           );
         }
-
-        const remainingHumans = this.room.seats.filter((s) => !s.isBot);
-        if (remainingHumans.length === 0) {
-          this.room.seats = [];
-          this.room.status = "ended";
-        } else if (unreadyIds.has(wasHostId)) {
-          this.room.hostId = remainingHumans[0]!.id;
-          await this.addSystemChat(`${remainingHumans[0]!.name} is temporarily Host until the original host rejoins.`);
+        for (const sid of spectatorIdsToDisconnect) {
+          this.disconnectUserSockets(
+            sid,
+            4005,
+            "This room closed because no seated players remained.",
+            "room_closed",
+          );
         }
+        return;
       } else if (this.room.seats.length >= this.getMinPlayersForMode()) {
         this.room.startingUntilMs = now + 3400;
         await this.addSystemChat("Everyone is ready! Launching game…");

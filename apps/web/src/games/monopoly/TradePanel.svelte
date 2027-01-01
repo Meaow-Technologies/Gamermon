@@ -67,7 +67,18 @@
   let requestCash = $state(0);
 
   $effect(() => {
-    if (!targetId && opponents.length > 0) targetId = opponents[0]!.id;
+    if (!opponents.some((p) => p.id === targetId)) {
+      targetId = opponents[0]?.id ?? "";
+      requestProps = [];
+    }
+  });
+
+  // Prune stale selected properties if ownership changed while the panel was closed or open.
+  $effect(() => {
+    const validMine = offerProps.filter((pos) => properties[pos]?.ownerId === viewerId);
+    if (validMine.length !== offerProps.length) offerProps = validMine;
+    const validTheirs = requestProps.filter((pos) => targetId && properties[pos]?.ownerId === targetId);
+    if (validTheirs.length !== requestProps.length) requestProps = validTheirs;
   });
 
   const me = $derived(players.find((p) => p.id === viewerId));
@@ -76,8 +87,8 @@
     Boolean(me && them && me.team !== null && them.team !== null && me.team === them.team),
   );
   const balanceEnforced = $derived(rules.enforceTradeBalance && !isTeammateTrade);
-  const offerCashNum = $derived(Math.max(0, Number(offerCash) || 0));
-  const requestCashNum = $derived(Math.max(0, Number(requestCash) || 0));
+  const offerCashNum = $derived(Math.floor(Math.max(0, Number(offerCash) || 0)));
+  const requestCashNum = $derived(Math.floor(Math.max(0, Number(requestCash) || 0)));
   const isTradeEmpty = $derived(
     offerCashNum === 0 && requestCashNum === 0 && offerProps.length === 0 && requestProps.length === 0,
   );
@@ -150,13 +161,13 @@
 
   const balance = $derived(
     evaluateTradeBalance(
-      { cash: Math.max(0, Number(offerCash) || 0), properties: offerProps },
-      { cash: Math.max(0, Number(requestCash) || 0), properties: requestProps },
+      { cash: offerCashNum, properties: offerProps },
+      { cash: requestCashNum, properties: requestProps },
       properties,
     ),
   );
   const canSubmitTrade = $derived(
-    !isTradeEmpty && (!balanceEnforced || balance.valid),
+    Boolean(them) && !isTradeEmpty && (!balanceEnforced || balance.valid),
   );
 
   function toggleOffer(pos: number): void {
@@ -179,12 +190,12 @@
   }
 
   function submitTrade(): void {
-    if (!targetId) return;
+    if (!targetId || !them) return;
     onAction({
       kind: "propose_trade",
       toPlayerId: targetId,
-      offer: { cash: Math.max(0, Number(offerCash) || 0), properties: offerProps },
-      request: { cash: Math.max(0, Number(requestCash) || 0), properties: requestProps },
+      offer: { cash: offerCashNum, properties: offerProps },
+      request: { cash: requestCashNum, properties: requestProps },
     });
     offerCash = 0;
     requestCash = 0;

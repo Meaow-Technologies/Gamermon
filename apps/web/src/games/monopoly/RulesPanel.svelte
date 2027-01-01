@@ -65,9 +65,9 @@
     </div>
 
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
-      <div class="font-bold">23-Card Mystery Deck (Public Reveal)</div>
+      <div class="font-bold">24-Card Mystery Deck (Public Reveal)</div>
       <p class="mt-0.5 opacity-80">
-        Every drawn card is revealed to everyone. Includes Shared Cash Gift ({fmtCash(rules.sharedCashGiftAmount)} each), Self/Other Level Up (bypasses Logic 1 cap), and Self/Other Demolition.
+        24 standard cards (25 in Showdown / Field Destruction). Every drawn card is revealed to everyone — includes Shared Cash Gift ({fmtCash(rules.sharedCashGiftAmount)} each), Self/Other Level Up (bypasses Logic 1 cap), Self/Other Demolition, and Surprise Auction.
       </p>
     </div>
   </div>

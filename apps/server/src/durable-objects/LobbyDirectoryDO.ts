@@ -104,6 +104,7 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
           chat: this.chat,
         } satisfies ServerLobbyMessage),
       );
+      this.broadcastRooms(server);
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -118,20 +119,24 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
     if (request.method === "POST" && url.pathname.endsWith("/upsert")) {
       const summary = (await request.json()) as RoomSummary;
       if (summary.isPrivate || summary.status === "ended") {
-        this.rooms.delete(summary.code);
+        if (this.rooms.delete(summary.code)) {
+          await this.persistRooms();
+          this.broadcastRooms();
+        }
       } else {
         this.rooms.set(summary.code, summary);
+        await this.persistRooms();
+        this.broadcastRooms();
       }
-      await this.persistRooms();
-      this.broadcastRooms();
       return Response.json({ ok: true });
     }
 
     if (request.method === "POST" && url.pathname.endsWith("/remove")) {
       const { code } = (await request.json()) as { code: string };
-      this.rooms.delete(code);
-      await this.persistRooms();
-      this.broadcastRooms();
+      if (this.rooms.delete(code)) {
+        await this.persistRooms();
+        this.broadcastRooms();
+      }
       return Response.json({ ok: true });
     }
 

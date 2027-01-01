@@ -19,16 +19,17 @@ export const RELEASES: readonly ReleaseEntry[] = [
   {
     version: "0.1.14",
     date: "2027-01-02",
-    title: "Fix Idle Room Auto-Close & Alarm Recovery",
+    title: "Full-Stack Bug Audit, Idle Auto-Close & Reliability Fixes",
     summary:
-      "Fixed bugs that kept idle rooms alive past 15 minutes: WebSocket reconnects no longer reset the idle clock, older rooms recover missing alarms automatically, and overdue rooms close immediately on access.",
+      "Fixed idle room auto-close plus 30+ verified bugs uncovered by a full audit across the Monopoly engine, Durable Objects, stats/friends APIs, and Svelte 5 frontend.",
     kind: "patch",
     highlights: [
-      "WebSocket reconnects, refreshes, and deploys no longer reset the 15-minute idle timer or wipe the 3-minute countdown warning (only genuinely new seat joins, chat, and valid actions count).",
-      "GameRoomDO.ensureLoaded() now recovers missing alarms and enforces overdue idle warnings/closes immediately via a shared closeRoomAsIdle() helper.",
-      "Unauthorized or no-op lobby actions no longer reset the room idle timer.",
+      "Idle auto-close: WebSocket reconnects/refreshes no longer reset the 15m timer or wipe the 3m warning, missing alarms self-recover on wakeup, overdue rooms close immediately, and invalid lobby actions don't touch the clock.",
+      "Durable Objects & Server: serialized cold-start loads, guarded stale version.json flaps & player-paused live updates, fixed 2v2 winning teammates counted as losses, blocked stale seat-swap host theft & ghost ended-room sockets, atomic match claim before XP/stats increments, validated room invites, safe cookie parsing, and bot pause-vote/alarm-spin guards.",
+      "Monopoly Engine: prevented executeBankruptcy from wiping another player's active debt/queued auctions, excluded 2v2 teammates from pay_each/collect_from_each & bot blocking/bidding, preserved Speed Die M1 moves after Surprise Auction, threaded CSPRNG RNG into all auction mask shuffles, handled surrender during sealed auctions, and fixed Logic 1 mortgaged-count consistency & bot trade valuation.",
+      "Frontend & UI: fixed mobile Spectators header ejecting seated players, overlapping dice throws dropping FX/stranding tokens, skipReveal token snapping, mobile paused action bar, logout clearing active room, TradePanel bankrupt targets / phantom properties / float cash, reload trade hijacking, DeedCard full-set bare highlight, WinReportModal custom seat colors, bankrupt Surrender menu guard, and stale Mystery deck count copy.",
     ],
-    commits: [],
+    commits: ["bcf20f7"],
   },
   {
     version: "0.1.13",

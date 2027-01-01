@@ -379,15 +379,17 @@ export function executeBankruptcy(
   state.extraTurnGranted = false;
   if (state.pendingM1PlayerId === debtorId) state.pendingM1PlayerId = null;
   if (!checkVictory(state, nowMs, events) && debtor.id === getCurrentPlayer(state).id) {
-    if (
-      state.phase.kind === "speed_bus_choice" ||
-      state.phase.kind === "speed_triple_choice" ||
-      state.phase.kind === "jail_turn" ||
-      state.phase.kind === "pre_roll" ||
-      state.phase.kind === "buy_decision" ||
-      state.phase.kind === "casino" ||
-      state.phase.kind === "debt"
-    ) {
+    const ph = state.phase;
+    const ownsPhase =
+      ph.kind === "pre_roll" ||
+      ph.kind === "jail_turn" ||
+      (ph.kind === "debt" && ph.debtorId === debtor.id) ||
+      ((ph.kind === "buy_decision" ||
+        ph.kind === "casino" ||
+        ph.kind === "speed_bus_choice" ||
+        ph.kind === "speed_triple_choice") &&
+        ph.playerId === debtor.id);
+    if (ownsPhase) {
       state.phase = { kind: "post_roll" };
     }
   }
@@ -518,7 +520,9 @@ export function getMaxBuildLevel(
     return ownsFullGroup(properties, playerId, group) ? 5 : 0;
   }
   const total = info.positions.length;
-  const owned = info.positions.filter((pos) => properties[pos]?.ownerId === playerId).length;
+  const owned = info.positions.filter(
+    (pos) => properties[pos]?.ownerId === playerId && !properties[pos]?.mortgaged,
+  ).length;
   if (owned === 0) return 0;
   if (owned >= total) return 5;
   if (owned === 2 && total === 3) return 3;

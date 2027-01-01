@@ -191,14 +191,32 @@ export async function sendFriendRequest(
     return { ok: true, status: "accepted" };
   }
 
-  await db
-    .prepare(
-      `INSERT INTO friendships (user_a, user_b, requested_by, status, created_at_ms, updated_at_ms)
-       VALUES (?1, ?2, ?3, 'pending', ?4, ?4)`,
-    )
-    .bind(a, b, fromId, nowMs)
-    .run();
-  return { ok: true, status: "pending" };
+  try {
+    await db
+      .prepare(
+        `INSERT INTO friendships (user_a, user_b, requested_by, status, created_at_ms, updated_at_ms)
+         VALUES (?1, ?2, ?3, 'pending', ?4, ?4)`,
+      )
+      .bind(a, b, fromId, nowMs)
+      .run();
+    return { ok: true, status: "pending" };
+  } catch (err) {
+    // Handle concurrent mutual request race cleanly (auto-accept if the other side inserted first).
+    const msg = err instanceof Error ? err.message : "";
+    if (!msg.toLowerCase().includes("unique")) throw err;
+    const raced = await db
+      .prepare(`SELECT status, requested_by FROM friendships WHERE user_a = ?1 AND user_b = ?2`)
+      .bind(a, b)
+      .first<{ status: "pending" | "accepted"; requested_by: string }>();
+    if (!raced) return { ok: false, error: "Could not send request. Please try again." };
+    if (raced.status === "accepted") return { ok: false, error: "Already friends." };
+    if (raced.requested_by === fromId) return { ok: false, error: "Request already sent." };
+    await db
+      .prepare(`UPDATE friendships SET status = 'accepted', updated_at_ms = ?3 WHERE user_a = ?1 AND user_b = ?2`)
+      .bind(a, b, nowMs)
+      .run();
+    return { ok: true, status: "accepted" };
+  }
 }
 
 export async function respondFriendRequest(

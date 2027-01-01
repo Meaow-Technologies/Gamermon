@@ -12,6 +12,7 @@
     properties,
     winnerIds,
     viewerId,
+    seatColorIndexById = {},
     isHost,
     matchReport = null,
     onRematch,
@@ -21,6 +22,7 @@
     properties: Record<number, PropertyState>;
     winnerIds: string[];
     viewerId: string;
+    seatColorIndexById?: Record<string, number>;
     isHost: boolean;
     matchReport?: MatchEndReport | null;
     onRematch: () => void;
@@ -40,7 +42,7 @@
         placement: idx + 1,
         netWorth: p.bankrupt ? 0 : getNetWorth(p, properties),
         bankrupt: p.bankrupt,
-        tok: getSeatToken(players.findIndex((x) => x.id === p.id)),
+        tok: getSeatToken(seatColorIndexById[p.id] ?? players.findIndex((x) => x.id === p.id)),
       })),
   );
 
@@ -49,10 +51,11 @@
       ? matchReport.participants.map((part) => {
           const matchedPlayer = players.find((p) => (part.playerId ? p.id === part.playerId : p.name === part.displayName));
           const seatIdx = matchedPlayer ? players.findIndex((p) => p.id === matchedPlayer.id) : part.placement - 1;
+          const colorKey = matchedPlayer ? (seatColorIndexById[matchedPlayer.id] ?? Math.max(0, seatIdx)) : Math.max(0, seatIdx);
           return {
             ...part,
             bankrupt: matchedPlayer?.bankrupt ?? false,
-            tok: getSeatToken(Math.max(0, seatIdx)),
+            tok: getSeatToken(colorKey),
           };
         })
       : fallbackStandings,

@@ -8,11 +8,17 @@
     level?: number;
   }
 
-  const STORAGE_KEY = "gamermon_ignored_friend_reqs";
+  const STORAGE_KEY_PREFIX = "gamermon_ignored_friend_reqs_";
 
-  function loadIgnored(): string[] {
+  function storageKeyFor(userId: string | undefined): string | null {
+    return userId ? `${STORAGE_KEY_PREFIX}${userId}` : null;
+  }
+
+  function loadIgnored(userId: string | undefined): string[] {
+    const key = storageKeyFor(userId);
+    if (!key) return [];
     try {
-      const raw = sessionStorage.getItem(STORAGE_KEY);
+      const raw = sessionStorage.getItem(key);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
     } catch {
@@ -20,18 +26,21 @@
     }
   }
 
-  function saveIgnored(ids: string[]): void {
+  function saveIgnored(userId: string | undefined, ids: string[]): void {
+    const key = storageKeyFor(userId);
+    if (!key) return;
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+      sessionStorage.setItem(key, JSON.stringify(ids));
     } catch {
       // Ignore storage restrictions
     }
   }
 
   let incoming = $state<IncomingFriendRequest[]>([]);
-  let ignoredIds = $state<string[]>(loadIgnored());
+  let ignoredIds = $state<string[]>([]);
   let busyId = $state<string | null>(null);
   let feedback = $state<string | null>(null);
+  let feedbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   const visibleRequests = $derived(
     incoming.filter((r) => !ignoredIds.includes(r.id)).slice(0, 2),
@@ -60,7 +69,9 @@
   }
 
   $effect(() => {
+    const uid = auth.user?.id;
     const isDiscord = Boolean(auth.loaded && auth.user?.provider === "discord");
+    ignoredIds = isDiscord ? loadIgnored(uid) : [];
     if (!isDiscord) {
       incoming = [];
       return;
@@ -76,13 +87,17 @@
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
+      if (feedbackTimer) {
+        clearTimeout(feedbackTimer);
+        feedbackTimer = null;
+      }
     };
   });
 
   function ignoreRequest(userId: string): void {
     if (!ignoredIds.includes(userId)) {
       ignoredIds = [...ignoredIds, userId];
-      saveIgnored(ignoredIds);
+      saveIgnored(auth.user?.id, ignoredIds);
     }
   }
 
@@ -90,6 +105,10 @@
     if (busyId) return;
     busyId = req.id;
     feedback = null;
+    if (feedbackTimer) {
+      clearTimeout(feedbackTimer);
+      feedbackTimer = null;
+    }
     try {
       const res = await fetch("/api/friends/respond", {
         method: "POST",
@@ -104,8 +123,9 @@
       incoming = incoming.filter((r) => r.id !== req.id);
       feedback = accept ? `You and ${req.handle} are now friends!` : null;
       if (feedback) {
-        setTimeout(() => {
+        feedbackTimer = setTimeout(() => {
           feedback = null;
+          feedbackTimer = null;
         }, 2800);
       }
     } catch {

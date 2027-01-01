@@ -240,18 +240,28 @@
     untrack(() => motion.ingest(evs, pls, seatColorFor));
   });
 
-  // Live sound cues
+  // Live sound cues (seed on first non-empty snapshot so reconnecting never replays stale audio)
+  let sfxSeeded = false;
   let lastSeqSeen = 0;
   $effect(() => {
     const newest = events[events.length - 1];
-    if (!newest || newest.seq <= lastSeqSeen) return;
+    if (!newest) return;
+    if (!sfxSeeded) {
+      sfxSeeded = true;
+      lastSeqSeen = newest.seq;
+      return;
+    }
+    if (newest.seq <= lastSeqSeen) return;
+    const fresh = events.filter((e) => e.seq > lastSeqSeen);
     lastSeqSeen = newest.seq;
-    if (newest.type === "dice_rolled" || newest.type === "reroll_used") playSfx("dice", sfxEnabled);
-    else if (newest.type === "property_bought" || newest.type === "auction_won") playSfx("buy", sfxEnabled);
-    else if (newest.type === "rent_paid" || newest.type === "tax_paid") playSfx("rent", sfxEnabled);
-    else if (newest.type === "building_built" || newest.type === "set_bonus_awarded") playSfx("build", sfxEnabled);
-    else if (newest.type === "chance_drawn") playSfx("mystery", sfxEnabled);
-    else if (newest.type === "auction_bid" || newest.type === "sealed_auction_submitted") playSfx("auction", sfxEnabled);
+    for (const ev of fresh) {
+      if (ev.type === "dice_rolled" || ev.type === "reroll_used") playSfx("dice", sfxEnabled);
+      else if (ev.type === "property_bought" || ev.type === "auction_won") playSfx("buy", sfxEnabled);
+      else if (ev.type === "rent_paid" || ev.type === "tax_paid") playSfx("rent", sfxEnabled);
+      else if (ev.type === "building_built" || ev.type === "set_bonus_awarded") playSfx("build", sfxEnabled);
+      else if (ev.type === "chance_drawn") playSfx("mystery", sfxEnabled);
+      else if (ev.type === "auction_bid" || ev.type === "sealed_auction_submitted") playSfx("auction", sfxEnabled);
+    }
   });
 
   // Live right-rail badges + precomputed player cards
@@ -322,12 +332,19 @@
       : null,
   );
 
-  // Auto-open the Trade window directly to the recipient whenever a new incoming offer arrives!
+  // Auto-open the Trade window directly to the recipient when a new incoming offer arrives
+  // (seeds on initial mount so reloads don't hijack the screen, and skips urgent auction/debt phases).
+  let tradesSeeded = false;
   $effect(() => {
     const incoming = gs.pendingTrades.filter((t) => t.toPlayerId === viewerId);
     const liveIds = new Set(incoming.map((t) => t.id));
     for (const id of [...seenIncomingTradeIds]) {
       if (!liveIds.has(id)) seenIncomingTradeIds.delete(id);
+    }
+    if (!tradesSeeded) {
+      tradesSeeded = true;
+      for (const t of incoming) seenIncomingTradeIds.add(t.id);
+      return;
     }
     if (isSpectator) return;
     let openedNew = false;
@@ -337,7 +354,11 @@
         openedNew = true;
       }
     }
-    if (openedNew) {
+    const urgentPhase =
+      gs.phase.kind === "auction" ||
+      gs.phase.kind === "sealed_auction" ||
+      gs.phase.kind === "debt";
+    if (openedNew && !urgentPhase) {
       untrack(() => {
         tradeInitialTab = "offers";
         overlay = { kind: "trade" };
@@ -355,13 +376,13 @@
     const isSelf = p.id === viewerId;
     friendBtnError = null;
     playerMenuTarget = { id: p.id, name: p.name, isSelf, isBot: p.isBot, color, glyph };
-    if (!isSelf && auth.user?.provider === "discord" && !friendBtnStatus[p.id]) {
+    if (!isSelf && auth.user?.provider === "discord") {
       try {
         const res = await fetch(`/api/players/${encodeURIComponent(p.id)}/preview`);
         if (res.ok) {
           const d = (await res.json()) as { relation: string };
           if (d.relation === "friend") friendBtnStatus = { ...friendBtnStatus, [p.id]: "friends" };
-          else if (d.relation === "outgoing") friendBtnStatus = { ...friendBtnStatus, [p.id]: "sent" };
+          else if (d.relation === "outgoing" || d.relation === "incoming") friendBtnStatus = { ...friendBtnStatus, [p.id]: "sent" };
           else if (d.relation === "unavailable") friendBtnStatus = { ...friendBtnStatus, [p.id]: "unavailable" };
           else friendBtnStatus = { ...friendBtnStatus, [p.id]: "idle" };
         }
@@ -2113,6 +2134,24 @@
     >
       View Match Results
     </button>
+  {:else if gs.paused}
+    {#if !isSpectator && !gs.resumeConfirmations.includes(viewerId)}
+      <button
+        type="button"
+        class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white active:scale-[0.99]"
+        onclick={() => onAction({ kind: "confirm_resume" })}
+      >
+        Paused · Ready to Resume
+      </button>
+    {:else}
+      <button
+        type="button"
+        disabled
+        class="min-h-12 w-full rounded-[var(--radius-control)] border-2 border-line-strong bg-surface-2 text-sm font-bold text-foreground opacity-80"
+      >
+        Game Paused · Waiting for others…
+      </button>
+    {/if}
   {:else if isMyTurn && (gs.phase.kind === "pre_roll" || gs.phase.kind === "jail_turn")}
     <button
       type="button"
@@ -2225,7 +2264,7 @@
           View Profile
         </button>
 
-        {#if playerMenuTarget.isSelf && !isSpectator && gs.phase.kind !== "game_over"}
+        {#if playerMenuTarget.isSelf && !isSpectator && me && !me.bankrupt && gs.phase.kind !== "game_over"}
           <button
             type="button"
             class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 text-sm font-bold text-loss hover:bg-loss/20"
@@ -2310,6 +2349,7 @@
     properties={gs.properties}
     winnerIds={gs.phase.winnerIds}
     {viewerId}
+    {seatColorIndexById}
     {isHost}
     {matchReport}
     onRematch={() => onLobbyAction({ kind: "rematch" })}

@@ -5,6 +5,7 @@ export interface MatchParticipantSummary {
   displayName: string;
   isBot: boolean;
   placement: number;
+  won?: boolean;
   netWorth: number | null;
   xpEarned: number;
 }

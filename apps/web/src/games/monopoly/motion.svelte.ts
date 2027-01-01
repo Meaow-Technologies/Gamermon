@@ -90,6 +90,7 @@ export class MonopolyMotion {
   private moveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private throwTimers: ReturnType<typeof setTimeout>[] = [];
   private deferredFns: Array<() => void> = [];
+  private lastKnownPositions: Record<string, number> = {};
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private mysteryTimer: ReturnType<typeof setTimeout> | null = null;
   private bankruptTimer: ReturnType<typeof setTimeout> | null = null;
@@ -121,6 +122,10 @@ export class MonopolyMotion {
   /** Allows tapping the overlay during a long throw/hop to reveal immediately if desired. */
   skipReveal(): void {
     this.clearThrowTimers();
+    for (const pid of Object.keys(this.moveTimers)) {
+      this.cancelMoveTimer(pid);
+    }
+    this.visualPositions = { ...this.visualPositions, ...this.lastKnownPositions };
     this.activeThrow = null;
     this.diceRolling = false;
     this.revealPending = false;
@@ -129,6 +134,9 @@ export class MonopolyMotion {
 
   ingest(events: GameEvent[], players: PlayerState[], seatColorFor: (playerId: string) => string): void {
     const nextPos = { ...this.visualPositions };
+    const latest: Record<string, number> = {};
+    for (const p of players) latest[p.id] = p.position;
+    this.lastKnownPositions = latest;
     let posChanged = false;
     for (const p of players) {
       if (nextPos[p.id] === undefined) {
@@ -163,7 +171,15 @@ export class MonopolyMotion {
     const shouldSequence = Boolean(rollEvent && !reduced);
 
     if (shouldSequence) {
-      this.clearThrowTimers();
+      // Flush any still-running prior sequence so deferred FX/reveals aren't dropped and tokens don't strand.
+      if (this.revealPending || this.deferredFns.length > 0) {
+        this.clearThrowTimers();
+        for (const pid of Object.keys(this.moveTimers)) {
+          this.cancelMoveTimer(pid);
+        }
+        this.visualPositions = { ...this.visualPositions, ...this.lastKnownPositions };
+        this.flushDeferred();
+      }
       this.deferredFns = [];
       this.revealPending = true;
       this.diceRolling = true;

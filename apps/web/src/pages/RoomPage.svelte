@@ -164,9 +164,10 @@
     const currentBuild = typeof __APP_BUILD_ID__ === "string" ? __APP_BUILD_ID__ : "dev";
     if (currentBuild === "dev" || serverBuildId === "dev" || currentBuild === serverBuildId) return;
     try {
-      const key = "gm_reloaded_build";
-      if (sessionStorage.getItem(key) === serverBuildId) return;
-      sessionStorage.setItem(key, serverBuildId);
+      const key = `gm_reloaded_count_${serverBuildId}`;
+      const attempts = Number(sessionStorage.getItem(key) ?? "0");
+      if (attempts >= 2) return;
+      sessionStorage.setItem(key, String(attempts + 1));
     } catch {
       // If sessionStorage is blocked, avoid risking a reload loop.
       return;
@@ -268,21 +269,39 @@
   $effect(() => {
     const _uid = auth.user?.id;
     const _rk = reconnectKey;
+    const _code = code.toUpperCase();
     void _uid;
     void _rk;
+    void _code;
     if (!auth.loaded) return;
-    if (!auth.user) {
-      openAuthModal(`Pick a nickname or log in with Discord to enter room #${code}.`);
-      return;
-    }
-
+    // Reset all room-local state when switching rooms or signing out.
     room = null;
     view = null;
     matchReport = null;
     events = [];
     chat = [];
+    viewerId = "";
+    isSpectator = false;
     errorMsg = null;
     removedNotice = null;
+    setupOpen = false;
+    inviteOpen = false;
+    inviteError = null;
+    invitedIds = {};
+    inviteFriends = [];
+    confirmCloseOpen = false;
+    swapTargetSpec = null;
+    previewTarget = null;
+    mobileSpectatorsOpen = false;
+    copied = false;
+    copiedCode = false;
+    chatInput = "";
+    if (!auth.user) {
+      clearActiveRoom();
+      openAuthModal(`Pick a nickname or log in with Discord to enter room #${_code}.`);
+      return;
+    }
+
     socket = new ManagedSocket<ServerRoomMessage>({
       path: `/ws/room/${code.toUpperCase()}`,
       onStatus: (s) => (wsStatus = s),
@@ -470,19 +489,28 @@
     }
   }
 
+  let invitingId = $state<string | null>(null);
   async function inviteFriend(toPlayerId: string): Promise<void> {
+    if (invitingId === toPlayerId) return;
+    invitingId = toPlayerId;
     inviteError = null;
-    const res = await fetch("/api/friends/invite", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ toPlayerId, roomCode: code.toUpperCase() }),
-    });
-    if (!res.ok) {
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
-      inviteError = d.error ?? "Could not send invite.";
-      return;
+    try {
+      const res = await fetch("/api/friends/invite", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ toPlayerId, roomCode: code.toUpperCase() }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        inviteError = d.error ?? "Could not send invite.";
+        return;
+      }
+      invitedIds = { ...invitedIds, [toPlayerId]: true };
+    } catch {
+      inviteError = "Network error while sending invite.";
+    } finally {
+      invitingId = null;
     }
-    invitedIds = { ...invitedIds, [toPlayerId]: true };
   }
 
   function openPlayerPreview(
@@ -956,27 +984,28 @@
           <!-- Separate Spectators List (collapsed by default on mobile to save space; open on desktop) -->
           <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
             <div class="flex w-full items-center justify-between gap-2 border-b border-paper-rule bg-paper-rule/20 px-4 py-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/75">
-              <button
-                type="button"
-                class="flex min-w-0 flex-1 items-center gap-2 text-left transition-opacity {room.status === 'lobby' && mySeat && !isSpectator
-                  ? 'cursor-pointer hover:opacity-100'
-                  : 'lg:pointer-events-none'}"
-                title={room.status === "lobby" && mySeat && !isSpectator ? "Click to switch to Spectator" : undefined}
-                onclick={() => {
-                  if (room && room.status === "lobby" && mySeat && !isSpectator) {
-                    sendLobby({ kind: "become_spectator" });
-                  } else {
-                    mobileSpectatorsOpen = !mobileSpectatorsOpen;
-                  }
-                }}
-              >
-                <span>Spectators</span>
+              <div class="flex min-w-0 flex-1 items-center gap-2">
+                <button
+                  type="button"
+                  class="text-left lg:pointer-events-none"
+                  onclick={() => (mobileSpectatorsOpen = !mobileSpectatorsOpen)}
+                >
+                  <span>Spectators</span>
+                </button>
                 {#if room.status === "lobby" && mySeat && !isSpectator}
-                  <span class="rounded border border-paper-ink/40 bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-paper-ink">
+                  <button
+                    type="button"
+                    title="Move yourself to Spectators"
+                    class="rounded border border-paper-ink/40 bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-paper-ink hover:border-paper-ink hover:bg-paper-rule/25"
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      sendLobby({ kind: "become_spectator" });
+                    }}
+                  >
                     Switch
-                  </span>
+                  </button>
                 {/if}
-              </button>
+              </div>
               <button
                 type="button"
                 aria-label="Toggle spectators list"

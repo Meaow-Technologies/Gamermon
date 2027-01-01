@@ -22,6 +22,19 @@ export class ManagedSocket<TServerMsg> {
 
   connect(): void {
     if (typeof window === "undefined") return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.stopHeartbeat();
+    if (this.ws) {
+      this.ws.onopen = null;
+      this.ws.onmessage = null;
+      this.ws.onclose = null;
+      this.ws.onerror = null;
+      this.ws.close();
+      this.ws = null;
+    }
     this.closedByCaller = false;
     this.options.onStatus?.("connecting");
 

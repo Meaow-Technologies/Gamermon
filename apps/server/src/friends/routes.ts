@@ -103,6 +103,28 @@ friendRoutes.post("/invite", async (c) => {
   const body = await c.req.json().catch(() => null);
   const parsed = InviteFriendSchema.safeParse(body);
   if (!parsed.success) return c.json({ error: "Invalid invite." }, 400);
+
+  // Verify the room exists, isn't ended/sandbox, and the sender is actually in it.
+  const stub = c.env.GAME_ROOM.get(c.env.GAME_ROOM.idFromName(parsed.data.roomCode));
+  const infoRes = await stub.fetch("https://internal/info");
+  if (!infoRes.ok) return c.json({ error: "Room not found." }, 404);
+  const info = (await infoRes.json()) as {
+    room: {
+      status: string;
+      isDevSandbox: boolean;
+      hostId: string;
+      seats: Array<{ id: string }>;
+      spectators?: Array<{ id: string }>;
+    };
+  };
+  if (info.room.isDevSandbox) return c.json({ error: "Room not found." }, 404);
+  if (info.room.status === "ended") return c.json({ error: "That room is already closed." }, 400);
+  const inRoom =
+    info.room.hostId === user.id ||
+    info.room.seats.some((s) => s.id === user.id) ||
+    Boolean(info.room.spectators?.some((s) => s.id === user.id));
+  if (!inRoom) return c.json({ error: "Join the room before inviting friends." }, 403);
+
   const res = await sendRoomInvite(c.env.DB, user.id, parsed.data.toPlayerId, parsed.data.roomCode);
   if (!res.ok) return c.json({ error: res.error }, 400);
   return c.json({ ok: true });

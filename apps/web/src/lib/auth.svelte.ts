@@ -1,4 +1,5 @@
 import { GuestLoginSchema, type SessionUser } from "@gamermon/shared";
+import { clearActiveRoom } from "./activeRoom.svelte.js";
 
 export const auth = $state({
   user: null as SessionUser | null,
@@ -81,6 +82,7 @@ export async function logout(): Promise<void> {
     // Ignore network error on clear
   } finally {
     auth.user = null;
+    clearActiveRoom();
     auth.busy = false;
   }
 }

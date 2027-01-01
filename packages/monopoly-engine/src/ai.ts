@@ -35,6 +35,7 @@ import {
   useJailFreeCard,
   useRerollCharge,
 } from "./actions.js";
+import { calculateTradeSideValue } from "./economy.js";
 import {
   areTeammates,
   getActivePlayers,
@@ -65,10 +66,10 @@ function completesGroup(state: GameState, playerId: string, position: number): b
   );
 }
 
-/** True if `position` would complete a monopoly for any opponent. */
+/** True if `position` would complete a monopoly for any non-teammate opponent. */
 function blocksOpponentGroup(state: GameState, playerId: string, position: number): boolean {
   return getActivePlayers(state).some(
-    (p) => p.id !== playerId && completesGroup(state, p.id, position),
+    (p) => p.id !== playerId && !areTeammates(state, playerId, p.id) && completesGroup(state, p.id, position),
   );
 }
 
@@ -236,12 +237,16 @@ export function runBotStep(
       return declineTrade(state, bot.id, botTrade.id, nowMs);
     }
     const difficulty = bot.botDifficulty ?? "normal";
-    // Accept trades that complete bot's monopoly or don't hand opponent a monopoly for cheap
+    // Accept trades that offer fair total value (incl. properties), or complete bot's set without handing over a monopoly.
     const completesBot = botTrade.offer.properties.some((p) => completesGroup(state, bot.id, p));
     const givesOppMonopoly = botTrade.request.properties.some((p) =>
       completesGroup(state, botTrade.fromPlayerId, p),
     );
-    if (completesBot || (!givesOppMonopoly && (difficulty === "easy" || botTrade.offer.cash >= botTrade.request.cash))) {
+    const offerValue = calculateTradeSideValue(botTrade.offer, state.properties);
+    const requestValue = calculateTradeSideValue(botTrade.request, state.properties);
+    const teammateGift = areTeammates(state, bot.id, botTrade.fromPlayerId);
+    const fairOrBetter = offerValue >= requestValue * (difficulty === "easy" ? 0.85 : 1.0);
+    if (teammateGift || (completesBot && !givesOppMonopoly) || (!givesOppMonopoly && fairOrBetter)) {
       const accepted = acceptTrade(state, bot.id, botTrade.id, nowMs);
       if (accepted.ok) return accepted;
       // The offer may have expired while re-validating; make sure the bot still makes progress.
@@ -257,6 +262,11 @@ export function runBotStep(
       const bidderId = state.phase.eligibleOrder[state.phase.currentBidderIndex];
       const bidder = bidderId ? getPlayer(state, bidderId) : undefined;
       if (!bidder || !bidder.isBot) return null;
+
+      // Never bid up an auction against your own winning teammate in 2v2!
+      if (state.phase.highestBidderId && areTeammates(state, bidder.id, state.phase.highestBidderId)) {
+        return passAuction(state, bidder.id, nowMs, rng);
+      }
 
       const difficulty = bidder.botDifficulty ?? "normal";
       const company = getCompany(state.phase.position);

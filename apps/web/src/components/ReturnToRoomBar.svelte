@@ -1,5 +1,6 @@
 <script lang="ts">
   import { activeRoom, clearActiveRoom } from "../lib/activeRoom.svelte.js";
+  import { auth } from "../lib/auth.svelte.js";
   import { navigate, router } from "../lib/router.svelte.js";
 
   const currentRoomCode = $derived.by(() => {
@@ -8,7 +9,7 @@
   });
 
   const visibleRoom = $derived(
-    activeRoom.current && activeRoom.current.code !== currentRoomCode
+    auth.user && activeRoom.current && activeRoom.current.code !== currentRoomCode
       ? activeRoom.current
       : null,
   );
