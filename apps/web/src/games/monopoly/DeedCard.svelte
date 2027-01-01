@@ -67,22 +67,22 @@
   );
 </script>
 
-<!-- Compact, crisp, sector-glowing paper deed card (never covers the whole screen or chat!) -->
+<!-- Compact, crisp, sector-glowing paper deed card (anchors right next to its tile!) -->
 <div
-  class="mx-auto flex max-h-full w-full max-w-[19.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+  class="flex max-h-full w-full min-w-[16.25rem] max-w-[17.25rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
   style={space.kind === "company"
-    ? `box-shadow: 0 0 0 1px color-mix(in srgb, ${getSectorVar(space.group)} 55%, transparent), 0 0 28px -4px color-mix(in srgb, ${getSectorVar(space.group)} 48%, transparent), 0 18px 36px rgba(0,0,0,0.45);`
-    : "box-shadow: 0 0 24px -6px rgba(56,189,248,0.35), 0 18px 36px rgba(0,0,0,0.45);"}
+    ? `box-shadow: 0 0 0 1px color-mix(in srgb, ${getSectorVar(space.group)} 55%, transparent), 0 0 26px -4px color-mix(in srgb, ${getSectorVar(space.group)} 45%, transparent), 0 16px 34px rgba(0,0,0,0.5);`
+    : "box-shadow: 0 0 24px -6px rgba(56,189,248,0.35), 0 16px 34px rgba(0,0,0,0.5);"}
 >
   {#if space.kind === "company"}
     <!-- Colored Header -->
     <div
-      class="relative shrink-0 px-4 py-2.5 text-center {isYellowHeader ? 'text-slate-950' : 'text-white'}"
+      class="relative shrink-0 px-3.5 py-2 text-center {isYellowHeader ? 'text-slate-950' : 'text-white'}"
       style="background: {getSectorVar(space.group)}"
     >
       <button
         type="button"
-        class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold transition-colors {isYellowHeader
+        class="absolute right-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full border text-[11px] font-bold transition-colors {isYellowHeader
           ? 'border-black/25 bg-black/10 hover:bg-black/20'
           : 'border-white/40 bg-black/20 hover:bg-black/40'}"
         aria-label="Close deed"
@@ -90,20 +90,20 @@
       >
         ✕
       </button>
-      <div class="font-mono text-[9.5px] font-extrabold uppercase tracking-[0.16em] opacity-90">
+      <div class="truncate px-7 font-mono text-[9px] font-extrabold uppercase tracking-[0.13em] opacity-90">
         {PROPERTY_GROUPS[space.group].name}
       </div>
-      <h3 class="mt-0.5 truncate px-5 font-display text-xl font-black uppercase tracking-tight leading-tight">
+      <h3 class="mt-0.5 truncate px-5 font-display text-lg font-black uppercase tracking-tight leading-tight">
         {space.name}
       </h3>
     </div>
 
     <!-- Crisp Bright White Logo Showcase -->
-    <div class="flex shrink-0 flex-col items-center justify-center gap-1 border-b border-paper-rule bg-white px-4 py-3">
-      <div class="flex h-12 w-32 items-center justify-center">
-        <CompanyEmblem {space} size={46} />
+    <div class="flex shrink-0 flex-col items-center justify-center gap-0.5 border-b border-paper-rule bg-white px-3 py-2">
+      <div class="flex h-10 w-28 items-center justify-center">
+        <CompanyEmblem {space} size={38} />
       </div>
-      <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold text-slate-500">
+      <div class="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold text-slate-500">
         <span>Est. {space.profile.founded}</span>
         <span>·</span>
         <span>{space.profile.sector}</span>
@@ -111,7 +111,7 @@
     </div>
 
     <!-- Scrollable compact rent & cost body -->
-    <div class="flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-[13px]">
+    <div class="flex-1 space-y-2 overflow-y-auto px-3.5 py-2.5 text-[12.5px]">
       {#if owner && ownerToken}
         <div class="flex items-center justify-between gap-2 text-xs">
           <span class="font-mono text-[10px] font-bold uppercase opacity-65">Owner</span>

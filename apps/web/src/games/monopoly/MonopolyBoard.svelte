@@ -196,23 +196,23 @@
           {/if}
         {/if}
 
-        <!-- Large Crisp Real-Life Company Logo Body -->
+        <!-- Large Crisp Real-Life Company Logo Body (strictly bounded inside non-band area!) -->
         <div
-          class="flex h-full w-full flex-col items-center justify-center overflow-hidden {tile.space.kind === 'company'
+          class="absolute flex items-center justify-center overflow-hidden {tile.space.kind === 'company'
             ? tile.coords.edge === 'top'
-              ? 'px-[2px] pb-[2px] pt-[27%] sm:px-[4px] sm:pb-[4px]'
+              ? 'inset-x-0 bottom-0 top-[23%] p-[3px] sm:p-[5px]'
               : tile.coords.edge === 'bottom'
-                ? 'px-[2px] pb-[27%] pt-[2px] sm:px-[4px] sm:pt-[4px]'
+                ? 'inset-x-0 bottom-[23%] top-0 p-[3px] sm:p-[5px]'
                 : tile.coords.edge === 'left'
-                  ? 'py-[2px] pl-[27%] pr-[2px] sm:py-[4px] sm:pr-[4px]'
-                  : 'py-[2px] pl-[2px] pr-[27%] sm:py-[4px] sm:pl-[4px]'
-            : 'p-[2px] sm:p-[4px]'}"
+                  ? 'inset-y-0 left-[23%] right-0 p-[3px] sm:p-[5px]'
+                  : 'inset-y-0 left-0 right-[23%] p-[3px] sm:p-[5px]'
+            : 'inset-0 p-[2px] sm:p-[4px]'}"
         >
           {#if tile.space.kind === "company"}
             <div
-              class="flex min-h-0 min-w-0 items-center justify-center {tile.rotateLogo
-                ? 'h-[85%] w-[142%] -rotate-90 sm:p-[1px]'
-                : 'h-full w-full sm:p-[2px]'}"
+              class="flex min-h-0 min-w-0 items-center justify-center overflow-hidden {tile.rotateLogo
+                ? 'h-[72%] w-[94%] -rotate-90'
+                : 'h-full w-full'}"
             >
               <CompanyEmblem space={tile.space} />
             </div>
