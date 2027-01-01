@@ -91,6 +91,54 @@ app.get("/api/leaderboard", async (c) => {
   }
 });
 
+// Public player preview popup (safe non-sensitive summary + friend relation when both use Discord)
+app.get("/api/players/:id/preview", async (c) => {
+  const targetId = c.req.param("id").trim();
+  if (!targetId || targetId.length > 64) return c.json({ error: "Invalid player ID." }, 400);
+
+  const target = await getSessionUserById(c.env.DB, targetId);
+  if (!target) return c.json({ error: "Player not found." }, 404);
+
+  const statsRow = await c.env.DB.prepare(
+    `SELECT games_played, wins FROM player_game_stats WHERE player_id = ?1 AND game_id = 'monopoly'`,
+  )
+    .bind(targetId)
+    .first<{ games_played: number; wins: number }>();
+
+  const viewerPlayerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
+  const viewer = viewerPlayerId ? await getSessionUserById(c.env.DB, viewerPlayerId) : null;
+
+  let relation: "self" | "none" | "friend" | "incoming" | "outgoing" | "unavailable" = "unavailable";
+  if (viewer) {
+    if (viewer.id === target.id) {
+      relation = "self";
+    } else if (viewer.provider === "discord" && target.provider === "discord") {
+      const userA = viewer.id < target.id ? viewer.id : target.id;
+      const userB = viewer.id < target.id ? target.id : viewer.id;
+      const fRow = await c.env.DB.prepare(
+        `SELECT status, requested_by FROM friendships WHERE user_a = ?1 AND user_b = ?2`,
+      )
+        .bind(userA, userB)
+        .first<{ status: "pending" | "accepted"; requested_by: string }>();
+      if (!fRow) relation = "none";
+      else if (fRow.status === "accepted") relation = "friend";
+      else relation = fRow.requested_by === viewer.id ? "outgoing" : "incoming";
+    }
+  }
+
+  return c.json({
+    id: target.id,
+    handle: target.handle,
+    provider: target.provider,
+    avatarUrl: target.avatarUrl,
+    globalXp: target.globalXp,
+    level: target.level,
+    monopolyPlayed: Number(statsRow?.games_played ?? 0),
+    monopolyWins: Number(statsRow?.wins ?? 0),
+    relation,
+  });
+});
+
 // Open room list from LobbyDirectoryDO
 app.get("/api/rooms", async (c) => {
   const stub = c.env.LOBBY_DIRECTORY.get(c.env.LOBBY_DIRECTORY.idFromName("global"));

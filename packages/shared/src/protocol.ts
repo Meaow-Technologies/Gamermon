@@ -157,9 +157,13 @@ export const SandboxCommandSchema = z.discriminatedUnion("cmd", [
 export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add_bot"), difficulty: BotDifficultySchema.default("normal") }),
   z.object({ kind: z.literal("remove_bot"), seatId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("kick_player"), seatId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("ban_player"), seatId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
   z.object({ kind: z.literal("start_game") }),
+  z.object({ kind: z.literal("ready_confirm") }),
+  z.object({ kind: z.literal("cancel_ready_check") }),
   z.object({ kind: z.literal("leave_room") }),
   z.object({ kind: z.literal("rematch") }),
 ]);
@@ -211,6 +215,13 @@ export interface RoomSeat {
   colorIndex?: number;
 }
 
+export interface RoomReadyCheck {
+  startedAtMs: number;
+  deadlineMs: number;
+  readyIds: string[];
+  originalHostId: string;
+}
+
 export interface RoomState {
   code: string;
   gameId: "monopoly" | "mafia" | "cah" | "blitz";
@@ -225,6 +236,8 @@ export interface RoomState {
   requireFullSetToBuild: boolean;
   setCompletionBonusEnabled: boolean;
   customRules?: CustomRulesInput;
+  readyCheck?: RoomReadyCheck | null;
+  startingUntilMs?: number | null;
   seats: RoomSeat[];
   spectatorCount: number;
   createdAtMs: number;

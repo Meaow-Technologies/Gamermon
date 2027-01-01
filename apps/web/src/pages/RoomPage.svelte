@@ -43,6 +43,27 @@
     avatarUrl: string | null;
   }
 
+  interface PlayerPreview {
+    id: string;
+    handle: string;
+    provider: "guest" | "discord";
+    avatarUrl: string | null;
+    globalXp: number;
+    level: number;
+    monopolyPlayed: number;
+    monopolyWins: number;
+    relation: "self" | "none" | "friend" | "incoming" | "outgoing" | "unavailable";
+  }
+
+  const LOADING_LINES = [
+    "Starting the game…",
+    "Acquiring companies…",
+    "Shuffling the Mystery deck…",
+    "Polishing mythological masks…",
+    "Calibrating the economy AI…",
+    "Setting up the board…",
+  ];
+
   let { code }: { code: string } = $props();
 
   let room = $state<RoomState | null>(null);
@@ -103,6 +124,71 @@
   let invitedIds = $state<Record<string, boolean>>({});
   let inviteError = $state<string | null>(null);
 
+  // Kicked / Banned notice
+  let removedNotice = $state<{ kind: "kicked" | "banned" | "ready_timeout"; message: string } | null>(null);
+  let reconnectKey = $state(0);
+
+  // Player Profile Preview popup
+  let previewOpen = $state(false);
+  let previewLoading = $state(false);
+  let previewError = $state<string | null>(null);
+  let previewData = $state<PlayerPreview | null>(null);
+  let previewColor = $state("#6366f1");
+  let previewGlyph = $state("?");
+  let previewRole = $state("");
+  let friendBusy = $state(false);
+
+  // Live ticker for 20s Ready Check & 3.4s Starting Game loading bar
+  let lobbyNowMs = $state(Date.now());
+  $effect(() => {
+    const active = Boolean(room?.readyCheck || room?.startingUntilMs);
+    if (!active) return;
+    lobbyNowMs = Date.now() + clockOffsetMs;
+    const id = setInterval(() => {
+      lobbyNowMs = Date.now() + clockOffsetMs;
+    }, 100);
+    return () => clearInterval(id);
+  });
+
+  const readyCheckView = $derived.by(() => {
+    const rc = room?.readyCheck;
+    if (!rc || !room || room.status !== "lobby") return null;
+    const totalMs = Math.max(1000, rc.deadlineMs - rc.startedAtMs);
+    const leftMs = Math.max(0, rc.deadlineMs - lobbyNowMs);
+    const pct = Math.max(0, Math.min(1, leftMs / totalMs));
+    const readySet = new Set(rc.readyIds);
+    const rows = room.seats.map((s) => ({
+      seat: s,
+      ready: s.isBot || readySet.has(s.id),
+      isHost: s.id === room!.hostId,
+    }));
+    const amReady = readySet.has(viewerId);
+    const amSeatedHuman = room.seats.some((s) => s.id === viewerId && !s.isBot);
+    return {
+      leftSec: Math.ceil(leftMs / 1000),
+      pct,
+      rows,
+      amReady,
+      amSeatedHuman,
+      readyCount: rows.filter((r) => r.ready).length,
+      totalCount: rows.length,
+    };
+  });
+
+  const startingView = $derived.by(() => {
+    const target = room?.startingUntilMs;
+    if (!target || !room || room.status !== "lobby") return null;
+    const total = 3400;
+    const leftMs = Math.max(0, target - lobbyNowMs);
+    const progress = Math.max(0, Math.min(1, 1 - leftMs / total));
+    const idx = Math.min(LOADING_LINES.length - 1, Math.floor(progress * LOADING_LINES.length));
+    return {
+      progress,
+      pctLabel: Math.round(progress * 100),
+      line: LOADING_LINES[idx]!,
+    };
+  });
+
   let socket: ManagedSocket<ServerRoomMessage> | null = null;
   const isHost = $derived(Boolean(room && viewerId && room.hostId === viewerId));
   const mySeat = $derived(room?.seats.find((s) => s.id === viewerId) ?? null);
@@ -137,7 +223,9 @@
 
   $effect(() => {
     const _uid = auth.user?.id;
+    const _rk = reconnectKey;
     void _uid;
+    void _rk;
     if (!auth.loaded) return;
     if (!auth.user) {
       openAuthModal(`Pick a nickname or log in with Discord to enter room #${code}.`);
@@ -150,9 +238,28 @@
     events = [];
     chat = [];
     errorMsg = null;
+    removedNotice = null;
     socket = new ManagedSocket<ServerRoomMessage>({
       path: `/ws/room/${code.toUpperCase()}`,
       onStatus: (s) => (wsStatus = s),
+      onClose: (event) => {
+        if (event.code === 4001 || event.code === 4002 || event.code === 4003) {
+          if (!removedNotice) {
+            removedNotice = {
+              kind: event.code === 4002 ? "banned" : event.code === 4003 ? "ready_timeout" : "kicked",
+              message:
+                event.reason ||
+                (event.code === 4002
+                  ? "You were banned from this room."
+                  : event.code === 4003
+                    ? "You were kicked for not readying up in time."
+                    : "You were kicked from this room."),
+            };
+          }
+          return false;
+        }
+        return true;
+      },
       onMessage: (msg) => {
         if (socket) clockOffsetMs = socket.clockOffsetMs;
         if (msg.type === "snapshot") {
@@ -172,7 +279,11 @@
         } else if (msg.type === "chat_message") {
           chat = [...chat.slice(-79), msg.message];
         } else if (msg.type === "error") {
-          errorMsg = msg.message;
+          if (msg.code === "kicked" || msg.code === "banned" || msg.code === "ready_timeout") {
+            removedNotice = { kind: msg.code, message: msg.message };
+          } else {
+            errorMsg = msg.message;
+          }
         }
       },
     });
@@ -298,6 +409,71 @@
     invitedIds = { ...invitedIds, [toPlayerId]: true };
   }
 
+  async function openPlayerPreview(
+    seat: RoomState["seats"][number],
+    color: string,
+    glyph: string,
+  ): Promise<void> {
+    if (seat.isBot) return;
+    previewOpen = true;
+    previewLoading = true;
+    previewError = null;
+    previewData = null;
+    previewColor = color;
+    previewGlyph = glyph;
+    previewRole = seat.id === room?.hostId ? "Host" : "Player";
+    try {
+      const res = await fetch(`/api/players/${encodeURIComponent(seat.id)}/preview`);
+      if (!res.ok) {
+        previewError = "Could not load player profile.";
+        return;
+      }
+      previewData = (await res.json()) as PlayerPreview;
+    } catch {
+      previewError = "Network error loading profile.";
+    } finally {
+      previewLoading = false;
+    }
+  }
+
+  async function sendFriendRequestFromPreview(): Promise<void> {
+    if (!previewData || friendBusy) return;
+    friendBusy = true;
+    previewError = null;
+    try {
+      if (previewData.relation === "incoming") {
+        const res = await fetch("/api/friends/respond", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ userId: previewData.id, accept: true }),
+        });
+        if (!res.ok) {
+          const d = (await res.json().catch(() => null)) as { error?: string } | null;
+          previewError = d?.error ?? "Could not accept request.";
+          return;
+        }
+        previewData = { ...previewData, relation: "friend" };
+      } else if (previewData.relation === "none") {
+        const res = await fetch("/api/friends/request", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ targetId: previewData.id }),
+        });
+        if (!res.ok) {
+          const d = (await res.json().catch(() => null)) as { error?: string } | null;
+          previewError = d?.error ?? "Could not send request.";
+          return;
+        }
+        const d = (await res.json().catch(() => ({}))) as { autoAccepted?: boolean };
+        previewData = { ...previewData, relation: d.autoAccepted ? "friend" : "outgoing" };
+      }
+    } catch {
+      previewError = "Network error.";
+    } finally {
+      friendBusy = false;
+    }
+  }
+
   async function copyInvite(): Promise<void> {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -318,7 +494,42 @@
   </div>
 {/if}
 
-{#if room && (room.status === "playing" || room.status === "ended") && view}
+{#if removedNotice}
+  <div class="mx-auto max-w-md px-4 py-16">
+    <div class="retro-shadow space-y-4 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-6 text-center text-paper-ink">
+      <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-loss">
+        {removedNotice.kind === "banned"
+          ? "Banned from Room"
+          : removedNotice.kind === "ready_timeout"
+            ? "Not Ready in Time"
+            : "Kicked from Room"}
+      </div>
+      <h1 class="font-display text-2xl font-bold">#{code.toUpperCase()}</h1>
+      <p class="text-sm opacity-85">{removedNotice.message}</p>
+      <div class="flex flex-wrap justify-center gap-2 pt-1">
+        {#if removedNotice.kind !== "banned"}
+          <button
+            type="button"
+            class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-4 text-xs font-bold text-white"
+            onclick={() => {
+              removedNotice = null;
+              reconnectKey += 1;
+            }}
+          >
+            Rejoin Room
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-4 text-xs font-bold text-paper"
+          onclick={() => navigate("/games/monopoly")}
+        >
+          Back to Lobby
+        </button>
+      </div>
+    </div>
+  </div>
+{:else if room && (room.status === "playing" || room.status === "ended") && view}
   <MonopolyTable
     {room}
     projected={view}
@@ -378,7 +589,12 @@
             <div class="space-y-2 p-4">
               {#each seatRows as { seat, tok } (seat.id)}
                 <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-line bg-surface-2/60 px-3 py-2.5 transition-colors">
-                  <div class="flex min-w-0 items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={seat.isBot}
+                    class="flex min-w-0 flex-1 items-center gap-3 text-left transition-opacity {seat.isBot ? 'cursor-default' : 'cursor-pointer hover:opacity-85'}"
+                    onclick={() => openPlayerPreview(seat, tok.color, tok.glyph)}
+                  >
                     <!-- Color-framed large square avatar / token badge -->
                     <div
                       class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 text-lg font-black shadow-sm"
@@ -394,7 +610,7 @@
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" style="background: {tok.color};"></span>
-                        <span class="truncate text-sm font-extrabold">{seat.name}</span>
+                        <span class="truncate text-sm font-extrabold {seat.isBot ? '' : 'underline-offset-2 hover:underline'}">{seat.name}</span>
                         {#if seat.id === viewerId}
                           <span class="rounded bg-surface px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-muted">You</span>
                         {/if}
@@ -410,7 +626,7 @@
                         {/if}
                       </div>
                     </div>
-                  </div>
+                  </button>
 
                   {#if isHost && seat.isBot}
                     <button
@@ -420,6 +636,25 @@
                     >
                       Remove
                     </button>
+                  {:else if isHost && !seat.isBot && seat.id !== viewerId && seat.id !== room.hostId}
+                    <div class="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        class="min-h-8 rounded-[var(--radius-control)] border border-amber-500/70 bg-amber-500/10 px-2.5 text-xs font-bold text-amber-500 hover:bg-amber-500/20"
+                        title="Kick player (can rejoin)"
+                        onclick={() => sendLobby({ kind: "kick_player", seatId: seat.id })}
+                      >
+                        Kick
+                      </button>
+                      <button
+                        type="button"
+                        class="min-h-8 rounded-[var(--radius-control)] border border-loss/70 bg-loss/10 px-2.5 text-xs font-bold text-loss hover:bg-loss/20"
+                        title="Ban player (cannot rejoin)"
+                        onclick={() => sendLobby({ kind: "ban_player", seatId: seat.id })}
+                      >
+                        Ban
+                      </button>
+                    </div>
                   {/if}
                 </div>
               {/each}
@@ -787,6 +1022,216 @@
           {/each}
         </div>
       {/if}
+    </div>
+  </div>
+{/if}
+
+<!-- PLAYER PROFILE PREVIEW POPUP -->
+{#if previewOpen}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) previewOpen = false;
+    }}
+  >
+    <div class="gm-card-enter retro-shadow w-full max-w-xs space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+      <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+        <span class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest opacity-65">
+          Player Profile
+        </span>
+        <button
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded border border-paper-rule text-xs font-bold"
+          onclick={() => (previewOpen = false)}
+        >
+          ✕
+        </button>
+      </div>
+
+      {#if previewLoading}
+        <p class="py-6 text-center text-xs opacity-70">Loading profile…</p>
+      {:else if previewError && !previewData}
+        <div class="rounded border border-loss bg-loss/10 px-3 py-2 text-center text-xs font-bold text-loss">
+          {previewError}
+        </div>
+      {:else if previewData}
+        <div class="flex items-center gap-3.5">
+          <div
+            class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border-2 text-2xl font-black shadow-sm"
+            style="border-color: {previewColor}; background: color-mix(in srgb, {previewColor} 20%, white); color: {previewColor};"
+          >
+            {#if previewData.avatarUrl}
+              <img src={previewData.avatarUrl} alt={previewData.handle} class="h-full w-full object-cover" />
+            {:else}
+              {previewGlyph}
+            {/if}
+          </div>
+          <div class="min-w-0">
+            <h3 class="truncate font-display text-xl font-bold leading-tight">{previewData.handle}</h3>
+            <div class="mt-1 flex flex-wrap gap-1.5 font-mono text-[10px] font-bold uppercase">
+              <span class="rounded border border-paper-ink/40 bg-white px-1.5 py-0.5">
+                {previewRole}
+              </span>
+              <span
+                class="rounded px-1.5 py-0.5 {previewData.provider === 'discord'
+                  ? 'bg-[#5865F2] text-white'
+                  : 'border border-paper-rule bg-white/70 opacity-75'}"
+              >
+                {previewData.provider === "discord" ? "Discord" : "Guest"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/70 p-2.5 text-center font-mono tabular-nums">
+          <div>
+            <div class="text-[9.5px] font-bold uppercase opacity-60">Level</div>
+            <div class="text-base font-extrabold">{previewData.level}</div>
+          </div>
+          <div>
+            <div class="text-[9.5px] font-bold uppercase opacity-60">Global XP</div>
+            <div class="text-base font-extrabold">{previewData.globalXp.toLocaleString()}</div>
+          </div>
+          <div>
+            <div class="text-[9.5px] font-bold uppercase opacity-60">Wins</div>
+            <div class="text-base font-extrabold">{previewData.monopolyWins}/{previewData.monopolyPlayed}</div>
+          </div>
+        </div>
+
+        {#if previewError}
+          <div class="rounded border border-loss bg-loss/10 px-2.5 py-1.5 text-center text-xs font-bold text-loss">
+            {previewError}
+          </div>
+        {/if}
+
+        <div class="pt-0.5">
+          {#if previewData.relation === "self"}
+            <div class="rounded border border-paper-rule bg-white/60 py-2 text-center font-mono text-[11px] font-bold uppercase opacity-70">
+              That's you
+            </div>
+          {:else if previewData.relation === "friend"}
+            <div class="rounded border-2 border-gain/70 bg-gain/10 py-2 text-center text-xs font-bold text-gain">
+              Already Friends ✓
+            </div>
+          {:else if previewData.relation === "outgoing"}
+            <div class="rounded border border-paper-rule bg-white/75 py-2 text-center text-xs font-bold opacity-75">
+              Friend Request Sent ✓
+            </div>
+          {:else if previewData.relation === "incoming"}
+            <button
+              type="button"
+              disabled={friendBusy}
+              class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-xs font-bold text-white disabled:opacity-50"
+              onclick={sendFriendRequestFromPreview}
+            >
+              {friendBusy ? "Accepting…" : "Accept Friend Request"}
+            </button>
+          {:else if previewData.relation === "none"}
+            <button
+              type="button"
+              disabled={friendBusy}
+              class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-[#5865F2] text-xs font-bold text-white disabled:opacity-50"
+              onclick={sendFriendRequestFromPreview}
+            >
+              {friendBusy ? "Sending…" : "+ Send Friend Request"}
+            </button>
+          {:else}
+            <p class="text-center text-[11px] opacity-65">
+              Friends require both players to sign in with Discord.
+            </p>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<!-- 20-SECOND READY CHECK POPUP -->
+{#if readyCheckView}
+  <div class="gm-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4">
+    <div class="gm-card-enter retro-shadow w-full max-w-md space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+      <div class="flex items-center justify-between gap-2 border-b-2 border-paper-rule pb-2.5">
+        <div>
+          <h2 class="font-display text-2xl font-bold leading-tight">Ready Check!</h2>
+          <p class="text-[11px] opacity-75">Press Ready within 20s or you'll be kicked.</p>
+        </div>
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-paper-ink bg-amber-300 font-mono text-lg font-black tabular-nums">
+          {readyCheckView.leftSec}
+        </div>
+      </div>
+
+      <!-- Smooth compositor-only countdown bar -->
+      <div class="h-2.5 w-full overflow-hidden rounded-full border border-paper-ink/40 bg-white">
+        <div
+          class="h-full origin-left bg-gain will-change-transform"
+          style="transform: scaleX({readyCheckView.pct});"
+        ></div>
+      </div>
+
+      <div class="space-y-1.5">
+        {#each readyCheckView.rows as row (row.seat.id)}
+          <div class="flex items-center justify-between rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold {row.ready ? 'border-gain/60 bg-gain/10' : 'border-paper-rule bg-white/80'}">
+            <span class="flex min-w-0 items-center gap-2">
+              <span class="truncate">{row.seat.name}</span>
+              {#if row.isHost}
+                <span class="rounded bg-amber-300 px-1 py-0.5 font-mono text-[9px] uppercase">Host</span>
+              {/if}
+              {#if row.seat.isBot}
+                <span class="rounded border border-paper-rule px-1 py-0.5 font-mono text-[9px] uppercase opacity-70">Bot</span>
+              {/if}
+            </span>
+            <span class="font-mono text-[11px] {row.ready ? 'text-gain' : 'text-amber-700'}">
+              {row.ready ? "✓ Ready" : "… Waiting"}
+            </span>
+          </div>
+        {/each}
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        {#if readyCheckView.amSeatedHuman}
+          <button
+            type="button"
+            disabled={readyCheckView.amReady}
+            class="min-h-11 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink font-display text-base font-bold transition-colors {readyCheckView.amReady
+              ? 'bg-gain/20 text-gain border-gain'
+              : 'bg-gain text-white hover:opacity-95'}"
+            onclick={() => sendLobby({ kind: "ready_confirm" })}
+          >
+            {readyCheckView.amReady ? `Ready ✓ (${readyCheckView.readyCount}/${readyCheckView.totalCount})` : "I'm Ready!"}
+          </button>
+        {/if}
+        {#if isHost}
+          <button
+            type="button"
+            class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white px-4 text-xs font-bold hover:border-paper-ink"
+            onclick={() => sendLobby({ kind: "cancel_ready_check" })}
+          >
+            Cancel
+          </button>
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- STARTING GAME LOADING BAR OVERLAY -->
+{#if startingView}
+  <div class="gm-backdrop-in fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-4">
+    <div class="gm-card-enter retro-shadow w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-6 text-center text-paper-ink">
+      <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-gain">
+        All Players Ready
+      </div>
+      <h2 class="font-display text-2xl font-bold leading-tight">{startingView.line}</h2>
+      <div class="h-3.5 w-full overflow-hidden rounded-full border-2 border-paper-ink bg-white">
+        <div
+          class="h-full origin-left bg-paper-ink will-change-transform"
+          style="transform: scaleX({startingView.progress});"
+        ></div>
+      </div>
+      <div class="font-mono text-xs font-bold tabular-nums opacity-70">
+        {startingView.pctLabel}%
+      </div>
     </div>
   </div>
 {/if}

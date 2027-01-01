@@ -59,6 +59,8 @@ export class GameRoomDO extends DurableObject<Env> {
   private statsPersisted = false;
   private playerDeltas: Record<string, MonopolyMatchDelta> = {};
   private matchReport: MatchEndReport | null = null;
+  private bannedIds: string[] = [];
+  private originalHostId: string | null = null;
 
   /**
    * Builds a fresh unbiased CSPRNG mixed with a SHA-256 digest of live server-observed
@@ -114,6 +116,8 @@ export class GameRoomDO extends DurableObject<Env> {
     this.statsPersisted = (await this.ctx.storage.get<boolean>("statsPersisted")) ?? false;
     this.playerDeltas = (await this.ctx.storage.get<Record<string, MonopolyMatchDelta>>("playerDeltas")) ?? {};
     this.matchReport = (await this.ctx.storage.get<MatchEndReport | null>("matchReport")) ?? null;
+    this.bannedIds = (await this.ctx.storage.get<string[]>("bannedIds")) ?? [];
+    this.originalHostId = (await this.ctx.storage.get<string | null>("originalHostId")) ?? this.room?.hostId ?? null;
     this.loaded = true;
   }
 
@@ -131,6 +135,8 @@ export class GameRoomDO extends DurableObject<Env> {
       statsPersisted: this.statsPersisted,
       playerDeltas: this.playerDeltas,
       matchReport: this.matchReport,
+      bannedIds: this.bannedIds,
+      originalHostId: this.originalHostId,
     });
   }
 
@@ -280,7 +286,20 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private async scheduleNextAlarm(nowMs = Date.now()): Promise<void> {
-    if (!this.gameState || !this.room || this.room.status !== "playing") {
+    if (!this.room) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    if (this.room.status === "lobby") {
+      const target = this.room.startingUntilMs ?? this.room.readyCheck?.deadlineMs ?? null;
+      if (target === null) {
+        await this.ctx.storage.deleteAlarm();
+        return;
+      }
+      await this.ctx.storage.setAlarm(Math.max(nowMs + 150, target));
+      return;
+    }
+    if (!this.gameState || this.room.status !== "playing") {
       await this.ctx.storage.deleteAlarm();
       return;
     }
@@ -291,6 +310,37 @@ export class GameRoomDO extends DurableObject<Env> {
     }
     const safeNext = Math.max(nowMs + 150, nextMs);
     await this.ctx.storage.setAlarm(safeNext);
+  }
+
+  private disconnectUserSockets(userId: string, code: number, reason: string, errCode: string): void {
+    for (const sock of this.ctx.getWebSockets()) {
+      const m = sock.deserializeAttachment() as SocketMeta | null;
+      if (m?.userId === userId) {
+        try {
+          sock.send(
+            JSON.stringify({
+              type: "error",
+              code: errCode,
+              message: reason,
+            } satisfies ServerRoomMessage),
+          );
+          sock.close(code, reason.slice(0, 120));
+        } catch {
+          // Ignore dead socket
+        }
+      }
+    }
+  }
+
+  private getMinPlayersForMode(): number {
+    if (!this.room) return 2;
+    return this.room.mode === "showdown" ? 3 : this.room.mode === "team2v2" ? 4 : 2;
+  }
+
+  private allHumansReady(): boolean {
+    if (!this.room?.readyCheck) return false;
+    const readySet = new Set(this.room.readyCheck.readyIds);
+    return this.room.seats.filter((s) => !s.isBot).every((s) => readySet.has(s.id));
   }
 
   private buildSnapshotFor(viewerId: string, isSpectator: boolean, nowMs = Date.now()): ServerRoomMessage {
@@ -466,6 +516,8 @@ export class GameRoomDO extends DurableObject<Env> {
         cfg.mode === "showdown" ? 3 : cfg.mode === "team2v2" ? 4 : Math.min(5, Math.max(2, cfg.maxPlayers));
 
       this.fastTimers = Boolean(payload.fastTimers);
+      this.originalHostId = payload.hostId;
+      this.bannedIds = [];
       this.room = {
         code: payload.code,
         gameId: cfg.gameId,
@@ -480,6 +532,8 @@ export class GameRoomDO extends DurableObject<Env> {
         requireFullSetToBuild: cfg.requireFullSetToBuild,
         setCompletionBonusEnabled: cfg.setCompletionBonusEnabled,
         ...(cfg.customRules ? { customRules: cfg.customRules } : {}),
+        readyCheck: null,
+        startingUntilMs: null,
         seats: [],
         spectatorCount: 0,
         createdAtMs: Date.now(),
@@ -524,6 +578,9 @@ export class GameRoomDO extends DurableObject<Env> {
       const isDevAuthorized = url.searchParams.get("dev") === "1";
 
       if (!userId) return new Response("Authentication required", { status: 401 });
+      if (this.bannedIds.includes(userId)) {
+        return new Response("You have been banned from this room.", { status: 403 });
+      }
 
       // Seat existing player, join open lobby seat, or connect as spectator
       let seat = this.room.seats.find((s) => s.id === userId);
@@ -540,7 +597,12 @@ export class GameRoomDO extends DurableObject<Env> {
             colorIndex: this.pickFreeColorIndex(),
           };
           this.room.seats.push(seat);
-          await this.addSystemChat(`${handle} joined the room.`);
+          if (this.originalHostId && userId === this.originalHostId && this.room.hostId !== userId) {
+            this.room.hostId = userId;
+            await this.addSystemChat(`${handle} returned and reclaimed Host!`);
+          } else {
+            await this.addSystemChat(`${handle} joined the room.`);
+          }
         } else {
           isSpectator = true;
         }
@@ -565,9 +627,7 @@ export class GameRoomDO extends DurableObject<Env> {
 
       await this.persist();
       await this.syncDirectory();
-      if (this.room.status === "playing") {
-        await this.scheduleNextAlarm(Date.now());
-      }
+      await this.scheduleNextAlarm(Date.now());
       this.broadcastState();
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -634,22 +694,53 @@ export class GameRoomDO extends DurableObject<Env> {
       if (action.kind === "leave_room") {
         if (this.room.status === "lobby") {
           this.room.seats = this.room.seats.filter((s) => s.id !== meta.userId);
+          if (this.room.readyCheck) {
+            this.room.readyCheck.readyIds = this.room.readyCheck.readyIds.filter((id) => id !== meta.userId);
+          }
           const nextHuman = this.room.seats.find((s) => !s.isBot);
           if (!nextHuman) {
             // No humans remain — close zombie lobby room and delist from directory.
             this.room.seats = [];
+            this.room.readyCheck = null;
+            this.room.startingUntilMs = null;
             this.room.status = "ended";
             await this.ctx.storage.deleteAlarm();
           } else {
             if (this.room.hostId === meta.userId) {
               this.room.hostId = nextHuman.id;
             }
+            if (this.room.readyCheck && this.room.seats.length < this.getMinPlayersForMode()) {
+              this.room.readyCheck = null;
+              this.room.startingUntilMs = null;
+              await this.addSystemChat("Ready check cancelled (not enough players).");
+            } else if (this.room.readyCheck && this.allHumansReady()) {
+              this.room.readyCheck = null;
+              this.room.startingUntilMs = now + 3400;
+            }
             await this.addSystemChat(`${meta.handle} left the room.`);
           }
           await this.persist();
           await this.syncDirectory();
+          await this.scheduleNextAlarm(now);
           this.broadcastState();
         }
+        return;
+      }
+
+      if (action.kind === "ready_confirm" && this.room.status === "lobby" && this.room.readyCheck) {
+        const isSeated = this.room.seats.some((s) => s.id === meta.userId && !s.isBot);
+        if (!isSeated) return;
+        if (!this.room.readyCheck.readyIds.includes(meta.userId)) {
+          this.room.readyCheck.readyIds.push(meta.userId);
+        }
+        if (this.allHumansReady() && this.room.seats.length >= this.getMinPlayersForMode()) {
+          this.room.readyCheck = null;
+          this.room.startingUntilMs = now + 3400;
+          await this.addSystemChat("Everyone is ready! Launching game…");
+        }
+        await this.persist();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
         return;
       }
 
@@ -732,15 +823,82 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
 
-      if (action.kind === "start_game" && this.room.status === "lobby") {
-        const started = await this.startMatch(now);
-        if (!started.ok) {
-          ws.send(JSON.stringify({ type: "error", code: "cannot_start", message: started.error ?? "Cannot start." } satisfies ServerRoomMessage));
+      if ((action.kind === "kick_player" || action.kind === "ban_player") && this.room.status === "lobby") {
+        const target = this.room.seats.find((s) => s.id === action.seatId && !s.isBot);
+        if (!target) return;
+        if (target.id === meta.userId || target.id === this.room.hostId) {
+          ws.send(JSON.stringify({ type: "error", code: "cannot_kick_host", message: "You cannot kick or ban the host." } satisfies ServerRoomMessage));
           return;
         }
-        await this.addSystemChat(`Game started (${this.room.mode.toUpperCase()})!`);
+        const isBan = action.kind === "ban_player";
+        this.room.seats = this.room.seats.filter((s) => s.id !== target.id);
+        if (isBan && !this.bannedIds.includes(target.id)) {
+          this.bannedIds.push(target.id);
+        }
+        if (this.room.readyCheck) {
+          this.room.readyCheck.readyIds = this.room.readyCheck.readyIds.filter((id) => id !== target.id);
+          if (this.room.seats.length < this.getMinPlayersForMode()) {
+            this.room.readyCheck = null;
+          } else if (this.allHumansReady()) {
+            this.room.readyCheck = null;
+            this.room.startingUntilMs = now + 3400;
+          }
+        }
+        await this.addSystemChat(
+          isBan
+            ? `${target.name} was banned from the room by the host.`
+            : `${target.name} was kicked from the room by the host.`,
+        );
+        this.disconnectUserSockets(
+          target.id,
+          isBan ? 4002 : 4001,
+          isBan
+            ? "You were banned from this room by the host."
+            : "You were kicked from this room by the host. You can rejoin with the room link.",
+          isBan ? "banned" : "kicked",
+        );
         await this.persist();
         await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "cancel_ready_check" && this.room.status === "lobby") {
+        if (this.room.readyCheck || this.room.startingUntilMs) {
+          this.room.readyCheck = null;
+          this.room.startingUntilMs = null;
+          await this.addSystemChat("Ready check cancelled by the host.");
+          await this.persist();
+          await this.scheduleNextAlarm(now);
+          this.broadcastState();
+        }
+        return;
+      }
+
+      if (action.kind === "start_game" && this.room.status === "lobby") {
+        const minPlayers = this.getMinPlayersForMode();
+        if (this.room.seats.length < minPlayers) {
+          ws.send(JSON.stringify({ type: "error", code: "cannot_start", message: `Need at least ${minPlayers} players (add bots to fill seats).` } satisfies ServerRoomMessage));
+          return;
+        }
+        if (this.room.readyCheck || this.room.startingUntilMs) return;
+
+        const humans = this.room.seats.filter((s) => !s.isBot);
+        if (humans.length === 0) {
+          this.room.startingUntilMs = now + 3400;
+          await this.addSystemChat("Launching game…");
+        } else {
+          this.room.readyCheck = {
+            startedAtMs: now,
+            deadlineMs: now + 20_000,
+            readyIds: this.room.seats.filter((s) => s.isBot).map((s) => s.id),
+            originalHostId: this.originalHostId ?? this.room.hostId,
+          };
+          this.room.startingUntilMs = null;
+          await this.addSystemChat("Ready check started! Everyone has 20 seconds to press Ready.");
+        }
+        await this.persist();
         await this.scheduleNextAlarm(now);
         this.broadcastState();
         return;
@@ -825,9 +983,70 @@ export class GameRoomDO extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     await this.ensureLoaded();
-    if (!this.room || !this.gameState || this.room.status !== "playing") return;
-
+    if (!this.room) return;
     const now = Date.now();
+
+    // 1. Lobby loading transition finished -> launch match for everyone simultaneously!
+    if (this.room.status === "lobby" && this.room.startingUntilMs && now >= this.room.startingUntilMs) {
+      this.room.startingUntilMs = null;
+      this.room.readyCheck = null;
+      const started = await this.startMatch(now);
+      if (started.ok) {
+        await this.addSystemChat(`Game started (${this.room.mode.toUpperCase()})!`);
+      } else {
+        await this.addSystemChat(started.error ?? "Could not start game.");
+      }
+      await this.persist();
+      await this.syncDirectory();
+      await this.scheduleNextAlarm(now);
+      this.broadcastState();
+      return;
+    }
+
+    // 2. Lobby 20s ready check expired -> kick unready humans (including host!) and reassign host safely
+    if (this.room.status === "lobby" && this.room.readyCheck && now >= this.room.readyCheck.deadlineMs) {
+      const readySet = new Set(this.room.readyCheck.readyIds);
+      const unready = this.room.seats.filter((s) => !s.isBot && !readySet.has(s.id));
+      const wasHostId = this.room.hostId;
+      this.originalHostId = this.room.readyCheck.originalHostId || this.originalHostId;
+      this.room.readyCheck = null;
+
+      if (unready.length > 0) {
+        const unreadyIds = new Set(unready.map((s) => s.id));
+        this.room.seats = this.room.seats.filter((s) => !unreadyIds.has(s.id));
+        const names = unready.map((s) => s.name).join(", ");
+        await this.addSystemChat(`Kicked for not readying up: ${names}.`);
+        for (const u of unready) {
+          this.disconnectUserSockets(
+            u.id,
+            4003,
+            "You were kicked for not pressing Ready in time. You can rejoin with the room link.",
+            "ready_timeout",
+          );
+        }
+
+        const remainingHumans = this.room.seats.filter((s) => !s.isBot);
+        if (remainingHumans.length === 0) {
+          this.room.seats = [];
+          this.room.status = "ended";
+        } else if (unreadyIds.has(wasHostId)) {
+          this.room.hostId = remainingHumans[0]!.id;
+          await this.addSystemChat(`${remainingHumans[0]!.name} is temporarily Host until the original host rejoins.`);
+        }
+      } else if (this.room.seats.length >= this.getMinPlayersForMode()) {
+        this.room.startingUntilMs = now + 3400;
+        await this.addSystemChat("Everyone is ready! Launching game…");
+      }
+
+      await this.persist();
+      await this.syncDirectory();
+      await this.scheduleNextAlarm(now);
+      this.broadcastState();
+      return;
+    }
+
+    if (!this.gameState || this.room.status !== "playing") return;
+
     const rng = await this.createTableEntropyRng(now, "alarm");
     const outcome = monopolyAdapter.onAlarm(this.gameState, now, rng);
     if (outcome.events.length > 0) {

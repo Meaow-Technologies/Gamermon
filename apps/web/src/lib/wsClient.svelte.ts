@@ -6,6 +6,8 @@ export interface ManagedSocketOptions<TServerMsg> {
   path: string;
   onMessage: (msg: TServerMsg) => void;
   onStatus?: (status: "connecting" | "open" | "closed") => void;
+  /** Return false to suppress automatic reconnection (e.g. kicked/banned close codes). */
+  onClose?: (event: CloseEvent) => boolean | void;
 }
 
 export class ManagedSocket<TServerMsg> {
@@ -47,10 +49,11 @@ export class ManagedSocket<TServerMsg> {
       }
     };
 
-    socket.onclose = () => {
+    socket.onclose = (event) => {
       this.stopHeartbeat();
       this.options.onStatus?.("closed");
-      if (!this.closedByCaller) {
+      const shouldReconnect = this.options.onClose?.(event) !== false;
+      if (!this.closedByCaller && shouldReconnect) {
         this.reconnectTimer = setTimeout(() => {
           this.retryMs = Math.min(8000, Math.round(this.retryMs * 1.6));
           this.connect();
