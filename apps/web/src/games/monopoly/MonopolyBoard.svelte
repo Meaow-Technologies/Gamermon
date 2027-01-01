@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { PlayerState, PropertyState } from "@gamermon/monopoly-engine";
+  import { calculateRent, type PlayerState, type PropertyState } from "@gamermon/monopoly-engine";
   import { BOARD_SPACES, fmtCash, getGridCoords } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import { getSeatToken } from "./art/tokens.js";
@@ -126,6 +126,27 @@
       const isTB = coords.edge === "top" || coords.edge === "bottom";
       const bandTextDark = space.kind === "company" && space.group === "marketplaces";
       const rotateLogo = space.kind === "company" && isTB && ROTATE_ON_TB.has(space.id);
+      let bandLabel = "";
+      let bandTitle = space.name;
+      if (space.kind === "company") {
+        if (prop?.mortgaged) {
+          bandLabel = `M${prop.mortgageRoundsLeft ?? 0}`;
+          bandTitle = `${space.name} — Mortgaged (${bandLabel})`;
+        } else if (prop?.ownerId) {
+          if (space.group === "industry") {
+            const perPip = calculateRent(space.position, properties, 1);
+            bandLabel = `×${perPip}`;
+            bandTitle = `${space.name} — Rent ${fmtCash(perPip)} × dice roll`;
+          } else {
+            const liveRent = calculateRent(space.position, properties, 0);
+            bandLabel = fmtCash(liveRent);
+            bandTitle = `${space.name} — Rent ${bandLabel}`;
+          }
+        } else {
+          bandLabel = fmtCash(space.price);
+          bandTitle = `${space.name} — ${bandLabel}`;
+        }
+      }
       return {
         space,
         coords,
@@ -133,6 +154,8 @@
         fx,
         bandTextDark,
         rotateLogo,
+        bandLabel,
+        bandTitle,
         stars:
           prop && prop.buildingLevel > 0 && prop.buildingLevel < 5
             ? Array.from({ length: prop.buildingLevel }, (_, i) => i)
@@ -176,7 +199,7 @@
           : tile.isSelected
             ? 'z-10 ring-2 ring-gain'
             : ''} {tile.prop?.mortgaged ? 'opacity-65 grayscale-[40%]' : ''}"
-        title="{tile.space.name}{tile.space.kind === 'company' ? ` — ${fmtCash(tile.space.price)}` : ''}"
+        title={tile.bandTitle}
         onclick={() => onTileClick(tile.space.position)}
       >
         <!-- Outer Color Price Band (bigger 27% glossy tab with shining crisp price/rent text!) -->
@@ -200,7 +223,7 @@
                   ? 'rotate-90'
                   : ''}"
             >
-              {tile.prop?.mortgaged ? `M${tile.prop.mortgageRoundsLeft ?? 0}` : fmtCash(tile.space.price)}
+              {tile.bandLabel}
             </span>
           </div>
 
