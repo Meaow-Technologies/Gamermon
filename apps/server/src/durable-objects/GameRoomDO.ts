@@ -1210,6 +1210,7 @@ export class GameRoomDO extends DurableObject<Env> {
           this.room.startingUntilMs = now + 3400;
           await this.addSystemChat("Everyone is ready! Launching game…");
         }
+        this.touchActivity(now);
         await this.persist();
         await this.scheduleNextAlarm(now);
         this.broadcastState();
@@ -1228,7 +1229,9 @@ export class GameRoomDO extends DurableObject<Env> {
         const prev = mySeat.colorIndex ?? this.pickFreeColorIndex();
         mySeat.colorIndex = desired;
         if (holder && holder.isBot) holder.colorIndex = prev;
+        this.touchActivity(now);
         await this.persist();
+        await this.scheduleNextAlarm(now);
         this.broadcastState();
         return;
       }
@@ -1346,8 +1349,10 @@ export class GameRoomDO extends DurableObject<Env> {
         } else {
           await this.addSystemChat(swapSummary ?? `${invite.spectatorName} moved from Spectators into a player seat!`);
         }
+        this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
         this.broadcastState();
         return;
       }
@@ -1370,6 +1375,7 @@ export class GameRoomDO extends DurableObject<Env> {
         this.touchActivity(now);
         await this.persist();
         await this.syncDirectory();
+        await this.scheduleNextAlarm(now);
         this.broadcastState();
         return;
       }
@@ -1498,7 +1504,9 @@ export class GameRoomDO extends DurableObject<Env> {
             ? `${meta.handle} asked ${specMeta.handle} to swap seats with ${replaceSeat.name}.`
             : `${meta.handle} invited spectator ${specMeta.handle} to take a seat.`,
         );
+        this.touchActivity(now);
         await this.persist();
+        await this.scheduleNextAlarm(now);
         this.broadcastState();
         return;
       }
@@ -1563,6 +1571,7 @@ export class GameRoomDO extends DurableObject<Env> {
           this.room.readyCheck = null;
           this.room.startingUntilMs = null;
           await this.addSystemChat("Ready check cancelled by the host.");
+          this.touchActivity(now);
           await this.persist();
           await this.scheduleNextAlarm(now);
           this.broadcastState();
@@ -1592,6 +1601,7 @@ export class GameRoomDO extends DurableObject<Env> {
           this.room.startingUntilMs = null;
           await this.addSystemChat("Ready check started! Everyone has 20 seconds to press Ready.");
         }
+        this.touchActivity(now);
         await this.persist();
         await this.scheduleNextAlarm(now);
         this.broadcastState();
