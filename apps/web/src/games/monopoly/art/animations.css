@@ -43,12 +43,12 @@
 }
 
 .gm-die-tumble {
-  animation: gm-die-tumble 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die-tumble 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 .gm-die-settle {
-  animation: gm-die-settle 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-die-settle 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   will-change: transform;
 }
 
@@ -96,17 +96,17 @@
 }
 
 .gm-token-hop {
-  animation: gm-token-hop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-token-hop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 .gm-token-slam {
-  animation: gm-token-slam 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-token-slam 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .gm-active-halo {
-  animation: gm-active-halo 1.8s ease-in-out infinite;
+  animation: gm-active-halo 2.6s ease-in-out infinite;
 }
 
 /* --- Tile Feedback: Buy / Build / Set Bonus / Demolish / Landing Ripple --- */
@@ -195,28 +195,28 @@
 }
 
 .gm-tile-ripple {
-  animation: gm-tile-ripple 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gm-tile-ripple 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 
 .gm-tile-fx-buy,
 .gm-tile-fx-build {
   z-index: 15;
-  animation: gm-tile-pop 0.44s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-tile-pop 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 .gm-tile-fx-bonus {
   z-index: 18;
-  animation: gm-tile-bonus-burst 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-tile-bonus-burst 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .gm-tile-fx-demolish {
   z-index: 15;
-  animation: gm-tile-demolish 0.48s ease-out both;
+  animation: gm-tile-demolish 0.78s ease-out both;
 }
 
 .gm-level-badge-pop {
-  animation: gm-level-badge-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-level-badge-pop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 /* --- Board Micro-Shake (Jail / Demolition / Jackpot / Bankruptcy) --- */
@@ -240,7 +240,7 @@
 }
 
 .gm-board-shake {
-  animation: gm-board-shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: gm-board-shake 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 /* --- Paper Card Deal & Overlay Transitions --- */
@@ -267,11 +267,11 @@
 }
 
 .gm-card-enter {
-  animation: gm-card-enter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-card-enter 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .gm-phase-content-in {
-  animation: gm-phase-content-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-phase-content-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* --- 3D Mystery Card Public Reveal Flip --- */
@@ -295,7 +295,7 @@
 
 .gm-mystery-flip {
   transform-style: preserve-3d;
-  animation: gm-mystery-flip 0.54s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-mystery-flip 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -321,7 +321,7 @@
 }
 
 .gm-toast-pop {
-  animation: gm-toast-pop 2.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-toast-pop 3.1s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -370,16 +370,16 @@
 }
 
 .gm-cash-float {
-  animation: gm-cash-float 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gm-cash-float 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 
 .gm-flash-gain {
-  animation: gm-flash-gain 0.7s ease-out both;
+  animation: gm-flash-gain 1.15s ease-out both;
 }
 
 .gm-flash-loss {
-  animation: gm-flash-loss 0.7s ease-out both;
+  animation: gm-flash-loss 1.15s ease-out both;
 }
 
 /* --- Mobile Bottom Sheet & Backdrop --- */
@@ -404,17 +404,17 @@
 }
 
 .gm-backdrop-in {
-  animation: gm-backdrop-in 0.18s ease-out both;
+  animation: gm-backdrop-in 0.3s ease-out both;
 }
 
 .gm-sheet-up {
-  animation: gm-sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-sheet-up 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 /* --- True 3D Thrown Dice Choreography (Parabolic Center Toss + Bounce + Settle) --- */
 .gm-die3d-cube {
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes gm-die3d-throw-a {
@@ -546,30 +546,30 @@
 }
 
 .gm-die3d-throw-a {
-  animation: gm-die3d-throw-a 1.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-a 1.75s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 .gm-die3d-throw-b {
-  animation: gm-die3d-throw-b 1.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-b 1.85s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 .gm-die3d-throw-c {
-  animation: gm-die3d-throw-c 1.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-c 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
 }
 
 .gm-die3d-shadow-a {
-  animation: gm-die3d-shadow-a 1.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-a 1.75s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .gm-die3d-shadow-b {
-  animation: gm-die3d-shadow-b 1.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-b 1.85s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .gm-die3d-shadow-c {
-  animation: gm-die3d-shadow-c 1.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-c 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* --- Board Property Band Shining Text & Gloss --- */
@@ -608,7 +608,7 @@
 }
 
 .gm-drawer-in {
-  animation: gm-drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-drawer-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 

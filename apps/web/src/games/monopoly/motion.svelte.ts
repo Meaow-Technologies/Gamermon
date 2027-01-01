@@ -169,9 +169,9 @@ export class MonopolyMotion {
         this.visualPositions = { ...this.visualPositions, [moveEvent.playerId]: moveEvent.data.from };
       }
 
-      // Schedule dice settle beat (~1.2s), hold settled faces for 1s so players can read the roll, then hop token!
-      const settleMs = roll?.speedDie ? 1240 : 1180;
-      const showDiceResultPauseMs = 1000;
+      // Schedule deliberate dice tumble (~1.85–1.95s), hold settled faces for 1.3s so players can clearly read the roll, then hop token!
+      const settleMs = roll?.speedDie ? 1950 : 1850;
+      const showDiceResultPauseMs = 1300;
 
       const t1 = this.schedule(() => {
         if (this.activeThrow?.id === throwId) {
@@ -490,13 +490,13 @@ export class MonopolyMotion {
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       this.triggerHop(playerId, true);
       this.triggerTileFx(to, "land", color);
-      this.schedule(() => onDone?.(), 260);
+      this.schedule(() => onDone?.(), 420);
       return;
     }
 
     const dir = bwd <= 6 && bwd < fwd ? -1 : 1;
     const totalSteps = dir === 1 ? fwd : bwd;
-    const stepMs = totalSteps >= 9 ? 76 : totalSteps >= 5 ? 92 : 112;
+    const stepMs = totalSteps >= 9 ? 155 : totalSteps >= 5 ? 180 : 210;
 
     const path: number[] = [];
     for (let i = 1; i <= totalSteps; i++) {
@@ -516,12 +516,12 @@ export class MonopolyMotion {
       } else {
         this.moveTimers.delete(playerId);
         this.triggerTileFx(to, "land", color);
-        if (onDone) this.schedule(onDone, 220);
+        if (onDone) this.schedule(onDone, 360);
       }
     };
 
     this.visualPositions = { ...this.visualPositions, [playerId]: from };
-    const t = this.schedule(step, 20);
+    const t = this.schedule(step, 60);
     this.moveTimers.set(playerId, t);
   }
 
@@ -535,7 +535,7 @@ export class MonopolyMotion {
   private triggerTileFx(pos: number, kind: TileFxKind, color: string): void {
     const id = this.nextId++;
     this.tileFx = { ...this.tileFx, [pos]: { id, kind, color } };
-    const duration = kind === "bonus" ? 950 : 680;
+    const duration = kind === "bonus" ? 1450 : 1080;
     this.schedule(() => {
       if (this.tileFx[pos]?.id === id) {
         const next = { ...this.tileFx };
@@ -561,7 +561,7 @@ export class MonopolyMotion {
           delete next[playerId];
           this.cardFlash = next;
         }
-      }, 720);
+      }, 1200);
     }
 
     this.schedule(() => {
@@ -572,7 +572,7 @@ export class MonopolyMotion {
       if (filtered.length > 0) next[playerId] = filtered;
       else delete next[playerId];
       this.cashFloats = next;
-    }, 1500);
+    }, 2280);
   }
 
   private showBanner(text: string, sub: string | undefined, tone: DramaBanner["tone"]): void {
@@ -585,7 +585,7 @@ export class MonopolyMotion {
     this.bannerTimer = this.schedule(() => {
       if (this.banner?.id === id) this.banner = null;
       this.bannerTimer = null;
-    }, 2150);
+    }, 3200);
   }
 
   private showMysteryReveal(title: string, description: string, drawerName: string): void {
@@ -598,7 +598,7 @@ export class MonopolyMotion {
     this.mysteryTimer = this.schedule(() => {
       if (this.mysteryReveal?.id === id) this.mysteryReveal = null;
       this.mysteryTimer = null;
-    }, 2700);
+    }, 3800);
   }
 
   dismissMysteryReveal(): void {
@@ -622,7 +622,7 @@ export class MonopolyMotion {
       this.shakeTimer = this.schedule(() => {
         this.boardShaking = false;
         this.shakeTimer = null;
-      }, 390);
+      }, 600);
     }, 16);
   }
 
