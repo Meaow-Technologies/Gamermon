@@ -10,6 +10,8 @@
   } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState } from "@gamermon/shared";
   import CustomSelect from "../../components/CustomSelect.svelte";
+  import PlayerPreviewModal from "../../components/PlayerPreviewModal.svelte";
+  import { auth } from "../../lib/auth.svelte.js";
   import { prefs, setEdition, toggleTheme } from "../../lib/preferences.svelte.js";
   import { navigate } from "../../lib/router.svelte.js";
   import { fmtCash, fmtClock, getSpaceByPos } from "./art/boardData-helper.js";
@@ -90,10 +92,23 @@
   const me = $derived(gs.players.find((p) => p.id === viewerId));
 
   let overlay = $state<CenterOverlay>({ kind: "none" });
+  let tradeInitialTab = $state<"build" | "offers">("build");
+  let seenIncomingTradeIds = new Set<string>();
   let mobileSheetOpen = $state(false);
   let mobileToolsOpen = $state(false);
   let mobileSpectatorsOpen = $state(false);
   let settingsOpen = $state(false);
+  let playerMenuTarget = $state<{
+    id: string;
+    name: string;
+    isSelf: boolean;
+    isBot: boolean;
+    color: string;
+    glyph: string;
+  } | null>(null);
+  let previewTarget = $state<{ id: string; role: string; color: string; glyph: string } | null>(null);
+  let friendBtnStatus = $state<Record<string, "idle" | "busy" | "sent" | "friends" | "unavailable" | "error">>({});
+  let friendBtnError = $state<string | null>(null);
   let drawerTouchStartX = 0;
   let specTouchStartX = 0;
 
@@ -272,6 +287,101 @@
   const incomingTradesCount = $derived(
     gs.pendingTrades.filter((t) => t.toPlayerId === viewerId).length,
   );
+
+  // Only show the centered PhaseCard when this viewer actually needs to act or participate
+  // (keeps other players' turn/wait cards from blocking the unified chat & event feed!).
+  const shouldShowPhaseCard = $derived.by(() => {
+    if (gs.paused) return true;
+    const ph = gs.phase;
+    if (ph.kind === "game_over" || ph.kind === "auction" || ph.kind === "sealed_auction") return true;
+    if (isSpectator) return false;
+    switch (ph.kind) {
+      case "reroll_decision":
+      case "buy_decision":
+      case "casino":
+      case "mystery_choice":
+      case "speed_bus_choice":
+      case "speed_triple_choice":
+        return ph.playerId === viewerId;
+      case "debt":
+        return ph.debtorId === viewerId;
+      default:
+        return projected.currentPlayerId === viewerId;
+    }
+  });
+
+  // Auto-open the Trade window directly to the recipient whenever a new incoming offer arrives!
+  $effect(() => {
+    const incoming = gs.pendingTrades.filter((t) => t.toPlayerId === viewerId);
+    const liveIds = new Set(incoming.map((t) => t.id));
+    for (const id of [...seenIncomingTradeIds]) {
+      if (!liveIds.has(id)) seenIncomingTradeIds.delete(id);
+    }
+    if (isSpectator) return;
+    let openedNew = false;
+    for (const t of incoming) {
+      if (!seenIncomingTradeIds.has(t.id)) {
+        seenIncomingTradeIds.add(t.id);
+        openedNew = true;
+      }
+    }
+    if (openedNew) {
+      untrack(() => {
+        tradeInitialTab = "offers";
+        overlay = { kind: "trade" };
+        mobileSheetOpen = true;
+      });
+    }
+  });
+
+  async function openPlayerMenu(
+    p: GameState["players"][number],
+    color: string,
+    glyph: string,
+  ): Promise<void> {
+    if (p.isBot) return;
+    const isSelf = p.id === viewerId;
+    friendBtnError = null;
+    playerMenuTarget = { id: p.id, name: p.name, isSelf, isBot: p.isBot, color, glyph };
+    if (!isSelf && auth.user?.provider === "discord" && !friendBtnStatus[p.id]) {
+      try {
+        const res = await fetch(`/api/players/${encodeURIComponent(p.id)}/preview`);
+        if (res.ok) {
+          const d = (await res.json()) as { relation: string };
+          if (d.relation === "friend") friendBtnStatus = { ...friendBtnStatus, [p.id]: "friends" };
+          else if (d.relation === "outgoing") friendBtnStatus = { ...friendBtnStatus, [p.id]: "sent" };
+          else if (d.relation === "unavailable") friendBtnStatus = { ...friendBtnStatus, [p.id]: "unavailable" };
+          else friendBtnStatus = { ...friendBtnStatus, [p.id]: "idle" };
+        }
+      } catch {
+        // Leave clickable
+      }
+    }
+  }
+
+  async function quickAddFriend(targetId: string): Promise<void> {
+    if (friendBtnStatus[targetId] === "busy") return;
+    friendBtnError = null;
+    friendBtnStatus = { ...friendBtnStatus, [targetId]: "busy" };
+    try {
+      const res = await fetch("/api/friends/request", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ targetId }),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => null)) as { error?: string } | null;
+        friendBtnError = d?.error ?? "Could not send friend request.";
+        friendBtnStatus = { ...friendBtnStatus, [targetId]: "error" };
+        return;
+      }
+      const d = (await res.json().catch(() => ({}))) as { autoAccepted?: boolean };
+      friendBtnStatus = { ...friendBtnStatus, [targetId]: d.autoAccepted ? "friends" : "sent" };
+    } catch {
+      friendBtnError = "Network error.";
+      friendBtnStatus = { ...friendBtnStatus, [targetId]: "error" };
+    }
+  }
 
   // Economy status text
   const elapsedMin = $derived(projected.elapsedActiveMs / 60_000);
@@ -493,6 +603,7 @@
       offerProps = [];
       requestProps = [position];
     }
+    tradeInitialTab = "build";
     overlay = { kind: "trade" };
     mobileSheetOpen = true;
   }
@@ -699,8 +810,13 @@
     <!-- Mobile horizontal player strip / Desktop vertical cards -->
     <div class="flex gap-1.5 overflow-x-auto lg:flex-col lg:gap-2 lg:overflow-visible">
       {#each playerCards as { p, tok, avatarUrl, isActive, propCount, timerLeft } (p.id)}
-        <div
-          class="relative min-w-[7.5rem] flex-1 overflow-hidden rounded-[var(--radius-control)] border-2 bg-surface px-2 pb-1.5 pt-2 transition-colors lg:min-w-0 lg:flex-none lg:p-2.5 {isActive
+        <button
+          type="button"
+          disabled={p.isBot}
+          onclick={() => openPlayerMenu(p, tok.color, tok.glyph)}
+          class="relative min-w-[7.5rem] flex-1 overflow-hidden rounded-[var(--radius-control)] border-2 bg-surface px-2 pb-1.5 pt-2 text-left transition-colors lg:min-w-0 lg:flex-none lg:p-2.5 {p.isBot
+            ? 'cursor-default'
+            : 'cursor-pointer hover:bg-surface-2/90'} {isActive
             ? 'border-accent ring-1 ring-accent'
             : 'border-line-strong'} {p.bankrupt ? 'opacity-45 grayscale' : ''} {motion.cardFlash[p.id]?.tone === 'gain'
             ? 'gm-flash-gain'
@@ -778,7 +894,7 @@
               {/if}
             </div>
           {/if}
-        </div>
+        </button>
       {/each}
     </div>
 
@@ -1027,8 +1143,8 @@
               {/if}
             </div>
 
-            <!-- Centered PhaseCard (always cleanly positioned behind edge-anchored DeedCard!) -->
-            {#if overlay.kind === "none" || overlay.kind === "deed"}
+            <!-- Centered PhaseCard (ONLY shown when this viewer needs to act or participate; other events stay in chat!) -->
+            {#if (overlay.kind === "none" || overlay.kind === "deed") && (motion.revealPending || gs.phase.kind === "game_over" || shouldShowPhaseCard)}
               <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-3">
                 <div class="pointer-events-auto flex max-h-full w-full items-center justify-center">
                   {#if motion.revealPending}
@@ -1123,12 +1239,14 @@
                     />
                   </div>
                 {:else if overlay.kind === "trade"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[30rem] flex-col">
+                  <div class="gm-card-enter pointer-events-auto flex max-h-[94%] w-full max-w-[38rem] flex-col">
                     <TradePanel
                       {viewerId}
                       players={gs.players}
                       properties={gs.properties}
+                      rules={gs.rules}
                       pendingTrades={gs.pendingTrades}
+                      initialTab={tradeInitialTab}
                       bind:offerProps
                       bind:requestProps
                       bind:targetId={tradeTargetId}
@@ -1246,7 +1364,7 @@
                 <div class="font-mono text-xs font-bold opacity-85">Rolled {gs.lastRoll.total}</div>
               {/if}
             </div>
-          {:else}
+          {:else if shouldShowPhaseCard}
             <div class="flex max-h-full w-full flex-col items-center justify-center gap-1.5">
               {#if gs.lastRoll && (gs.phase.kind === "pre_roll" || gs.phase.kind === "post_roll" || gs.phase.kind === "jail_turn") && !motion.activeThrow}
                 <div class="flex items-center justify-center gap-2">
@@ -1276,6 +1394,21 @@
                   mobileSheetOpen = true;
                 }}
               />
+            </div>
+          {:else}
+            <div class="flex flex-col items-center justify-center gap-2">
+              {#if gs.lastRoll && !motion.activeThrow}
+                <div class="flex items-center justify-center gap-2">
+                  <Dice3D value={gs.lastRoll.die1} size={28} rolling={false} variant={0} />
+                  <Dice3D value={gs.lastRoll.die2} size={28} rolling={false} variant={1} />
+                  {#if gs.lastRoll.speedDie}
+                    <Dice3D value={gs.lastRoll.speedDie} speed size={28} rolling={false} variant={2} />
+                  {/if}
+                </div>
+              {/if}
+              <div class="rounded-full border border-white/15 bg-black/55 px-3 py-1 font-mono text-[10px] font-bold text-white/85">
+                {gs.players[gs.currentPlayerIndex]?.name ?? "Opponent"}'s turn
+              </div>
             </div>
           {/if}
         </div>
@@ -1442,7 +1575,10 @@
         : incomingTradesCount > 0
           ? 'border-amber-400 bg-amber-400/20 text-foreground'
           : 'border-line-strong bg-surface hover:bg-surface-2'}"
-      onclick={() => openOverlay({ kind: "trade" })}
+      onclick={() => {
+        tradeInitialTab = incomingTradesCount > 0 ? "offers" : "build";
+        openOverlay({ kind: "trade" });
+      }}
     >
       <span>⇄ Trade</span>
       <span class="rounded bg-black/20 px-1.5 py-0.5 font-mono text-xs tabular-nums">
@@ -1563,7 +1699,9 @@
             {viewerId}
             players={gs.players}
             properties={gs.properties}
+            rules={gs.rules}
             pendingTrades={gs.pendingTrades}
+            initialTab={tradeInitialTab}
             bind:offerProps
             bind:requestProps
             bind:targetId={tradeTargetId}
@@ -1844,7 +1982,10 @@
           : incomingTradesCount > 0
             ? 'border-amber-400 bg-amber-400/20 text-foreground'
             : 'border-line-strong bg-surface hover:bg-surface-2'}"
-        onclick={() => openMobileTool({ kind: "trade" })}
+        onclick={() => {
+          tradeInitialTab = incomingTradesCount > 0 ? "offers" : "build";
+          openMobileTool({ kind: "trade" });
+        }}
       >
         <span>⇄ Trade</span>
         <span class="rounded bg-black/15 px-2 py-0.5 font-mono text-xs tabular-nums">
@@ -1921,18 +2062,120 @@
     >
       {gs.phase.kind === "auction"
         ? "🔨 Open Live Auction"
-        : gs.phase.kind === "reroll_decision"
-          ? "⚡ Keep or Reroll!"
-          : gs.phase.kind === "mystery_choice"
-            ? "? Pick Mystery Target"
-            : gs.phase.kind === "debt"
-              ? "Resolve Debt"
-              : isMyTurn
-                ? "Turn Options"
-                : `${gs.players[gs.currentPlayerIndex]?.name ?? "Opponent"}'s turn…`}
+        : gs.phase.kind === "sealed_auction"
+          ? "🤫 Surprise Auction"
+          : !isSpectator && gs.phase.kind === "reroll_decision" && gs.phase.playerId === viewerId
+            ? "⚡ Keep or Reroll!"
+            : !isSpectator && gs.phase.kind === "mystery_choice" && gs.phase.playerId === viewerId
+              ? "? Pick Mystery Target"
+              : !isSpectator && gs.phase.kind === "debt" && gs.phase.debtorId === viewerId
+                ? "Resolve Debt"
+                : isMyTurn
+                  ? "Turn Options"
+                  : `${gs.players[gs.currentPlayerIndex]?.name ?? "Opponent"}'s turn…`}
     </button>
   {/if}
 </div>
+
+<!-- Player Action Menu (View Profile + Surrender for self / Add Friend for others) -->
+{#if playerMenuTarget}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-[65] flex items-center justify-center bg-black/55 p-4"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) playerMenuTarget = null;
+    }}
+  >
+    <div class="gm-card-enter retro-shadow w-full max-w-[17rem] space-y-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-4 text-paper-ink">
+      <div class="flex items-center justify-between gap-2 border-b border-paper-rule pb-2">
+        <div class="flex min-w-0 items-center gap-2">
+          <span
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-paper-ink text-xs font-black"
+            style="background: {playerMenuTarget.color}; color: white;"
+          >
+            {playerMenuTarget.glyph}
+          </span>
+          <span class="truncate font-display text-base font-bold">{playerMenuTarget.name}</span>
+        </div>
+        <button
+          type="button"
+          class="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-paper-rule text-xs font-bold"
+          onclick={() => (playerMenuTarget = null)}
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-2">
+        <button
+          type="button"
+          class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-white text-sm font-bold hover:bg-paper-rule/25"
+          onclick={() => {
+            const target = playerMenuTarget;
+            playerMenuTarget = null;
+            if (target) {
+              previewTarget = {
+                id: target.id,
+                role: target.isSelf ? "You" : "Player",
+                color: target.color,
+                glyph: target.glyph,
+              };
+            }
+          }}
+        >
+          View Profile
+        </button>
+
+        {#if playerMenuTarget.isSelf && !isSpectator && gs.phase.kind !== "game_over"}
+          <button
+            type="button"
+            class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 text-sm font-bold text-loss hover:bg-loss/20"
+            onclick={() => {
+              playerMenuTarget = null;
+              openOverlay({ kind: "surrender" });
+            }}
+          >
+            Surrender
+          </button>
+        {:else if !playerMenuTarget.isSelf && auth.user?.provider === "discord" && friendBtnStatus[playerMenuTarget.id] !== "unavailable"}
+          <button
+            type="button"
+            disabled={friendBtnStatus[playerMenuTarget.id] === "busy" || friendBtnStatus[playerMenuTarget.id] === "sent" || friendBtnStatus[playerMenuTarget.id] === "friends"}
+            class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink text-sm font-bold disabled:opacity-70 {friendBtnStatus[playerMenuTarget.id] === 'friends'
+              ? 'bg-gain/15 text-gain border-gain'
+              : friendBtnStatus[playerMenuTarget.id] === 'sent'
+                ? 'bg-paper-rule/30 text-paper-ink'
+                : 'bg-[#5865F2] text-white'}"
+            onclick={() => playerMenuTarget && quickAddFriend(playerMenuTarget.id)}
+          >
+            {#if friendBtnStatus[playerMenuTarget.id] === "busy"}
+              Sending…
+            {:else if friendBtnStatus[playerMenuTarget.id] === "friends"}
+              Already Friends ✓
+            {:else if friendBtnStatus[playerMenuTarget.id] === "sent"}
+              Friend Request Sent ✓
+            {:else}
+              + Add Friend
+            {/if}
+          </button>
+          {#if friendBtnError}
+            <p class="text-center text-xs font-bold text-loss">{friendBtnError}</p>
+          {/if}
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if previewTarget}
+  <PlayerPreviewModal
+    playerId={previewTarget.id}
+    role={previewTarget.role}
+    color={previewTarget.color}
+    glyph={previewTarget.glyph}
+    onClose={() => (previewTarget = null)}
+  />
+{/if}
 
 <!-- Comprehensive Post-Match Win/Results Modal -->
 {#if gs.phase.kind === "game_over" && !winDismissed}

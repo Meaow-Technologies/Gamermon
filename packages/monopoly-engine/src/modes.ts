@@ -99,7 +99,7 @@ const SHARED_AUCTION_AND_ECONOMY_DEFAULTS = {
   pauseVoteTimerSeconds: 30,
   requireFullSetToBuild: false,
   rerollChargesEnabled: true,
-  rerollDecisionSeconds: 6,
+  rerollDecisionSeconds: 5,
   sharedCashGiftAmount: 2000,
   setCompletionBonusEnabled: true,
 } as const;

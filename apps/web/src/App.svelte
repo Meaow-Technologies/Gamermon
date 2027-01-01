@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getGameBySlug } from "@gamermon/shared";
   import AuthModal from "./components/AuthModal.svelte";
+  import FriendRequestToast from "./components/FriendRequestToast.svelte";
   import Navbar from "./components/Navbar.svelte";
   import { loadSession, openAuthModal } from "./lib/auth.svelte.js";
   import { applyPreferences } from "./lib/preferences.svelte.js";
@@ -90,4 +91,5 @@
   {/if}
 
   <AuthModal />
+  <FriendRequestToast />
 </div>

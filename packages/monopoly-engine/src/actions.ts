@@ -2945,14 +2945,6 @@ export function validateTrade(
       if (sp.kind !== "company") return `Position ${pos} is not a tradeable company.`;
       const prop = state.properties[pos]!;
       if (prop.ownerId !== owner.id) return `${owner.name} does not own ${sp.name}.`;
-      if (sp.buildCost !== null) {
-        const hasBlocking = state.rules.requireFullSetToBuild
-          ? groupHasBuildings(state.properties, sp.group)
-          : ownerGroupHasBuildings(state.properties, owner.id, sp.group);
-        if (hasBlocking) {
-          return `Sell your buildings in ${PROPERTY_GROUPS[sp.group].name} before trading ${sp.name}.`;
-        }
-      }
       if (prop.mortgaged && !teammateTrade) {
         return `Mortgaged property ${sp.name} can only be traded between 2v2 teammates.`;
       }
@@ -3071,9 +3063,6 @@ export function acceptTrade(
       if (sp.kind !== "company") return "Invalid trade property.";
       const prop = state.properties[pos]!;
       if (prop.ownerId !== ownerId) return `${sp.name} is no longer owned by the trader.`;
-      if (sp.buildCost !== null && groupHasBuildings(state.properties, sp.group)) {
-        return `${PROPERTY_GROUPS[sp.group].name} now has buildings and cannot be traded.`;
-      }
       if (prop.mortgaged && !teammateTrade) {
         return `${sp.name} is now mortgaged and cannot be traded.`;
       }
@@ -3086,7 +3075,33 @@ export function acceptTrade(
     return { ok: false, error: vErr, events: failEvents };
   }
 
-  // Execute swap
+  // Execute swap: any buildings on traded properties are automatically sold & refunded to their original owner first.
+  const events: GameEvent[] = [];
+  const liquidateTradedBuildings = (seller: PlayerState, positions: number[]): void => {
+    for (const pos of positions) {
+      const sp = getCompany(pos);
+      const prop = state.properties[pos]!;
+      if (sp.buildCost !== null && prop.buildingLevel > 0) {
+        const soldLevels = prop.buildingLevel;
+        const refund = Math.floor(sp.buildCost * state.rules.buildingSellBackRatio) * soldLevels;
+        prop.buildingLevel = 0;
+        seller.cash += refund;
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "building_sold",
+            `${seller.name} sold ${soldLevels} building(s) on ${sp.name} for $${refund.toLocaleString()} (refunded for trade).`,
+            seller.id,
+            { position: pos, soldLevels, refund, viaTrade: true },
+          ),
+        );
+      }
+    }
+  };
+  liquidateTradedBuildings(from, trade.offer.properties);
+  liquidateTradedBuildings(to, trade.request.properties);
+
   from.cash = from.cash - trade.offer.cash + trade.request.cash;
   to.cash = to.cash - trade.request.cash + trade.offer.cash;
   for (const pos of trade.offer.properties) {
@@ -3097,7 +3112,7 @@ export function acceptTrade(
   }
 
   state.pendingTrades.splice(idx, 1);
-  const events: GameEvent[] = [
+  events.push(
     emitEvent(
       state,
       nowMs,
@@ -3106,7 +3121,7 @@ export function acceptTrade(
       to.id,
       { tradeId, fromPlayerId: from.id, offer: trade.offer, request: trade.request },
     ),
-  ];
+  );
   const toGroups = new Set(trade.offer.properties.map((pos) => getCompany(pos).group));
   const fromGroups = new Set(trade.request.properties.map((pos) => getCompany(pos).group));
   for (const g of toGroups) maybeAwardSetCompletionBonus(state, to.id, g, nowMs, events);

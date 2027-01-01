@@ -1,9 +1,12 @@
 <script lang="ts">
   import {
+    advanceBy,
+    calculateRent,
     CHANCE_CARDS,
     formatAuctionMood,
     getCompany,
     getNetWorth,
+    getSpace,
     type GameState,
     type PublicAuctionView,
     type PublicSealedAuctionView,
@@ -94,15 +97,93 @@
   );
 
   // Derived phase helpers (keeps template completely free of deprecated @const tags)
-  const rerollView = $derived(
-    phase.kind === "reroll_decision"
-      ? {
-          isActor: !isSpectator && phase.playerId === viewerId,
-          leftMs: Math.max(0, phase.deadlineMs - nowMs),
-          phase,
-        }
-      : null,
-  );
+  const rerollView = $derived.by(() => {
+    if (phase.kind !== "reroll_decision") return null;
+    const isActor = !isSpectator && phase.playerId === viewerId;
+    const leftMs = Math.max(0, phase.deadlineMs - nowMs);
+
+    const buildDestPreview = () => {
+      if (phase.isJailRoll && !phase.roll.isDoubles) {
+        return { kind: "note" as const, headline: "Stay in Jail", detail: `No doubles (${phase.roll.die1}+${phase.roll.die2})` };
+      }
+      if (!phase.isJailRoll && phase.roll.isTriple) {
+        return { kind: "note" as const, headline: "TRIPLE!", detail: "Teleport to any tile on the board" };
+      }
+      if (!phase.isJailRoll && phase.roll.speedDie === "bus") {
+        return {
+          kind: "note" as const,
+          headline: "BUS!",
+          detail: `Pick ${phase.roll.die1}, ${phase.roll.die2}, or ${phase.roll.total} steps`,
+        };
+      }
+      const moved = advanceBy(current.position, phase.roll.total);
+      const sp = getSpace(moved.position);
+      if (sp.kind === "company") {
+        const prop = gs.properties[sp.position];
+        const owner = prop?.ownerId ? gs.players.find((p) => p.id === prop.ownerId) : null;
+        const isSelf = owner?.id === current.id;
+        const isOpponent = Boolean(owner && !isSelf);
+        const mortgaged = Boolean(prop?.mortgaged);
+        const ownerInJail = Boolean(owner?.inJail);
+        const rent =
+          owner && !isSelf && !mortgaged && !ownerInJail
+            ? calculateRent(sp.position, gs.properties, phase.roll.total)
+            : 0;
+        const isTeammate = Boolean(
+          owner && !isSelf && current.team !== null && owner.team !== null && owner.team === current.team,
+        );
+        return {
+          kind: "tile" as const,
+          space: sp,
+          passedGo: moved.passedGo,
+          escapedJail: phase.isJailRoll && phase.roll.isDoubles,
+          ownerName: !owner ? "Unowned" : isSelf ? "You" : owner.name,
+          isUnowned: !owner,
+          isSelf,
+          isOpponent: isOpponent && !isTeammate,
+          isTeammate,
+          mortgaged,
+          ownerInJail,
+          rent,
+          price: sp.price,
+        };
+      }
+      const specialNote =
+        sp.kind === "tax"
+          ? `Pay ${fmtCash(sp.amount)} tax`
+          : sp.kind === "chance"
+            ? "Draw a public Mystery card"
+            : sp.kind === "casino"
+              ? `Casino (jackpot ${fmtCash(gs.casinoJackpot)})`
+              : sp.kind === "go_to_jail"
+                ? "Sent straight to Jail!"
+                : sp.kind === "go"
+                  ? "Land on GO"
+                  : "Just visiting";
+      return {
+        kind: "tile" as const,
+        space: sp,
+        passedGo: moved.passedGo,
+        escapedJail: phase.isJailRoll && phase.roll.isDoubles,
+        ownerName: specialNote,
+        isUnowned: false,
+        isSelf: false,
+        isOpponent: false,
+        isTeammate: false,
+        mortgaged: false,
+        ownerInJail: false,
+        rent: 0,
+        price: 0,
+      };
+    };
+
+    return {
+      isActor,
+      leftMs,
+      dest: buildDestPreview(),
+      phase,
+    };
+  });
 
   const buyView = $derived(
     phase.kind === "buy_decision"
@@ -274,18 +355,18 @@
       {/if}
     </div>
   {:else if rerollView}
-    <div class="space-y-3">
-      <div class="font-mono text-[10px] font-extrabold uppercase tracking-widest text-amber-700">
+    <div class={compact ? "space-y-2" : "space-y-3"}>
+      <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-amber-700">
         ⚡ Push Your Luck · {fmtClock(rerollView.leftMs)}
       </div>
       <div class="flex items-center justify-center gap-2">
-        <DiceFace value={rerollView.phase.roll.die1} size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
-        <DiceFace value={rerollView.phase.roll.die2} size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
+        <DiceFace value={rerollView.phase.roll.die1} size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
+        <DiceFace value={rerollView.phase.roll.die2} size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
         {#if rerollView.phase.roll.speedDie}
-          <DiceFace value={rerollView.phase.roll.speedDie} speed size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
+          <DiceFace value={rerollView.phase.roll.speedDie} speed size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
         {/if}
       </div>
-      <h3 class="font-display text-xl font-bold">
+      <h3 class="font-display font-bold {compact ? 'text-base' : 'text-xl'}">
         {#if rerollView.phase.isJailRoll}
           {rerollView.phase.roll.isDoubles
             ? `Doubles (${rerollView.phase.roll.die1}+${rerollView.phase.roll.die2})!`
@@ -294,6 +375,58 @@
           Rolled {rerollView.phase.roll.total}!
         {/if}
       </h3>
+
+      <!-- Destination preview for keeping original roll -->
+      {#if rerollView.dest.kind === "tile"}
+        <div
+          class="flex items-center gap-2.5 rounded-[var(--radius-control)] border-2 px-3 py-2 text-left {rerollView.dest.isOpponent && rerollView.dest.rent > 0
+            ? 'border-loss/80 bg-loss/10'
+            : 'border-paper-rule bg-white/80'}"
+        >
+          <div class="flex h-10 w-11 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-1">
+            <CompanyEmblem space={rerollView.dest.space} size={compact ? 26 : 34} />
+          </div>
+          <div class="min-w-0 flex-1 leading-tight">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="truncate font-display text-sm font-bold">{rerollView.dest.space.name}</span>
+              {#if rerollView.dest.passedGo}
+                <span class="rounded bg-gain px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-white">+GO</span>
+              {/if}
+              {#if rerollView.dest.escapedJail}
+                <span class="rounded bg-amber-300 px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-paper-ink">Escape</span>
+              {/if}
+            </div>
+            <div class="mt-0.5 font-mono text-[11px] font-semibold">
+              {#if rerollView.dest.space.kind === "company"}
+                <span class="opacity-75">Owner:</span>
+                <strong class={rerollView.dest.isOpponent ? "text-loss" : rerollView.dest.isSelf ? "text-gain" : ""}>
+                  {rerollView.dest.ownerName}
+                </strong>
+                {#if rerollView.dest.isUnowned}
+                  <span class="ml-1 opacity-70">· {fmtCash(rerollView.dest.price)}</span>
+                {:else if rerollView.dest.isOpponent && rerollView.dest.rent > 0}
+                  <span class="ml-1 font-extrabold text-loss">· Rent {fmtCash(rerollView.dest.rent)}</span>
+                {:else if rerollView.dest.mortgaged}
+                  <span class="ml-1 opacity-65">· Mortgaged ($0 rent)</span>
+                {:else if rerollView.dest.ownerInJail && rerollView.dest.isOpponent}
+                  <span class="ml-1 opacity-65">· Owner in Jail ($0)</span>
+                {:else if rerollView.dest.isTeammate}
+                  <span class="ml-1 text-sky-700">· Teammate ($0)</span>
+                {/if}
+              {:else}
+                <span class={rerollView.dest.space.kind === "tax" || rerollView.dest.space.kind === "go_to_jail" ? "font-bold text-loss" : "opacity-80"}>
+                  {rerollView.dest.ownerName}
+                </span>
+              {/if}
+            </div>
+          </div>
+        </div>
+      {:else}
+        <div class="rounded-[var(--radius-control)] border border-paper-rule bg-white/80 px-3 py-2 text-xs">
+          <strong>{rerollView.dest.headline}</strong> — {rerollView.dest.detail}
+        </div>
+      {/if}
+
       {#if rerollView.isActor}
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-3 text-sm font-bold text-white" onclick={() => onAction({ kind: "accept_roll" })}>

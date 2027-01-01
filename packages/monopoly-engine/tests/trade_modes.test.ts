@@ -51,7 +51,7 @@ describe("trading validation", () => {
     expect(state.properties[5]!.ownerId).toBe("p1");
   });
 
-  it("blocks trading mortgaged properties and groups with buildings", () => {
+  it("auto-sells and refunds buildings when trading upgraded properties, while blocking non-teammate mortgaged trades", () => {
     const state = createGame({
       id: "g-trade-lock",
       mode: "classic",
@@ -61,14 +61,28 @@ describe("trading validation", () => {
         { id: "p2", name: "Bob" },
       ],
     });
-    state.properties[1]!.ownerId = "p1";
-    state.properties[3]!.ownerId = "p1";
-    state.properties[5]!.ownerId = "p2";
+    state.properties[1]!.ownerId = "p1"; // Lidl ($600, buildCost $500)
+    state.properties[3]!.ownerId = "p1"; // Walmart ($600)
+    state.properties[5]!.ownerId = "p2"; // Visa ($2,000)
     buildUpgrade(state, "p1", 1, 100);
+    const aliceCashBefore = state.players[0]!.cash;
+    const expectedRefund = Math.floor(500 * state.rules.buildingSellBackRatio) * state.properties[1]!.buildingLevel;
+    expect(expectedRefund).toBeGreaterThan(0);
 
-    // Even trying to trade Walmart (#3) is blocked because Lidl (#1) has a branch
+    // Trading an upgraded property is allowed; buildings are sold & refunded to original owner
+    const propRes = proposeTrade(state, "p1", "p2", { cash: 1000, properties: [1] }, { cash: 0, properties: [5] });
+    expect(propRes.ok).toBe(true);
+    const accRes = acceptTrade(state, "p2", state.pendingTrades[0]!.id);
+    expect(accRes.ok).toBe(true);
+    expect(state.properties[1]!.ownerId).toBe("p2");
+    expect(state.properties[1]!.buildingLevel).toBe(0);
+    expect(state.players[0]!.cash).toBe(aliceCashBefore - 1000 + expectedRefund);
+
+    // Non-teammate mortgaged trade remains blocked
+    state.properties[3]!.mortgaged = true;
+    state.properties[3]!.mortgageRoundsLeft = state.rules.mortgageDurationRounds;
     expect(
-      proposeTrade(state, "p1", "p2", { cash: 1000, properties: [3] }, { cash: 0, properties: [5] }).ok,
+      proposeTrade(state, "p1", "p2", { cash: 1000, properties: [3] }, { cash: 0, properties: [1] }).ok,
     ).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getCompany, getMaxBuildLevel, getUnmortgageCost, type PropertyState, type RulesConfig } from "@gamermon/monopoly-engine";
   import { fmtCash, getSectorVar } from "./art/boardData.js";
+  import CompanyEmblem from "./art/CompanyEmblem.svelte";
 
   type ManageTab = "build" | "sell" | "mortgage" | "unmortgage";
 
@@ -113,19 +114,21 @@
         </p>
       {:else}
         {#each buildRows as { pos, c, p, cap } (pos)}
-          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold">
-                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
-                <span class="truncate">{c.name}</span>
-              </div>
-              <div class="font-mono text-[10px] opacity-75">
-                Lv {p.buildingLevel} → {p.buildingLevel + 1 === 5 ? "Corp" : `Lv ${p.buildingLevel + 1}`} (cap {cap === 5 ? "C" : cap})
+          <div class="flex items-center justify-between gap-2.5 rounded border-2 border-paper-rule bg-white/75 p-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="flex h-9 w-11 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-1" style="border-top: 3px solid {getSectorVar(c.group)}">
+                <CompanyEmblem space={c} size={26} />
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold">{c.name}</div>
+                <div class="font-mono text-[10.5px] opacity-75">
+                  Lv {p.buildingLevel} → {p.buildingLevel + 1 === 5 ? "Corp" : `Lv ${p.buildingLevel + 1}`} (cap {cap === 5 ? "C" : cap})
+                </div>
               </div>
             </div>
             <button
               type="button"
-              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-gain px-2.5 font-mono text-[11px] font-bold text-white"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-gain px-3 font-mono text-xs font-bold text-white"
               onclick={() => onAction({ kind: "build", position: pos })}
             >
               Build {fmtCash(c.buildCost ?? 0)}
@@ -138,19 +141,21 @@
         <p class="py-6 text-center opacity-75">No buildings available to sell right now.</p>
       {:else}
         {#each sellRows as { pos, c, p, refund } (pos)}
-          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold">
-                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
-                <span class="truncate">{c.name}</span>
-              </div>
-              <div class="font-mono text-[10px] opacity-75">
-                Current: {p.buildingLevel === 5 ? "Corp" : `Lv ${p.buildingLevel}`} · Refund {Math.round(rules.buildingSellBackRatio * 100)}%
+          <div class="flex items-center justify-between gap-2.5 rounded border-2 border-paper-rule bg-white/75 p-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="flex h-9 w-11 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-1" style="border-top: 3px solid {getSectorVar(c.group)}">
+                <CompanyEmblem space={c} size={26} />
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold">{c.name}</div>
+                <div class="font-mono text-[10.5px] opacity-75">
+                  Current: {p.buildingLevel === 5 ? "Corp" : `Lv ${p.buildingLevel}`} · Refund {Math.round(rules.buildingSellBackRatio * 100)}%
+                </div>
               </div>
             </div>
             <button
               type="button"
-              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-white px-3 font-mono text-[11px] font-bold"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-white px-3 font-mono text-xs font-bold"
               onclick={() => onAction({ kind: "sell", position: pos })}
             >
               Sell +{fmtCash(refund)}
@@ -163,19 +168,21 @@
         <p class="py-6 text-center opacity-75">No unmortgaged bare companies available to mortgage.</p>
       {:else}
         {#each mortRows as { pos, c } (pos)}
-          <div class="flex items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/70 p-2">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold">
-                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
-                <span class="truncate">{c.name}</span>
-              </div>
-              <div class="font-mono text-[10px] opacity-75">
-                {rules.mortgageDurationRounds}r to redeem · breaks set double rent
+          <div class="flex items-center justify-between gap-2.5 rounded border-2 border-paper-rule bg-white/75 p-2">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="flex h-9 w-11 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-1" style="border-top: 3px solid {getSectorVar(c.group)}">
+                <CompanyEmblem space={c} size={26} />
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold">{c.name}</div>
+                <div class="font-mono text-[10.5px] opacity-75">
+                  {rules.mortgageDurationRounds}r to redeem · breaks set double rent
+                </div>
               </div>
             </div>
             <button
               type="button"
-              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-amber-300 px-3 font-mono text-[11px] font-bold"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-amber-300 px-3 font-mono text-xs font-bold"
               onclick={() => onAction({ kind: "mortgage", position: pos })}
             >
               +{fmtCash(c.mortgageValue)}
@@ -188,20 +195,22 @@
         <p class="py-6 text-center opacity-75">You have no mortgaged properties.</p>
       {:else}
         {#each activeMortgages as { prop, c, cost, canRedeem, urgent } (prop.position)}
-          <div class="flex items-center justify-between gap-2 rounded border-2 bg-white/70 p-2 {urgent ? 'border-loss' : 'border-paper-rule'}">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold">
-                <span class="h-2.5 w-2.5 rounded-sm" style="background: {getSectorVar(c.group)}"></span>
-                <span class="truncate">{c.name}</span>
-              </div>
-              <div class="font-mono text-[10px] font-bold {urgent ? 'text-loss' : 'opacity-75'}">
-                {prop.mortgageRoundsLeft ?? 0} round(s) left before auction
+          <div class="flex items-center justify-between gap-2.5 rounded border-2 bg-white/75 p-2 {urgent ? 'border-loss' : 'border-paper-rule'}">
+            <div class="flex min-w-0 items-center gap-2.5">
+              <span class="flex h-9 w-11 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-1" style="border-top: 3px solid {getSectorVar(c.group)}">
+                <CompanyEmblem space={c} size={26} />
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-sm font-bold">{c.name}</div>
+                <div class="font-mono text-[10.5px] font-bold {urgent ? 'text-loss' : 'opacity-75'}">
+                  {prop.mortgageRoundsLeft ?? 0} round(s) left before auction
+                </div>
               </div>
             </div>
             <button
               type="button"
               disabled={!canRedeem}
-              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-accent px-3 font-mono text-[11px] font-bold text-accent-ink disabled:opacity-40"
+              class="min-h-9 shrink-0 rounded border-2 border-paper-ink bg-accent px-3 font-mono text-xs font-bold text-accent-ink disabled:opacity-40"
               onclick={() => onAction({ kind: "unmortgage", position: prop.position })}
             >
               Pay {fmtCash(cost)}
