@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import type { GameEvent, GameState, Rng } from "@gamermon/monopoly-engine";
+import { redactAuctionEventForViewer, type GameEvent, type GameState, type Rng } from "@gamermon/monopoly-engine";
 import {
   ClientEnvelopeSchema,
   type ChatMessage,
@@ -294,6 +294,11 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private buildSnapshotFor(viewerId: string, isSpectator: boolean, nowMs = Date.now()): ServerRoomMessage {
+    const safeEvents = this.gameState
+      ? this.eventLog
+          .slice(-MAX_EVENT_HISTORY)
+          .map((ev) => redactAuctionEventForViewer(ev as GameEvent, this.gameState!, viewerId))
+      : this.eventLog.slice(-MAX_EVENT_HISTORY);
     return {
       type: "snapshot",
       serverSeq: this.serverSeq,
@@ -302,7 +307,7 @@ export class GameRoomDO extends DurableObject<Env> {
       viewerId,
       isSpectator,
       view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId, nowMs) : null,
-      events: this.eventLog.slice(-MAX_EVENT_HISTORY),
+      events: safeEvents,
       chat: this.chat.slice(-MAX_CHAT_HISTORY),
       matchReport: this.matchReport,
     };
@@ -328,12 +333,16 @@ export class GameRoomDO extends DurableObject<Env> {
       const meta = ws.deserializeAttachment() as SocketMeta | null;
       if (!meta) continue;
       const view = this.gameState ? monopolyAdapter.projectView(this.gameState, meta.userId, now) : null;
-      const msg: ServerRoomMessage = events
+      const safeEvents =
+        events && this.gameState
+          ? events.map((ev) => redactAuctionEventForViewer(ev as GameEvent, this.gameState!, meta.userId))
+          : events;
+      const msg: ServerRoomMessage = safeEvents
         ? {
             type: "events",
             serverSeq: this.serverSeq,
             serverTimeMs: now,
-            events,
+            events: safeEvents,
             room: this.room,
             view,
             matchReport: this.matchReport,

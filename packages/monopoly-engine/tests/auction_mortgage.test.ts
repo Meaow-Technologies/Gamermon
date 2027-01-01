@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUCTION_HARD_FLOOR,
+  AUCTION_MASKS,
+  buildPublicAuctionView,
   buildUpgrade,
+  computeAuctionOpeningQuote,
   createGame,
+  createSeededRng,
   declineProperty,
   endTurn,
   getAuctionOpeningBid,
   mortgageProperty,
   passAuction,
   placeAuctionBid,
+  redactAuctionEventForViewer,
+  redactAuctionState,
   rollDice,
 } from "../src/index.js";
 
@@ -33,60 +40,158 @@ function setupBuyDecision(position: number, declinerCash = 15000) {
   return state;
 }
 
-describe("custom auction rules (90% off opening + $2/$10/$50/$100 round-robin)", () => {
-  it("opens auctions at 10% of listed price (90% less) with [$2, $10, $50, $100] increments", () => {
-    const state = setupBuyDecision(1); // Lidl = $600 -> opens at $60
-    const res = declineProperty(state, "p1", 1000);
+describe("economy-aware anonymous auctions", () => {
+  it("opens dynamically between 15% and 100% with a $150 hard floor and mythological masks", () => {
+    const state = setupBuyDecision(1); // Lidl = $600
+    const res = declineProperty(state, "p1", 1000, createSeededRng(42));
     expect(res.ok).toBe(true);
     expect(state.phase.kind).toBe("auction");
     if (state.phase.kind !== "auction") return;
 
-    expect(state.phase.openingBid).toBe(60);
-    expect(state.phase.currentBid).toBe(60);
-    expect(state.phase.increments).toEqual([2, 10, 50, 100]);
+    expect(state.phase.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
+    expect(state.phase.openingBid).toBeLessThanOrEqual(600);
+    expect(state.phase.currentBid).toBe(state.phase.openingBid);
+    expect(state.phase.minIncrement).toBeGreaterThanOrEqual(50);
     // Decliner excluded by default; round-robin order starts with p2 then p3
     expect(state.phase.eligibleOrder).toEqual(["p2", "p3"]);
+    // Every bidder gets a distinct requested mythological mask
+    expect(AUCTION_MASKS).toContain(state.phase.masks.p2);
+    expect(AUCTION_MASKS).toContain(state.phase.masks.p3);
+    expect(state.phase.masks.p2).not.toBe(state.phase.masks.p3);
+    // Opening event hides real names and omits playerId
+    const startEv = res.events.find((e) => e.type === "auction_started")!;
+    expect(startEv.playerId).toBeUndefined();
+    expect(startEv.message).not.toContain("Bob");
+    expect(startEv.message).not.toContain("Carol");
   });
 
-  it("enforces round-robin bidding one by one and validates increment options", () => {
-    const state = setupBuyDecision(39); // Microsoft = $4,000 -> opens at $400
-    declineProperty(state, "p1", 1000);
+  it("scales opening price higher in hot contested late-game economies and cools during rent tax crunches", () => {
+    const early = createGame({
+      id: "g-econ-early",
+      mode: "classic",
+      nowMs: 1000,
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+        { id: "p3", name: "Carol" },
+      ],
+    });
+    const earlyQuote = computeAuctionOpeningQuote(early, 39, ["p2", "p3"], "declined", 1000);
+
+    // Late hot table: most lots owned, high cash, high buildings, p2 one away from completing blue set (#37 owned)
+    const late = createGame({
+      id: "g-econ-late",
+      mode: "classic",
+      nowMs: 1000,
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+        { id: "p3", name: "Carol" },
+      ],
+    });
+    late.players[1]!.cash = 24000;
+    late.players[2]!.cash = 22000;
+    for (const prop of Object.values(late.properties)) {
+      if (prop.position !== 39) {
+        prop.ownerId = prop.position % 2 === 0 ? "p2" : "p3";
+        prop.buildingLevel = prop.position === 37 ? 2 : 1;
+      }
+    }
+    late.properties[37]!.ownerId = "p2";
+    const hotQuote = computeAuctionOpeningQuote(late, 39, ["p2", "p3"], "declined", 1000);
+
+    expect(hotQuote.economyIndex).toBeGreaterThan(earlyQuote.economyIndex);
+    expect(hotQuote.openingBid).toBeGreaterThan(earlyQuote.openingBid);
+
+    // Cash crunch with rent tax active (90 min elapsed) should cool opening price cleanly
+    late.players[1]!.cash = 1400;
+    late.players[2]!.cash = 1100;
+    const crunchQuote = computeAuctionOpeningQuote(late, 39, ["p2", "p3"], "declined", 90 * 60_000);
+    expect(crunchQuote.openingBid).toBeLessThan(hotQuote.openingBid);
+    expect(crunchQuote.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
+  });
+
+  it("enforces round-robin bidding, dynamic minIncrement, custom bids, and winner unmasking", () => {
+    const state = setupBuyDecision(39); // Flagship = $4,000
+    declineProperty(state, "p1", 1000, createSeededRng(7));
+    if (state.phase.kind !== "auction") return;
+
+    const open = state.phase.openingBid;
+    const firstInc = state.phase.minIncrement;
+    const p2Mask = state.phase.masks.p2!;
 
     // Out-of-turn bidder rejected
-    expect(placeAuctionBid(state, "p3", { increment: 10 }, 1100).ok).toBe(false);
-    // Invalid increment rejected
-    expect(placeAuctionBid(state, "p2", { increment: 25 }, 1100).ok).toBe(false);
+    expect(placeAuctionBid(state, "p3", { amount: open }, 1100).ok).toBe(false);
+    // Below minimum increment rejected
+    expect(placeAuctionBid(state, "p2", { increment: Math.max(1, firstInc - 10) }, 1100).ok).toBe(false);
 
-    // p2 opens with +$10 increment -> $410
-    expect(placeAuctionBid(state, "p2", { increment: 10 }, 1100).ok).toBe(true);
-    // p3 raises by +$50 -> $460
-    expect(placeAuctionBid(state, "p3", { increment: 50 }, 1200).ok).toBe(true);
-    // p2 raises by +$2 -> $462
-    expect(placeAuctionBid(state, "p2", { increment: 2 }, 1300).ok).toBe(true);
-    // p3 raises by +$100 -> $562
-    expect(placeAuctionBid(state, "p3", { increment: 100 }, 1400).ok).toBe(true);
-    // p2 passes -> p3 wins Microsoft for $562!
-    expect(passAuction(state, "p2", 1500).ok).toBe(true);
+    // p2 opens at exact economy opening bid
+    const b1 = placeAuctionBid(state, "p2", { amount: open }, 1100);
+    expect(b1.ok).toBe(true);
+    expect(b1.events[0]!.message).toContain(p2Mask);
+    expect(b1.events[0]!.message).not.toContain("Bob");
 
+    // p3 raises by custom valid bid above minIncrement
+    const nextMin = state.phase.currentBid + state.phase.minIncrement;
+    expect(placeAuctionBid(state, "p3", { amount: nextMin - 10 }, 1200).ok).toBe(false);
+    expect(placeAuctionBid(state, "p3", { amount: nextMin + 150 }, 1200).ok).toBe(true);
+    const winningBid = state.phase.currentBid;
+
+    // p2 passes -> p3 wins and mask is revealed!
+    const passRes = passAuction(state, "p2", 1300);
+    expect(passRes.ok).toBe(true);
+    const wonEv = passRes.events.find((e) => e.type === "auction_won")!;
+    expect(wonEv.message).toContain("unmasked");
+    expect(wonEv.message).toContain("Carol");
     expect(state.phase.kind).toBe("post_roll");
     expect(state.properties[39]!.ownerId).toBe("p3");
-    expect(state.players[2]!.cash).toBe(15000 - 562);
+    expect(state.players[2]!.cash).toBe(15000 - winningBid);
   });
 
-  it("lets first bidder place exact opening bid (10% of face price)", () => {
-    const state = setupBuyDecision(6); // Nike = $1,000 -> opens at $100
-    declineProperty(state, "p1", 1000);
+  it("redacts opponent identities on wire while keeping team2v2 teammates visible to each other", () => {
+    const state = createGame({
+      id: "g-2v2-auction",
+      mode: "team2v2",
+      nowMs: 1000,
+      players: [
+        { id: "a1", name: "Alice", team: 0 },
+        { id: "b1", name: "Bob", team: 1 },
+        { id: "a2", name: "Arjun", team: 0 },
+        { id: "b2", name: "Bella", team: 1 },
+      ],
+    });
+    state.players[0]!.position = 6;
+    state.phase = { kind: "buy_decision", playerId: "a1", position: 6, price: 1000 };
+    declineProperty(state, "a1", 1000, createSeededRng(11));
+    const phase = state.phase as unknown as import("../src/index.js").AuctionState;
+    expect(phase.kind).toBe("auction");
 
-    expect(placeAuctionBid(state, "p2", { amount: 100 }, 1100).ok).toBe(true);
-    expect(passAuction(state, "p3", 1200).ok).toBe(true);
+    // First bidder is b1 (Bob, team 1)
+    const bidRes = placeAuctionBid(state, "b1", { amount: phase.openingBid }, 1100);
+    const bidEvent = bidRes.events[0]!;
 
-    expect(state.properties[6]!.ownerId).toBe("p2");
-    expect(state.players[1]!.cash).toBe(14900);
+    // Redacted wire state strips masks, eligibleOrder, highestBidderId
+    const wire = redactAuctionState(phase);
+    expect(wire.masks).toEqual({});
+    expect(wire.eligibleOrder).toEqual([]);
+    expect(wire.highestBidderId).toBeNull();
+
+    // Opponent (Alice, team 0) sees ONLY mask, never "Bob"
+    const aliceView = buildPublicAuctionView(state, phase, "a1");
+    expect(aliceView.teammateHighestName).toBeNull();
+    const aliceEv = redactAuctionEventForViewer(bidEvent, state, "a1");
+    expect(aliceEv.message).not.toContain("Bob");
+
+    // Teammate (Bella, team 1) DOES see Bob!
+    const bellaView = buildPublicAuctionView(state, phase, "b2");
+    expect(bellaView.teammateHighestName).toBe("Bob");
+    const bellaEv = redactAuctionEventForViewer(bidEvent, state, "b2");
+    expect(bellaEv.message).toContain("Bob");
   });
 
   it("leaves property unowned when all bidders pass", () => {
     const state = setupBuyDecision(1);
-    declineProperty(state, "p1", 1000);
+    declineProperty(state, "p1", 1000, createSeededRng(3));
     passAuction(state, "p2", 1100);
     passAuction(state, "p3", 1200);
     expect(state.properties[1]!.ownerId).toBeNull();
@@ -127,11 +232,12 @@ describe("mortgages and 7-round expiry", () => {
       endTurn(state, "p2", 1500 + r * 1000); // -> p1 (ticks mortgage!)
     }
 
-    // After 7 rounds, Walmart enters forced auction opening at $60 (10% of $600)
+    // After 7 rounds, Walmart enters forced economy-scaled anonymous auction
     expect(state.phase.kind).toBe("auction");
     if (state.phase.kind === "auction") {
       expect(state.phase.reason).toBe("mortgage_expired");
-      expect(state.phase.openingBid).toBe(60);
+      expect(state.phase.openingBid).toBeGreaterThanOrEqual(AUCTION_HARD_FLOOR);
+      expect(state.phase.openingBid).toBeLessThanOrEqual(600);
       // Former owner IS allowed to bid in mortgage_expired auctions
       expect(state.phase.eligibleOrder).toContain("p1");
     }

@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
     CHANCE_CARDS,
+    formatAuctionMood,
     getCompany,
     getNetWorth,
     type GameState,
+    type PublicAuctionView,
   } from "@gamermon/monopoly-engine";
   import { fmtCash, fmtClock } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
@@ -16,6 +18,7 @@
     isHost,
     nowMs,
     lastRevealedCard,
+    publicAuctionView = null,
     diceRolling = false,
     diceSettleKey = 0,
     compact = false,
@@ -29,6 +32,7 @@
     isHost: boolean;
     nowMs: number;
     lastRevealedCard: { cardId: string; title: string; description: string } | null;
+    publicAuctionView?: PublicAuctionView | null;
     diceRolling?: boolean;
     diceSettleKey?: number;
     compact?: boolean;
@@ -43,13 +47,19 @@
   const isMyTurn = $derived(!isSpectator && current.id === viewerId);
 
   let casinoPicks = $state<number[]>([3]);
-  let customBid = $state<number>(0);
+  let customBid = $state<string>("");
+  let lastAuctionKey = $state<string>("");
 
   $effect(() => {
     if (phase.kind === "auction") {
-      const minInc = Math.min(...phase.increments);
-      const minNext = phase.hasBid ? phase.currentBid + minInc : phase.openingBid;
-      if (customBid < minNext) customBid = minNext;
+      const key = `${phase.position}-${phase.bidCount}`;
+      if (key !== lastAuctionKey) {
+        lastAuctionKey = key;
+        customBid = "";
+      }
+    } else if (lastAuctionKey !== "") {
+      lastAuctionKey = "";
+      customBid = "";
     }
   });
 
@@ -93,20 +103,34 @@
 
   const auctionView = $derived.by(() => {
     if (phase.kind !== "auction") return null;
-    const bidderId = phase.eligibleOrder[phase.currentBidderIndex];
-    const minNext = phase.hasBid ? phase.currentBid + Math.min(...phase.increments) : phase.openingBid;
+    const minNext = phase.hasBid ? phase.currentBid + phase.minIncrement : phase.openingBid;
+    const currentLabel = publicAuctionView?.isMyTurn
+      ? `You (${publicAuctionView.currentMask ?? "Anonymous"})`
+      : publicAuctionView?.teammateCurrentName
+        ? `${publicAuctionView.teammateCurrentName} (${publicAuctionView.currentMask ?? "Teammate"})`
+        : (publicAuctionView?.currentMask ?? "Anonymous Bidder");
+    const highestLabel = publicAuctionView?.youAreHighest
+      ? `You (${publicAuctionView.highestMask ?? "Anonymous"})`
+      : publicAuctionView?.teammateHighestName
+        ? `${publicAuctionView.teammateHighestName} (${publicAuctionView.highestMask ?? "Teammate"})`
+        : (publicAuctionView?.highestMask ?? "Anonymous Bidder");
+    const parsedCustom = customBid.trim() === "" ? NaN : Number(customBid);
+    const customValid =
+      Number.isInteger(parsedCustom) && parsedCustom >= minNext && parsedCustom <= (me?.cash ?? 0);
     return {
       company: getCompany(phase.position),
-      bidderName: gs.players.find((p) => p.id === bidderId)?.name ?? "—",
-      highestName: gs.players.find((p) => p.id === phase.highestBidderId)?.name ?? "?",
-      isMyBid: !isSpectator && bidderId === viewerId,
+      currentLabel,
+      highestLabel,
+      moodLabel: formatAuctionMood(phase.economyMood),
+      openPct: Math.round(phase.openingRatio * 100),
+      isMyBid: !isSpectator && Boolean(publicAuctionView?.isMyTurn),
+      youAreHighest: Boolean(publicAuctionView?.youAreHighest),
+      participants: publicAuctionView?.participants ?? [],
       leftMs: phase.deadlineMs ? Math.max(0, phase.deadlineMs - nowMs) : 0,
       minNext,
-      incrementButtons: phase.increments.map((inc) => ({
-        inc,
-        total: phase.currentBid + inc,
-        affordable: (me?.cash ?? 0) >= phase.currentBid + inc,
-      })),
+      parsedCustom,
+      customValid,
+      canBidMin: (me?.cash ?? 0) >= minNext,
       phase,
     };
   });
@@ -261,7 +285,7 @@
         <h3 class="font-display font-bold leading-tight {compact ? 'text-base' : 'text-2xl'}">{buyView.company.name}</h3>
         <div class="mt-0.5 font-mono font-extrabold tabular-nums {compact ? 'text-lg' : 'text-2xl'}">{fmtCash(buyView.phase.price)}</div>
         {#if !compact}
-          <p class="text-[11px] opacity-70">Declining opens auction at {fmtCash(buyView.opening)} (10%)</p>
+          <p class="text-[11px] opacity-70">Declining opens an anonymous economy-scaled auction (15%–100%)</p>
         {/if}
       </div>
       {#if buyView.isActor}
@@ -278,39 +302,108 @@
       {/if}
     </div>
   {:else if auctionView}
-    <div class="space-y-2.5">
-      <div class="flex items-center justify-between font-mono text-[10px] font-bold uppercase">
-        <span class="rounded bg-amber-300 px-2 py-0.5">🔨 Auction</span>
+    <div class={compact ? "space-y-1.5" : "space-y-2.5"}>
+      <div class="flex items-center justify-between gap-1.5 font-mono font-bold uppercase {compact ? 'text-[8.5px]' : 'text-[10px]'}">
+        <span class="rounded border border-paper-ink/40 bg-paper-ink px-1.5 py-0.5 text-amber-300">
+          🎭 Anonymous
+        </span>
+        <span class="rounded border border-paper-rule bg-white/80 px-1.5 py-0.5 text-paper-ink">
+          {auctionView.moodLabel} · {auctionView.openPct}%
+        </span>
         <span class="tabular-nums text-loss">{fmtClock(auctionView.leftMs)}</span>
       </div>
-      <h3 class="font-display text-xl font-bold leading-tight">{auctionView.company.name}</h3>
-      <div class="font-mono text-2xl font-extrabold tabular-nums">{fmtCash(auctionView.phase.currentBid)}</div>
-      <div class="text-[11px] opacity-80">
-        {auctionView.phase.hasBid ? `Highest: ${auctionView.highestName}` : `Opening bid: ${fmtCash(auctionView.phase.openingBid)}`}
-        · Turn: <strong>{auctionView.bidderName}</strong>
+
+      <div class="flex items-center justify-center gap-2">
+        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1 shadow-sm {compact ? 'h-9 w-16' : 'h-12 w-22'}">
+          <CompanyEmblem space={auctionView.company} size={compact ? 28 : 40} />
+        </div>
+        <div class="min-w-0 text-left">
+          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-sm' : 'text-xl'}">{auctionView.company.name}</h3>
+          <div class="font-mono font-extrabold tabular-nums leading-none {compact ? 'text-base' : 'text-2xl'}">
+            {fmtCash(auctionView.phase.currentBid)}
+          </div>
+          <div class="font-mono text-[9.5px] opacity-65">
+            List {fmtCash(auctionView.company.price)} · Min step +{fmtCash(auctionView.phase.minIncrement)}
+          </div>
+        </div>
       </div>
-      {#if auctionView.isMyBid}
-        {#if !auctionView.phase.hasBid}
-          <button type="button" disabled={(me?.cash ?? 0) < auctionView.phase.openingBid} class="min-h-10 w-full rounded border-2 border-paper-ink bg-gain text-xs font-bold text-white disabled:opacity-40" onclick={() => onAction({ kind: "auction_bid", amount: auctionView.phase.openingBid })}>
-            Bid opening {fmtCash(auctionView.phase.openingBid)}
-          </button>
-        {/if}
-        <div class="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {#each auctionView.incrementButtons as b (b.inc)}
-            <button type="button" disabled={!b.affordable} class="min-h-10 rounded border-2 border-paper-ink bg-white font-mono text-[11px] font-bold hover:bg-paper-rule/40 disabled:opacity-40" onclick={() => onAction({ kind: "auction_bid", increment: b.inc })}>
-              +${b.inc} ({fmtCash(b.total)})
-            </button>
+
+      <div class="rounded border border-paper-rule/80 bg-white/60 px-2 py-1 text-left {compact ? 'text-[9.5px]' : 'text-[11px]'}">
+        <div class="flex items-center justify-between gap-1">
+          <span class="opacity-70">{auctionView.phase.hasBid ? "Leading:" : "Opening:"}</span>
+          <strong class="truncate {auctionView.youAreHighest ? 'text-gain' : ''}">
+            {auctionView.phase.hasBid ? auctionView.highestLabel : fmtCash(auctionView.phase.openingBid)}
+          </strong>
+        </div>
+        <div class="flex items-center justify-between gap-1">
+          <span class="opacity-70">Bidding:</span>
+          <strong class="truncate {auctionView.isMyBid ? 'text-amber-700' : ''}">
+            {auctionView.currentLabel}
+          </strong>
+        </div>
+      </div>
+
+      {#if !compact && auctionView.participants.length > 0}
+        <div class="flex flex-wrap justify-center gap-1">
+          {#each auctionView.participants as part (part.label)}
+            <span
+              class="rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold {part.passed
+                ? 'border-paper-rule/60 bg-paper-rule/25 line-through opacity-50'
+                : part.isCurrent
+                  ? 'border-amber-500 bg-amber-200 text-paper-ink'
+                  : part.isTeammate
+                    ? 'border-sky-500/70 bg-sky-100 text-sky-900'
+                    : part.isSelf
+                      ? 'border-gain/70 bg-gain/15 text-paper-ink'
+                      : 'border-paper-rule bg-white/75 text-paper-ink/85'}"
+            >
+              {part.isHighest ? "★ " : ""}{part.label}
+            </span>
           {/each}
         </div>
+      {/if}
+
+      {#if auctionView.isMyBid}
+        <button
+          type="button"
+          disabled={!auctionView.canBidMin}
+          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-10 text-xs'}"
+          onclick={() => onAction({ kind: "auction_bid", amount: auctionView.minNext })}
+        >
+          {#if auctionView.phase.hasBid}
+            Bid {fmtCash(auctionView.minNext)} (+{fmtCash(auctionView.phase.minIncrement)} min)
+          {:else}
+            Bid Opening {fmtCash(auctionView.minNext)}
+          {/if}
+        </button>
         <div class="flex gap-1.5">
-          <input type="number" min={auctionView.minNext} max={me?.cash ?? 0} bind:value={customBid} placeholder="Custom $" class="min-h-9 min-w-0 flex-1 rounded border-2 border-paper-ink bg-white px-2 font-mono text-xs tabular-nums" />
-          <button type="button" disabled={Number(customBid) < auctionView.minNext || Number(customBid) > (me?.cash ?? 0)} class="min-h-9 rounded border-2 border-paper-ink bg-accent px-3 text-xs font-bold text-accent-ink disabled:opacity-40" onclick={() => onAction({ kind: "auction_bid", amount: Number(customBid) })}>
+          <input
+            type="number"
+            inputmode="numeric"
+            min={auctionView.minNext}
+            max={me?.cash ?? 0}
+            bind:value={customBid}
+            placeholder="Min {fmtCash(auctionView.minNext)}"
+            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 font-mono tabular-nums placeholder:opacity-55 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+          />
+          <button
+            type="button"
+            disabled={!auctionView.customValid}
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-accent px-3 font-bold text-accent-ink disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+            onclick={() => onAction({ kind: "auction_bid", amount: auctionView.parsedCustom })}
+          >
             Bid
           </button>
-          <button type="button" class="min-h-9 rounded border-2 border-paper-ink bg-loss px-3 text-xs font-bold text-white" onclick={() => onAction({ kind: "auction_pass" })}>
+          <button
+            type="button"
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-2.5 font-bold text-white {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+            onclick={() => onAction({ kind: "auction_pass" })}
+          >
             Pass
           </button>
         </div>
+      {:else if !compact}
+        <p class="text-[11px] opacity-70">Waiting for {auctionView.currentLabel}…</p>
       {/if}
     </div>
   {:else if casinoView}

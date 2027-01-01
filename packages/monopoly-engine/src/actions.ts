@@ -17,6 +17,13 @@ import {
   PROPERTY_GROUPS,
   calculateRent,
 } from "./board.js";
+import {
+  assignAuctionMasks,
+  computeAuctionMinIncrement,
+  computeAuctionOpeningQuote,
+  formatAuctionMood,
+  getMaskForPlayer,
+} from "./auction.js";
 import { CHANCE_CARDS, createChanceDeck, drawChanceCard, returnJailCardToDiscard } from "./chance.js";
 import {
   applyRentTax,
@@ -47,7 +54,7 @@ import {
   pruneQueuedAuctionsForPlayer,
   unpauseGame,
 } from "./helpers.js";
-import { createRulesConfig, getAuctionOpeningBid, type CustomRulesOverrides } from "./modes.js";
+import { createRulesConfig, type CustomRulesOverrides } from "./modes.js";
 import { defaultRng, randomIntUnbiased, shuffle, type Rng } from "./rng.js";
 import type {
   ActionResult,
@@ -1069,9 +1076,10 @@ function resolveChanceCard(
 }
 
 /**
- * Starts an auction for `position`.
- * Custom Monopolymon rule: opens at 10% of listed price (90% below original),
- * round-robin one bidder at a time with increments [+$2, +$10, +$50, +$100].
+ * Starts an economy-aware anonymous auction for `position`.
+ * Opening price dynamically scales between 15% and 100% of listed price (floored at $150)
+ * based on live liquidity, scarcity, sector contention, macro cycle, and rent-tax cooling.
+ * Bidders wear freshly shuffled mythological masks until the gavel drops.
  */
 function startAuction(
   state: GameState,
@@ -1081,9 +1089,9 @@ function startAuction(
   resumePhase: AuctionState["resumePhase"],
   nowMs: number,
   events: GameEvent[],
+  rng: Rng = defaultRng,
 ): boolean {
   const company = getCompany(position);
-  const openingBid = getAuctionOpeningBid(company.price, state.rules);
 
   // Build eligible bidder order starting right after current player (or origin player)
   const total = state.players.length;
@@ -1123,18 +1131,26 @@ function startAuction(
     return false;
   }
 
+  const quote = computeAuctionOpeningQuote(state, position, eligibleOrder, reason, nowMs);
+  const masks = assignAuctionMasks(eligibleOrder, rng);
+
   const auction: AuctionState = {
     kind: "auction",
     position,
     reason,
     originPlayerId,
-    openingBid,
-    currentBid: openingBid,
+    openingBid: quote.openingBid,
+    openingRatio: quote.openingRatio,
+    currentBid: quote.openingBid,
     highestBidderId: null,
     eligibleOrder,
     currentBidderIndex: 0,
     passedPlayerIds: [],
-    increments: state.rules.auctionIncrements,
+    minIncrement: quote.minIncrement,
+    bidCount: 0,
+    economyIndex: quote.economyIndex,
+    economyMood: quote.mood,
+    masks,
     hasBid: false,
     deadlineMs: timerNow(state, nowMs) + state.rules.auctionBidTimerSeconds * 1000,
     resumePhase,
@@ -1146,15 +1162,28 @@ function startAuction(
   }
 
   state.phase = auction;
-  const discountPct = Math.round((1 - state.rules.auctionOpeningPriceRatio) * 100);
+  const firstId = eligibleOrder[0]!;
+  const firstPlayer = getPlayer(state, firstId);
+  const firstMask = getMaskForPlayer(auction, firstId);
+  const openPct = Math.round(quote.openingRatio * 100);
   events.push(
     emitEvent(
       state,
       nowMs,
       "auction_started",
-      `Auction started for ${company.name} (listed $${company.price.toLocaleString()})! Opening bid: $${openingBid.toLocaleString()} (${discountPct}% off). ${getPlayer(state, eligibleOrder[0]!)?.name} bids first.`,
-      eligibleOrder[0]!,
-      { position, openingBid, reason },
+      `Anonymous auction for ${company.name} (listed $${company.price.toLocaleString()})! ${formatAuctionMood(quote.mood)} · Opens at $${quote.openingBid.toLocaleString()} (${openPct}%). Min step +$${quote.minIncrement.toLocaleString()}. ${firstMask} bids first.`,
+      undefined,
+      {
+        position,
+        openingBid: quote.openingBid,
+        openingRatio: quote.openingRatio,
+        minIncrement: quote.minIncrement,
+        economyMood: quote.mood,
+        reason,
+        mask: firstMask,
+        bidderName: firstPlayer?.name,
+        bidderTeam: firstPlayer?.team ?? undefined,
+      },
     ),
   );
   return true;
@@ -1187,6 +1216,7 @@ function drainAuctionQueue(
   state: GameState,
   nowMs: number,
   events: GameEvent[],
+  rng: Rng = defaultRng,
 ): boolean {
   while (state.auctionQueue.length > 0) {
     const next = state.auctionQueue.shift()!;
@@ -1218,7 +1248,7 @@ function drainAuctionQueue(
     });
     next.highestBidderId = null;
     next.hasBid = false;
-    next.currentBid = next.openingBid;
+    next.bidCount = 0;
     next.passedPlayerIds = [];
     next.currentBidderIndex = 0;
 
@@ -1239,17 +1269,40 @@ function drainAuctionQueue(
       continue;
     }
 
+    // Re-evaluate live economy & freshly shuffle masks when queued lot opens
+    const quote = computeAuctionOpeningQuote(state, next.position, next.eligibleOrder, next.reason, nowMs);
+    next.openingBid = quote.openingBid;
+    next.openingRatio = quote.openingRatio;
+    next.currentBid = quote.openingBid;
+    next.minIncrement = quote.minIncrement;
+    next.economyIndex = quote.economyIndex;
+    next.economyMood = quote.mood;
+    next.masks = assignAuctionMasks(next.eligibleOrder, rng);
     next.deadlineMs = timerNow(state, nowMs) + state.rules.auctionBidTimerSeconds * 1000;
     state.phase = next;
     const nextCompany = getCompany(next.position);
+    const firstId = next.eligibleOrder[0]!;
+    const firstPlayer = getPlayer(state, firstId);
+    const firstMask = getMaskForPlayer(next, firstId);
+    const openPct = Math.round(quote.openingRatio * 100);
     events.push(
       emitEvent(
         state,
         nowMs,
         "auction_started",
-        `Next auction: ${nextCompany.name} opening at $${next.openingBid.toLocaleString()}.`,
-        next.eligibleOrder[0],
-        { position: next.position, openingBid: next.openingBid, reason: next.reason },
+        `Next anonymous auction: ${nextCompany.name} · ${formatAuctionMood(quote.mood)} · Opening at $${next.openingBid.toLocaleString()} (${openPct}%). ${firstMask} bids first.`,
+        undefined,
+        {
+          position: next.position,
+          openingBid: next.openingBid,
+          openingRatio: next.openingRatio,
+          minIncrement: next.minIncrement,
+          economyMood: quote.mood,
+          reason: next.reason,
+          mask: firstMask,
+          bidderName: firstPlayer?.name,
+          bidderTeam: firstPlayer?.team ?? undefined,
+        },
       ),
     );
     return true;
@@ -1429,6 +1482,7 @@ function finalizeAuction(
 
   if (auction.highestBidderId) {
     const winner = getPlayer(state, auction.highestBidderId);
+    const winnerMask = getMaskForPlayer(auction, auction.highestBidderId);
     if (winner && !winner.bankrupt) {
       if (winner.cash >= auction.currentBid) {
         winner.cash -= auction.currentBid;
@@ -1442,9 +1496,9 @@ function finalizeAuction(
             state,
             nowMs,
             "auction_won",
-            `${winner.name} won ${company.name} at auction for $${auction.currentBid.toLocaleString()}!`,
+            `${winnerMask} unmasked: ${winner.name} won ${company.name} for $${auction.currentBid.toLocaleString()}!`,
             winner.id,
-            { position: auction.position, amount: auction.currentBid },
+            { position: auction.position, amount: auction.currentBid, mask: winnerMask },
           ),
         );
         maybeAwardSetCompletionBonus(state, winner.id, company.group, nowMs, events);
@@ -1485,9 +1539,9 @@ function finalizeAuction(
               state,
               nowMs,
               "auction_won",
-              `${winner.name} won ${company.name} at auction for $${auction.currentBid.toLocaleString()}!`,
+              `${winnerMask} unmasked: ${winner.name} won ${company.name} for $${auction.currentBid.toLocaleString()}!`,
               winner.id,
-              { position: auction.position, amount: auction.currentBid },
+              { position: auction.position, amount: auction.currentBid, mask: winnerMask },
             ),
           );
           maybeAwardSetCompletionBonus(state, winner.id, company.group, nowMs, events);
@@ -1520,7 +1574,7 @@ function finalizeAuction(
   }
 
   // Drain queued auctions (e.g. multiple expired mortgages on the same round tick)
-  if (!drainAuctionQueue(state, nowMs, events)) {
+  if (!drainAuctionQueue(state, nowMs, events, rng)) {
     resumeAfterAuction(state, auction.resumePhase, nowMs, rng, events);
   }
   settleIfCurrentBankrupt(state, nowMs, events);
@@ -1981,7 +2035,7 @@ export function declineProperty(
     ),
   ];
 
-  const started = startAuction(state, position, "declined", player.id, "post_roll", nowMs, events);
+  const started = startAuction(state, position, "declined", player.id, "post_roll", nowMs, events, rng);
   if (!started) {
     finishLandingOrRunM1(state, player, state.lastRoll?.total ?? 0, nowMs, rng, events, 0);
   }
@@ -1989,10 +2043,9 @@ export function declineProperty(
 }
 
 /**
- * Places a bid during an active round-robin auction.
- * Supports either a quick increment (`{ increment: 2 | 10 | 50 | 100 }`) or an explicit amount (`{ amount }`).
- * On the very first bid (`hasBid === false`), the player may bid exactly `openingBid` (10% of face price)
- * or `openingBid + increment`.
+ * Places a bid during an active anonymous economy-scaled auction.
+ * Supports either an explicit amount (`{ amount }`) or the dynamic minimum step (`{ increment }`).
+ * On the very first bid (`hasBid === false`), the player may bid `openingBid` or higher.
  */
 export function placeAuctionBid(
   state: GameState,
@@ -2020,12 +2073,11 @@ export function placeAuctionBid(
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return fail("Player is not active in this auction.");
   if (!auction.eligibleOrder.includes(playerId)) return fail("Player is not active in this auction.");
-  const minInc = Math.min(...auction.increments);
-  let targetAmount: number;
 
+  let targetAmount: number;
   if ("increment" in bid) {
-    if (!auction.increments.includes(bid.increment)) {
-      return fail(`Invalid increment +$${bid.increment}. Allowed: ${auction.increments.map((n) => `+$${n}`).join(", ")}.`);
+    if (!Number.isInteger(bid.increment) || bid.increment < auction.minIncrement) {
+      return fail(`Minimum increment is +$${auction.minIncrement.toLocaleString()}.`);
     }
     targetAmount = auction.currentBid + bid.increment;
   } else {
@@ -2033,12 +2085,12 @@ export function placeAuctionBid(
       return fail("Bid amount must be a positive integer.");
     }
     if (!state.rules.auctionAllowCustomBid) {
-      return fail("Custom bid amounts are disabled; use the increment options.");
+      return fail("Custom bid amounts are disabled; use the minimum increment bid.");
     }
     targetAmount = bid.amount;
   }
 
-  const minAllowed = auction.hasBid ? auction.currentBid + minInc : auction.openingBid;
+  const minAllowed = auction.hasBid ? auction.currentBid + auction.minIncrement : auction.openingBid;
   if (targetAmount < minAllowed) {
     return fail(`Bid must be at least $${minAllowed.toLocaleString()}.`);
   }
@@ -2047,20 +2099,35 @@ export function placeAuctionBid(
     return fail(`Insufficient cash to bid $${targetAmount.toLocaleString()} (you have $${player.cash.toLocaleString()}).`);
   }
 
+  const company = getCompany(auction.position);
   auction.currentBid = targetAmount;
   auction.highestBidderId = player.id;
   auction.hasBid = true;
+  auction.bidCount += 1;
+  auction.minIncrement = computeAuctionMinIncrement(
+    company.price,
+    targetAmount,
+    auction.economyIndex,
+    auction.bidCount,
+  );
 
-  const company = getCompany(auction.position);
+  const bidderMask = getMaskForPlayer(auction, player.id);
   const events: GameEvent[] = [
     ...preEvents,
     emitEvent(
       state,
       nowMs,
       "auction_bid",
-      `${player.name} bid $${targetAmount.toLocaleString()} for ${company.name}.`,
-      player.id,
-      { position: auction.position, amount: targetAmount },
+      `${bidderMask} bid $${targetAmount.toLocaleString()} for ${company.name}.`,
+      undefined,
+      {
+        position: auction.position,
+        amount: targetAmount,
+        nextMinIncrement: auction.minIncrement,
+        mask: bidderMask,
+        bidderName: player.name,
+        bidderTeam: player.team ?? undefined,
+      },
     ),
   ];
 
@@ -2111,10 +2178,14 @@ export function passAuction(
   auction.passedPlayerIds.push(playerId);
   auction.eligibleOrder.splice(auction.currentBidderIndex, 1);
 
+  const passerMask = getMaskForPlayer(auction, playerId);
   const events: GameEvent[] = [
     ...preEvents,
-    emitEvent(state, nowMs, "auction_passed", `${player.name} passed in the auction.`, player.id, {
+    emitEvent(state, nowMs, "auction_passed", `${passerMask} passed in the auction.`, undefined, {
       position: auction.position,
+      mask: passerMask,
+      bidderName: player.name,
+      bidderTeam: player.team ?? undefined,
     }),
   ];
 
@@ -3159,7 +3230,7 @@ function tickMortgagesForPlayer(
         state,
         nowMs,
         "mortgage_expired",
-        `Mortgage on ${company.name} expired! Sending to forced auction (starting at $${getAuctionOpeningBid(company.price, state.rules).toLocaleString()}).`,
+        `Mortgage on ${company.name} expired! Sending to anonymous economy-scaled auction.`,
         ownerId,
         { position: pos },
       ),

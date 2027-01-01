@@ -274,16 +274,9 @@ export function runBotStep(
         return placeAuctionBid(state, bidder.id, { amount: state.phase.openingBid }, nowMs, rng);
       }
 
-      // Pick the smallest increment (+$2, +$10, +$50, +$100) that keeps pace cleanly
-      const inc =
-        state.phase.currentBid < company.price * 0.5 && state.phase.increments.includes(50)
-          ? 50
-          : state.phase.currentBid < company.price * 0.8 && state.phase.increments.includes(10)
-            ? 10
-            : Math.min(...state.phase.increments);
-
-      if (state.phase.currentBid + inc <= ceiling) {
-        return placeAuctionBid(state, bidder.id, { increment: inc }, nowMs, rng);
+      const nextBid = state.phase.currentBid + state.phase.minIncrement;
+      if (nextBid <= ceiling) {
+        return placeAuctionBid(state, bidder.id, { amount: nextBid }, nowMs, rng);
       }
       return passAuction(state, bidder.id, nowMs, rng);
     }

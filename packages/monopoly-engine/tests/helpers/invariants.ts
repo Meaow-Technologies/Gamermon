@@ -17,11 +17,11 @@
  *   low      - hygiene / message-level inconsistency
  */
 import {
+  AUCTION_HARD_FLOOR,
   CHANCE_CARDS,
   COMPANY_SPACES,
   PROPERTY_GROUPS,
   STANDARD_CHANCE_IDS,
-  getAuctionOpeningBid,
   isAuctionPropertyValid,
   tradePhaseError,
 } from "../../src/index.js";
@@ -660,12 +660,17 @@ export function checkInvariants(state: GameState): Violation[] {
     if (new Set(a.passedPlayerIds).size !== a.passedPlayerIds.length) {
       push("auction.passed-duplicate", "low", "passedPlayerIds contains duplicates", { where });
     }
-    const openingExpected = getAuctionOpeningBid(company.price, state.rules);
-    if (a.openingBid !== openingExpected) {
-      push("auction.opening-bid", "high", "openingBid does not match the configured opening ratio", {
+    if (!isInt(a.openingBid) || a.openingBid < AUCTION_HARD_FLOOR || a.openingBid > company.price) {
+      push("auction.opening-bid", "high", "openingBid must be within [AUCTION_HARD_FLOOR, company.price]", {
         where,
         openingBid: a.openingBid,
-        expected: openingExpected,
+        price: company.price,
+      });
+    }
+    if (!isInt(a.minIncrement) || a.minIncrement < 50) {
+      push("auction.min-increment", "high", "minIncrement must be an integer >= 50", {
+        where,
+        minIncrement: a.minIncrement,
       });
     }
     if (!isInt(a.currentBid) || a.currentBid < a.openingBid) {
@@ -712,10 +717,8 @@ export function checkInvariants(state: GameState): Violation[] {
         }
       }
     }
-    if (!Array.isArray(a.increments) || a.increments.some((n) => !Number.isInteger(n) || n <= 0)) {
-      push("auction.increments", "high", "auction increments must be positive integers", { where });
-    } else if (JSON.stringify(a.increments) !== JSON.stringify(state.rules.auctionIncrements)) {
-      push("auction.increments-config", "low", "auction increments differ from rules.auctionIncrements", { where });
+    if (!Number.isFinite(a.economyIndex) || a.economyIndex < 0 || a.economyIndex > 1) {
+      push("auction.economy-index", "high", "auction economyIndex must be in [0, 1]", { where });
     }
     if (a.deadlineMs !== null && !isFiniteNum(a.deadlineMs)) {
       push("auction.deadline", "medium", "auction deadline must be null or finite", { where });

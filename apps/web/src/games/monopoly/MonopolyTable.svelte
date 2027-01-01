@@ -5,6 +5,7 @@
     getRentTaxRate,
     type GameEvent,
     type GameState,
+    type PublicAuctionView,
   } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState } from "@gamermon/shared";
   import CustomSelect from "../../components/CustomSelect.svelte";
@@ -33,6 +34,7 @@
     elapsedActiveMs: number;
     turnDeadlineMs: number | null;
     lastRevealedCard: { cardId: string; title: string; description: string; drawnByPlayerId: string | null } | null;
+    auctionView: PublicAuctionView | null;
     eligibility: {
       upgradablePositions: number[];
       mortgageablePositions: number[];
@@ -980,6 +982,7 @@
                       {isHost}
                       {nowMs}
                       lastRevealedCard={projected.lastRevealedCard}
+                      publicAuctionView={projected.auctionView}
                       diceRolling={motion.diceRolling}
                       diceSettleKey={motion.diceSettleKey}
                       {onAction}
@@ -1182,6 +1185,7 @@
                 {isHost}
                 {nowMs}
                 lastRevealedCard={projected.lastRevealedCard}
+                publicAuctionView={projected.auctionView}
                 diceRolling={motion.diceRolling}
                 diceSettleKey={motion.diceSettleKey}
                 compact={true}
@@ -1433,6 +1437,7 @@
             {isHost}
             {nowMs}
             lastRevealedCard={projected.lastRevealedCard}
+            publicAuctionView={projected.auctionView}
             diceRolling={motion.diceRolling}
             diceSettleKey={motion.diceSettleKey}
             {onAction}
@@ -1580,6 +1585,7 @@
             {isHost}
             {nowMs}
             lastRevealedCard={projected.lastRevealedCard}
+            publicAuctionView={projected.auctionView}
             diceRolling={motion.diceRolling}
             diceSettleKey={motion.diceSettleKey}
             {onAction}

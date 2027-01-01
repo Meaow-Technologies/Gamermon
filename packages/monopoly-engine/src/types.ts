@@ -254,6 +254,44 @@ export interface BuyDecisionState {
   price: number;
 }
 
+export type AuctionMood = "cold" | "cool" | "balanced" | "warm" | "hot";
+
+export interface AuctionQuote {
+  openingBid: number;
+  /** Effective opening fraction of listed price after floor/cap (0.15..1.00). */
+  openingRatio: number;
+  /** Economy-scaled minimum bid increment. */
+  minIncrement: number;
+  /** Composite 0..1 economy heat score. */
+  economyIndex: number;
+  mood: AuctionMood;
+  liquidityRatio: number;
+  scarcityRatio: number;
+  sectorHeat: number;
+  affordabilityCapped: boolean;
+}
+
+export interface AuctionParticipantView {
+  label: string;
+  isSelf: boolean;
+  isTeammate: boolean;
+  isCurrent: boolean;
+  isHighest: boolean;
+  passed: boolean;
+}
+
+export interface PublicAuctionView {
+  currentMask: string | null;
+  highestMask: string | null;
+  activeCount: number;
+  isMyTurn: boolean;
+  youAreHighest: boolean;
+  youPassed: boolean;
+  teammateCurrentName: string | null;
+  teammateHighestName: string | null;
+  participants: AuctionParticipantView[];
+}
+
 export interface AuctionState {
   kind: "auction";
   position: number;
@@ -261,6 +299,8 @@ export interface AuctionState {
   /** Former owner (for mortgage_expired / own_mortgage) or decliner (for declined). */
   originPlayerId: string | null;
   openingBid: number;
+  /** Effective opening ratio of listed price chosen by the economy engine (0.15..1.00). */
+  openingRatio: number;
   currentBid: number;
   highestBidderId: string | null;
   /** Ordered list of player IDs still active in the auction (haven't passed). */
@@ -269,8 +309,16 @@ export interface AuctionState {
   currentBidderIndex: number;
   /** Players who have passed and left this auction. */
   passedPlayerIds: string[];
-  /** Allowed quick increment steps (+$2, +$10, +$50, +$100). */
-  increments: readonly number[];
+  /** Dynamic economy-scaled minimum increment required for the next bid. */
+  minIncrement: number;
+  /** Number of bids placed so far in this auction (gently escalates minIncrement). */
+  bidCount: number;
+  /** Snapshotted composite 0..1 economy score when this auction opened. */
+  economyIndex: number;
+  /** Human-readable market mood derived from economyIndex. */
+  economyMood: AuctionMood;
+  /** Randomized mythological mask assigned to each bidder for this auction (redacted on wire). */
+  masks: Record<string, string>;
   /** True once at least one bid has been placed. */
   hasBid: boolean;
   /** Deadline timestamp (ms) when current bidder auto-passes. */

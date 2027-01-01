@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { GameEvent, GameState } from "@gamermon/monopoly-engine";
+  import type { GameEvent, GameState, PublicAuctionView } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState, ServerRoomMessage } from "@gamermon/shared";
   import CustomSelect from "../components/CustomSelect.svelte";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
@@ -15,6 +15,7 @@
     elapsedActiveMs: number;
     turnDeadlineMs: number | null;
     lastRevealedCard: { cardId: string; title: string; description: string; drawnByPlayerId: string | null } | null;
+    auctionView: PublicAuctionView | null;
     eligibility: {
       upgradablePositions: number[];
       mortgageablePositions: number[];

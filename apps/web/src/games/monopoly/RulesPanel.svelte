@@ -45,9 +45,9 @@
     </div>
 
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
-      <div class="font-bold">10%-Open Round-Robin Auctions</div>
+      <div class="font-bold">Economy-Aware Anonymous Auctions</div>
       <p class="mt-0.5 opacity-80">
-        Declined companies open at {Math.round(rules.auctionOpeningPriceRatio * 100)}% price with 20s turns and +$2/+$10/+$50/+$100 + custom bids.
+        Prices scale dynamically between 15% and 100% of list price (min $150) using table liquidity, scarcity, set heat, and rent-tax cooling. Minimum raises scale with the market, and opponents bid behind mythological masks until the gavel drops (teammates stay visible in 2v2).
       </p>
     </div>
 

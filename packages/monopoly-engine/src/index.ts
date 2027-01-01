@@ -4,6 +4,7 @@ export * from "./board.js";
 export * from "./modes.js";
 export * from "./chance.js";
 export * from "./economy.js";
+export * from "./auction.js";
 export * from "./events.js";
 export * from "./helpers.js";
 export * from "./actions.js";

@@ -1,6 +1,7 @@
 import {
   acceptRoll,
   acceptTrade,
+  buildPublicAuctionView,
   buildUpgrade,
   buyProperty,
   CHANCE_CARDS,
@@ -28,6 +29,7 @@ import {
   placeAuctionBid,
   playCasino,
   proposeTrade,
+  redactAuctionState,
   requestPause,
   resolveMysteryChoice,
   rollDice,
@@ -45,6 +47,7 @@ import {
   type GameEvent,
   type GameMode,
   type GameState,
+  type PublicAuctionView,
   type Rng,
 } from "@gamermon/monopoly-engine";
 import type { MonopolyAction, SandboxCommand } from "@gamermon/shared";
@@ -73,6 +76,7 @@ export interface MonopolyProjectedView {
     description: string;
     drawnByPlayerId: string | null;
   } | null;
+  auctionView: PublicAuctionView | null;
   eligibility: {
     upgradablePositions: number[];
     mortgageablePositions: number[];
@@ -175,17 +179,19 @@ export const monopolyAdapter: GameAdapter<
       case "decline":
         res = declineProperty(state, playerId, nowMs, rng);
         break;
-      case "auction_bid":
+      case "auction_bid": {
+        const defaultInc = state.phase.kind === "auction" ? state.phase.minIncrement : 50;
         res = placeAuctionBid(
           state,
           playerId,
           action.amount !== undefined
             ? { amount: action.amount }
-            : { increment: action.increment ?? 2 },
+            : { increment: action.increment ?? defaultInc },
           nowMs,
           rng,
         );
         break;
+      }
       case "auction_pass":
         res = passAuction(state, playerId, nowMs, rng);
         break;
@@ -291,8 +297,18 @@ export const monopolyAdapter: GameAdapter<
         }
       : null;
 
+    const auctionView =
+      state.phase.kind === "auction"
+        ? buildPublicAuctionView(state, state.phase, viewerId)
+        : null;
+
+    const safeState =
+      state.phase.kind === "auction"
+        ? { ...publicState, phase: redactAuctionState(state.phase) }
+        : publicState;
+
     return {
-      state: publicState,
+      state: safeState,
       chanceDeckRemaining: chanceDeck.length,
       chanceDiscardCount: chanceDiscard.length,
       currentPlayerId: getCurrentPlayer(state).id,
@@ -300,6 +316,7 @@ export const monopolyAdapter: GameAdapter<
       elapsedActiveMs: getActiveElapsedMs(state, nowMs),
       turnDeadlineMs,
       lastRevealedCard,
+      auctionView,
       eligibility: {
         upgradablePositions: getUpgradableProperties(state, viewerId).map((p) => p.position),
         mortgageablePositions: getMortgageableProperties(state, viewerId).map((p) => p.position),

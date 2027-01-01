@@ -96,19 +96,24 @@ function makeQueueEntry(
   resumePhase: AuctionState["resumePhase"],
 ): AuctionState {
   const company = getCompany(position);
-  const openingBid = Math.max(1, Math.round(company.price * state.rules.auctionOpeningPriceRatio));
+  const openingBid = Math.max(150, Math.round((company.price * 0.3) / 50) * 50);
   return {
     kind: "auction",
     position,
     reason,
     originPlayerId,
     openingBid,
+    openingRatio: Number((openingBid / company.price).toFixed(2)),
     currentBid: openingBid,
     highestBidderId: null,
     eligibleOrder,
     currentBidderIndex: 0,
     passedPlayerIds: [],
-    increments: state.rules.auctionIncrements,
+    minIncrement: 50,
+    bidCount: 0,
+    economyIndex: 0.2,
+    economyMood: "cold",
+    masks: Object.fromEntries(eligibleOrder.map((id, i) => [id, `Mask ${i + 1}`])),
     hasBid: false,
     deadlineMs: 20_000,
     resumePhase,
@@ -386,11 +391,12 @@ describe("auction queue and eligibility hardening (F2)", () => {
     expect(active.currentBidderIndex).toBe(0);
     expect(active.hasBid).toBe(false);
 
-    expect(placeAuctionBid(state, "p3", { amount: 60 }, 2100).ok).toBe(true);
+    const activeOpen = active.openingBid;
+    expect(placeAuctionBid(state, "p3", { amount: activeOpen }, 2100).ok).toBe(true);
     expect(passAuction(state, "p1", 2200).ok).toBe(true);
     expect(state.properties[3]!.ownerId).toBe("p3");
     expect(state.properties[3]!.mortgaged).toBe(false);
-    expect(state.players[2]!.cash).toBe(15_000 - 60);
+    expect(state.players[2]!.cash).toBe(15_000 - activeOpen);
   });
 
   it("clears the auction queue when the turn advances", () => {
@@ -407,7 +413,8 @@ describe("auction queue and eligibility hardening (F2)", () => {
     const state = mk("classic", ["p1", "p2", "p3", "p4"]);
     state.phase = { kind: "buy_decision", playerId: "p1", position: 39, price: 4000 };
     declineProperty(state, "p1", 1000); // eligible [p2, p3, p4]
-    placeAuctionBid(state, "p2", { amount: 400 }, 1100);
+    const open = (phaseOf(state) as AuctionState).openingBid;
+    placeAuctionBid(state, "p2", { amount: open }, 1100);
     expect(surrender(state, "p2", 1200).ok).toBe(true);
     expect(state.players[1]!.bankrupt).toBe(true);
     const auction = phaseOf(state);
@@ -418,11 +425,11 @@ describe("auction queue and eligibility hardening (F2)", () => {
     expect(auction.eligibleOrder).not.toContain("p2");
     expect(auction.currentBid).toBe(auction.openingBid);
 
-    // Auction continues: p3 bids opening, p4 passes, p3 wins for $400.
-    expect(placeAuctionBid(state, "p3", { amount: 400 }, 1300).ok).toBe(true);
+    // Auction continues: p3 bids opening, p4 passes, p3 wins for openingBid.
+    expect(placeAuctionBid(state, "p3", { amount: auction.openingBid }, 1300).ok).toBe(true);
     expect(passAuction(state, "p4", 1400).ok).toBe(true);
     expect(state.properties[39]!.ownerId).toBe("p3");
-    expect(state.players[2]!.cash).toBe(15_000 - 400);
+    expect(state.players[2]!.cash).toBe(15_000 - auction.openingBid);
   });
 
   it("rejects non-active/non-eligible passers and prunes a corrupt bankrupt bidder", () => {
@@ -451,7 +458,8 @@ describe("auction queue and eligibility hardening (F2)", () => {
     const state = mk("classic", ["p1", "p2", "p3"]);
     state.phase = { kind: "buy_decision", playerId: "p1", position: 3, price: 600 };
     declineProperty(state, "p1", 1000); // eligible [p2, p3], deadline 21,000
-    placeAuctionBid(state, "p2", { amount: 60 }, 2000); // p3's turn, deadline 22,000
+    const open = (phaseOf(state) as AuctionState).openingBid;
+    placeAuctionBid(state, "p2", { amount: open }, 2000); // p3's turn, deadline 22,000
     const before = phaseOf(state);
     expect(before.kind).toBe("auction");
     if (before.kind === "auction") expect(before.deadlineMs).toBe(22_000);
@@ -472,7 +480,8 @@ describe("auction queue and eligibility hardening (F2)", () => {
     state.phase = { kind: "buy_decision", playerId: "p1", position: 39, price: 4000 };
     declineProperty(state, "p1", 1000); // eligible [p2, p3, p4]
     expect(passAuction(state, "p2", 2000).ok).toBe(true); // p2 passed; deadline 22,000
-    expect(placeAuctionBid(state, "p3", { amount: 400 }, 3000).ok).toBe(true); // p4's turn, 23,000
+    const open = (phaseOf(state) as AuctionState).openingBid;
+    expect(placeAuctionBid(state, "p3", { amount: open }, 3000).ok).toBe(true); // p4's turn, 23,000
     const before = phaseOf(state);
     expect(before.kind).toBe("auction");
     if (before.kind === "auction") expect(before.deadlineMs).toBe(23_000);
@@ -496,7 +505,7 @@ describe("auction queue and eligibility hardening (F2)", () => {
       state.properties[pos]!.mortgageRoundsLeft = 1;
     }
     state.properties[39]!.ownerId = "p2"; // Microsoft, mortgage value $2,000
-    state.players[1]!.cash = 100;
+    state.players[1]!.cash = 350;
     state.currentPlayerIndex = 2; // p3's turn ends -> p1's turn starts and expires both mortgages
     state.phase = { kind: "post_roll" };
     expect(endTurn(state, "p3", 1000).ok).toBe(true);
@@ -506,8 +515,9 @@ describe("auction queue and eligibility hardening (F2)", () => {
     expect(first.position).toBe(1);
     expect(state.auctionQueue.map((a) => a.position)).toEqual([3]);
 
-    // p2 wins #1 for $60 but cannot pay cash -> auction-win debt; the queue is parked with the debt.
-    expect(placeAuctionBid(state, "p2", { amount: 60 }, 1100).ok).toBe(true);
+    // p2 wins #1 for openingBid but cannot pay cash -> auction-win debt; the queue is parked with the debt.
+    const firstOpen = first.openingBid;
+    expect(placeAuctionBid(state, "p2", { amount: firstOpen }, 1100).ok).toBe(true);
     state.players[1]!.cash = 0; // simulate cash drained after the bid (e.g. mid-auction trade in old bug)
     expect(passAuction(state, "p3", 1200).ok).toBe(true);
     expect(passAuction(state, "p1", 1300).ok).toBe(true);
@@ -524,7 +534,7 @@ describe("auction queue and eligibility hardening (F2)", () => {
     expect(mortgageProperty(state, "p2", 39, 1400).ok).toBe(true);
     expect(payDebt(state, "p2", 1500).ok).toBe(true);
     expect(state.properties[1]!.ownerId).toBe("p2");
-    expect(state.players[1]!.cash).toBe(2000 - 60);
+    expect(state.players[1]!.cash).toBe(2000 - firstOpen);
     const nextAuction = phaseOf(state);
     expect(nextAuction.kind).toBe("auction");
     if (nextAuction.kind === "auction") expect(nextAuction.position).toBe(3);
@@ -547,7 +557,7 @@ describe("auction queue and eligibility hardening (F2)", () => {
     expect(expiring.eligibleOrder).toEqual(["p2", "p3", "p1"]);
     expect(passAuction(state, "p2", 1100).ok).toBe(true);
     expect(passAuction(state, "p3", 1150).ok).toBe(true);
-    expect(placeAuctionBid(state, "p1", { amount: 60 }, 1200).ok).toBe(true);
+    expect(placeAuctionBid(state, "p1", { amount: expiring.openingBid }, 1200).ok).toBe(true);
     expect(state.properties[3]!.ownerId).toBe("p1");
     expect(phaseOf(state).kind).toBe("jail_turn");
     expect(getCurrentPlayer(state).id).toBe("p1");
@@ -674,14 +684,15 @@ describe("Speed Die M1 scoping and resumption (F3)", () => {
     expect(state.phase.kind).toBe("buy_decision");
     expect(declineProperty(state, "p1", 1100).ok).toBe(true);
     expect(state.phase.kind).toBe("auction");
-    expect(placeAuctionBid(state, "p2", { amount: 60 }, 1200).ok).toBe(true); // p2 now owns every company
+    const m1Open = (phaseOf(state) as AuctionState).openingBid;
+    expect(placeAuctionBid(state, "p2", { amount: m1Open }, 1200).ok).toBe(true); // p2 now owns every company
     expect(passAuction(state, "p3", 1300).ok).toBe(true); // finalize -> M1 moves p1 to Visa (#5)
 
     expect(state.players[0]!.bankrupt).toBe(true);
     expect(state.players[0]!.cash).toBe(0);
     expect(state.properties[3]!.ownerId).toBe("p2");
-    // p2 paid $60 for Walmart and inherited p1's remaining $10 as the rent creditor.
-    expect(state.players[1]!.cash).toBe(state.rules.startingCash - 60 + 10);
+    // p2 paid m1Open for Walmart and inherited p1's remaining $10 as the rent creditor.
+    expect(state.players[1]!.cash).toBe(state.rules.startingCash - m1Open + 10);
     expect(phaseOf(state).kind).toBe("pre_roll");
     expect(getCurrentPlayer(state).id).toBe("p2");
     expect(state.pendingM1PlayerId).toBeNull();
@@ -890,7 +901,8 @@ describe("pause deadline preservation (F5)", () => {
     const state = mk("classic", ["p1", "p2", "p3"]);
     state.phase = { kind: "buy_decision", playerId: "p1", position: 3, price: 600 };
     declineProperty(state, "p1", 1000);
-    placeAuctionBid(state, "p2", { amount: 60 }, 2000);
+    const open = (phaseOf(state) as AuctionState).openingBid;
+    placeAuctionBid(state, "p2", { amount: open }, 2000);
     const auction = phaseOf(state);
     expect(auction.kind).toBe("auction");
     if (auction.kind !== "auction") return;
@@ -913,7 +925,7 @@ describe("pause deadline preservation (F5)", () => {
 
     handleTimeout(state, 48_800);
     expect(state.properties[3]!.ownerId).toBe("p2");
-    expect(state.players[1]!.cash).toBe(15_000 - 60);
+    expect(state.players[1]!.cash).toBe(15_000 - open);
     expect(phaseOf(state).kind).toBe("post_roll");
   });
 
@@ -1795,7 +1807,7 @@ describe("determinism and invariants", () => {
                 const bidderId = ph.eligibleOrder[ph.currentBidderIndex];
                 if (bidderId) {
                   if (choiceRng.next() < 0.6) {
-                    const inc = pick(choiceRng, ph.increments);
+                    const inc = ph.minIncrement;
                     const res = placeAuctionBid(state, bidderId, { increment: inc }, nowMs, engineRng);
                     if (!res.ok) passAuction(state, bidderId, nowMs, engineRng);
                   } else {
