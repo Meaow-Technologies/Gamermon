@@ -398,6 +398,14 @@
   const elapsedMin = $derived(projected.elapsedActiveMs / 60_000);
   const rentTaxRate = $derived(getRentTaxRate(gs.rules, elapsedMin));
   const salaryRemainingMs = $derived(Math.max(0, gs.rules.salaryStopMinutes * 60_000 - projected.elapsedActiveMs));
+  const idleCountdownLabel = $derived.by(() => {
+    const closeAt = room.idleCloseAtMs;
+    if (!closeAt) return null;
+    const leftSec = Math.max(0, Math.ceil((closeAt - nowMs) / 1000));
+    const m = Math.floor(leftSec / 60);
+    const s = leftSec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  });
 
   // Hide landed-tile event lines (and dice_rolled while cubes are still mid-air!)
   const visibleEvents = $derived.by(() => {
@@ -758,6 +766,17 @@
 {/if}
 
 <!-- Full-Viewport Game Table (Zero dead space on mobile & gigantic centered board on desktop!) -->
+{#if idleCountdownLabel}
+  <div
+    class="fixed left-1/2 top-2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-amber-500 bg-amber-100 px-3.5 py-1 text-xs font-bold text-paper-ink shadow-lg"
+    role="alert"
+  >
+    <span>Room closing due to inactivity</span>
+    <span class="rounded bg-paper-ink px-1.5 py-0.5 font-mono text-[11px] font-black tabular-nums text-amber-300">
+      {idleCountdownLabel}
+    </span>
+  </div>
+{/if}
 <div class="mx-auto flex h-dvh w-full max-w-[1600px] flex-col gap-1.5 overflow-hidden px-1.5 pb-[calc(4.35rem+env(safe-area-inset-bottom))] pt-1.5 sm:px-2.5 lg:flex-row lg:items-center lg:justify-center lg:gap-3 lg:px-4 lg:py-2">
   <!-- MOBILE TOP CONTROL BAR (status pill + pause + mute + gear, matching crisp mobile layout!) -->
   <div class="flex shrink-0 items-center gap-1.5 lg:hidden">

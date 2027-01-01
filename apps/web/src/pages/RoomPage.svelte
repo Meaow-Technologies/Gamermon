@@ -18,6 +18,7 @@
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
   import { SEAT_TOKENS, getSeatToken } from "../games/monopoly/art/tokens.js";
   import { auth, openAuthModal, startDiscordLogin } from "../lib/auth.svelte.js";
+  import { clearActiveRoom, setActiveRoom } from "../lib/activeRoom.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
 
@@ -116,8 +117,8 @@
   let invitedIds = $state<Record<string, boolean>>({});
   let inviteError = $state<string | null>(null);
 
-  // Kicked / Banned notice
-  let removedNotice = $state<{ kind: "kicked" | "banned" | "ready_timeout"; message: string } | null>(null);
+  // Kicked / Banned / Idle-closed notice
+  let removedNotice = $state<{ kind: "kicked" | "banned" | "ready_timeout" | "idle_closed"; message: string } | null>(null);
   let reconnectKey = $state(0);
 
   // Player Profile Preview popup (delegated to shared PlayerPreviewModal)
@@ -133,16 +134,26 @@
     }
   });
 
-  // Live ticker for 20s Ready Check & 3.4s Starting Game loading bar
+  // Live ticker for 20s Ready Check, 3.4s Starting Game loading bar, and 3m Idle Warning countdown
   let lobbyNowMs = $state(Date.now());
   $effect(() => {
-    const active = Boolean(room?.readyCheck || room?.startingUntilMs);
-    if (!active) return;
+    const fast = Boolean(room?.readyCheck || room?.startingUntilMs);
+    const warn = Boolean(room?.idleCloseAtMs);
+    if (!fast && !warn) return;
     lobbyNowMs = Date.now() + clockOffsetMs;
     const id = setInterval(() => {
       lobbyNowMs = Date.now() + clockOffsetMs;
-    }, 100);
+    }, fast ? 100 : 1000);
     return () => clearInterval(id);
+  });
+
+  const idleCountdownLabel = $derived.by(() => {
+    const closeAt = room?.idleCloseAtMs;
+    if (!closeAt) return null;
+    const leftSec = Math.max(0, Math.ceil((closeAt - lobbyNowMs) / 1000));
+    const m = Math.floor(leftSec / 60);
+    const s = leftSec % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
   });
 
   const readyCheckView = $derived.by(() => {
@@ -238,17 +249,27 @@
       path: `/ws/room/${code.toUpperCase()}`,
       onStatus: (s) => (wsStatus = s),
       onClose: (event) => {
-        if (event.code === 4001 || event.code === 4002 || event.code === 4003) {
+        if (event.code === 4001 || event.code === 4002 || event.code === 4003 || event.code === 4004) {
+          clearActiveRoom();
           if (!removedNotice) {
             removedNotice = {
-              kind: event.code === 4002 ? "banned" : event.code === 4003 ? "ready_timeout" : "kicked",
+              kind:
+                event.code === 4004
+                  ? "idle_closed"
+                  : event.code === 4002
+                    ? "banned"
+                    : event.code === 4003
+                      ? "ready_timeout"
+                      : "kicked",
               message:
                 event.reason ||
-                (event.code === 4002
-                  ? "You were banned from this room."
-                  : event.code === 4003
-                    ? "You were kicked for not readying up in time."
-                    : "You were kicked from this room."),
+                (event.code === 4004
+                  ? "This room was closed after 15 minutes of inactivity."
+                  : event.code === 4002
+                    ? "You were banned from this room."
+                    : event.code === 4003
+                      ? "You were kicked for not readying up in time."
+                      : "You were kicked from this room."),
             };
           }
           return false;
@@ -259,6 +280,7 @@
         if (socket) clockOffsetMs = socket.clockOffsetMs;
         if (msg.type === "snapshot") {
           room = msg.room;
+          setActiveRoom(msg.room.code, msg.room.status);
           viewerId = msg.viewerId;
           isSpectator = msg.isSpectator;
           view = (msg.view as ProjectedView | null) ?? null;
@@ -268,13 +290,20 @@
           errorMsg = null;
         } else if (msg.type === "events") {
           room = msg.room;
+          setActiveRoom(msg.room.code, msg.room.status);
           view = (msg.view as ProjectedView | null) ?? null;
           if (msg.matchReport !== undefined) matchReport = msg.matchReport;
           events = [...events, ...(msg.events as GameEvent[])].slice(-120);
         } else if (msg.type === "chat_message") {
           chat = [...chat.slice(-79), msg.message];
         } else if (msg.type === "error") {
-          if (msg.code === "kicked" || msg.code === "banned" || msg.code === "ready_timeout") {
+          if (
+            msg.code === "kicked" ||
+            msg.code === "banned" ||
+            msg.code === "ready_timeout" ||
+            msg.code === "idle_closed"
+          ) {
+            clearActiveRoom();
             removedNotice = { kind: msg.code, message: msg.message };
           } else {
             errorMsg = msg.message;
@@ -291,6 +320,7 @@
 
   function sendLobby(action: Record<string, unknown>): void {
     errorMsg = null;
+    if (action.kind === "leave_room") clearActiveRoom();
     socket?.send({ type: "lobby_action", action });
   }
 
@@ -443,16 +473,18 @@
   <div class="mx-auto max-w-md px-4 py-16">
     <div class="retro-shadow space-y-4 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-6 text-center text-paper-ink">
       <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-loss">
-        {removedNotice.kind === "banned"
-          ? "Banned from Room"
-          : removedNotice.kind === "ready_timeout"
-            ? "Not Ready in Time"
-            : "Kicked from Room"}
+        {removedNotice.kind === "idle_closed"
+          ? "Room Closed (Idle)"
+          : removedNotice.kind === "banned"
+            ? "Banned from Room"
+            : removedNotice.kind === "ready_timeout"
+              ? "Not Ready in Time"
+              : "Kicked from Room"}
       </div>
       <h1 class="font-display text-2xl font-bold">#{code.toUpperCase()}</h1>
       <p class="text-sm opacity-85">{removedNotice.message}</p>
       <div class="flex flex-wrap justify-center gap-2 pt-1">
-        {#if removedNotice.kind !== "banned"}
+        {#if removedNotice.kind !== "banned" && removedNotice.kind !== "idle_closed"}
           <button
             type="button"
             class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-4 text-xs font-bold text-white"
@@ -497,6 +529,16 @@
       </div>
     {:else}
       <div class="grid gap-5 lg:grid-cols-12">
+        {#if idleCountdownLabel}
+          <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-amber-500 bg-amber-100 px-4 py-2.5 text-paper-ink lg:col-span-12">
+            <span class="text-xs font-bold">
+              Idle warning: send a message or make a change to keep this room open.
+            </span>
+            <span class="shrink-0 rounded border border-paper-ink bg-paper-ink px-2 py-0.5 font-mono text-xs font-black tabular-nums text-amber-300">
+              {idleCountdownLabel}
+            </span>
+          </div>
+        {/if}
         <!-- MAIN WAITING ROOM CARD (Clean list layout inspired by your screenshot!) -->
         <section class="lg:col-span-8">
           <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong border-l-4 border-l-[#6366f1] bg-surface">

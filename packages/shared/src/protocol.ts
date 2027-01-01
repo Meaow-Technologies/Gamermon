@@ -264,6 +264,8 @@ export interface RoomState {
   spectators?: RoomSpectator[];
   /** Delivered exclusively to the invited spectator socket for consent confirmation. */
   seatInvite?: RoomSeatInvite | null;
+  /** Set during the final 3-minute idle warning window; room auto-closes at this timestamp. */
+  idleCloseAtMs?: number | null;
   createdAtMs: number;
 }
 

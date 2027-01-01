@@ -17,6 +17,8 @@ import { buildMatchXpBreakdown, finalizeMonopolyMatchWithReport } from "../stats
 
 const MAX_CHAT_HISTORY = 80;
 const MAX_EVENT_HISTORY = 80;
+const IDLE_CLOSE_MS = 15 * 60 * 1000; // 15 minutes
+const IDLE_WARN_BEFORE_MS = 3 * 60 * 1000; // Warn when 3 minutes remain
 
 interface SocketMeta {
   userId: string;
@@ -61,6 +63,8 @@ export class GameRoomDO extends DurableObject<Env> {
   private matchReport: MatchEndReport | null = null;
   private bannedIds: string[] = [];
   private originalHostId: string | null = null;
+  private lastActivityMs = 0;
+  private idleWarned = false;
   private pendingSeatInvite: {
     spectatorId: string;
     spectatorName: string;
@@ -126,6 +130,9 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchReport = (await this.ctx.storage.get<MatchEndReport | null>("matchReport")) ?? null;
     this.bannedIds = (await this.ctx.storage.get<string[]>("bannedIds")) ?? [];
     this.originalHostId = (await this.ctx.storage.get<string | null>("originalHostId")) ?? this.room?.hostId ?? null;
+    this.lastActivityMs =
+      (await this.ctx.storage.get<number>("lastActivityMs")) ?? this.room?.createdAtMs ?? Date.now();
+    this.idleWarned = (await this.ctx.storage.get<boolean>("idleWarned")) ?? false;
     this.pendingSeatInvite = (await this.ctx.storage.get<typeof this.pendingSeatInvite>("pendingSeatInvite")) ?? null;
     this.loaded = true;
   }
@@ -146,8 +153,21 @@ export class GameRoomDO extends DurableObject<Env> {
       matchReport: this.matchReport,
       bannedIds: this.bannedIds,
       originalHostId: this.originalHostId,
+      lastActivityMs: this.lastActivityMs,
+      idleWarned: this.idleWarned,
       pendingSeatInvite: this.pendingSeatInvite,
     });
+  }
+
+  /** Marks real user/game activity and clears any active 3-minute idle warning. Returns true if a warning was cleared. */
+  private touchActivity(nowMs: number): boolean {
+    const clearedWarning = this.idleWarned;
+    this.lastActivityMs = nowMs;
+    this.idleWarned = false;
+    if (this.room) {
+      this.room.idleCloseAtMs = null;
+    }
+    return clearedWarning;
   }
 
   private getOrCreateDelta(playerId: string): MonopolyMatchDelta {
@@ -296,30 +316,29 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private async scheduleNextAlarm(nowMs = Date.now()): Promise<void> {
-    if (!this.room) {
+    if (!this.room || this.room.status === "ended") {
       await this.ctx.storage.deleteAlarm();
       return;
     }
+    const candidates: number[] = [];
+
+    // Idle warning (12m) or idle close (15m) alarm
+    const baseActivity = this.lastActivityMs > 0 ? this.lastActivityMs : this.room.createdAtMs;
+    const idleTarget = this.idleWarned
+      ? baseActivity + IDLE_CLOSE_MS
+      : baseActivity + (IDLE_CLOSE_MS - IDLE_WARN_BEFORE_MS);
+    candidates.push(idleTarget);
+
     if (this.room.status === "lobby") {
-      const target = this.room.startingUntilMs ?? this.room.readyCheck?.deadlineMs ?? null;
-      if (target === null) {
-        await this.ctx.storage.deleteAlarm();
-        return;
-      }
-      await this.ctx.storage.setAlarm(Math.max(nowMs + 150, target));
-      return;
+      const lobbyTarget = this.room.startingUntilMs ?? this.room.readyCheck?.deadlineMs ?? null;
+      if (lobbyTarget !== null) candidates.push(lobbyTarget);
+    } else if (this.gameState && this.room.status === "playing") {
+      const gameTarget = monopolyAdapter.getNextAlarmMs(this.gameState, nowMs);
+      if (gameTarget !== null) candidates.push(gameTarget);
     }
-    if (!this.gameState || this.room.status !== "playing") {
-      await this.ctx.storage.deleteAlarm();
-      return;
-    }
-    const nextMs = monopolyAdapter.getNextAlarmMs(this.gameState, nowMs);
-    if (nextMs === null) {
-      await this.ctx.storage.deleteAlarm();
-      return;
-    }
-    const safeNext = Math.max(nowMs + 150, nextMs);
-    await this.ctx.storage.setAlarm(safeNext);
+
+    const earliest = Math.min(...candidates);
+    await this.ctx.storage.setAlarm(Math.max(nowMs + 150, earliest));
   }
 
   private disconnectUserSockets(userId: string, code: number, reason: string, errCode: string): void {
@@ -578,8 +597,10 @@ export class GameRoomDO extends DurableObject<Env> {
         seats: [],
         spectatorCount: 0,
         spectators: [],
+        idleCloseAtMs: null,
         createdAtMs: Date.now(),
       };
+      this.touchActivity(this.room.createdAtMs);
 
       if (payload.includeHostSeat !== false) {
         this.room.seats.push({
@@ -601,6 +622,7 @@ export class GameRoomDO extends DurableObject<Env> {
 
       await this.persist();
       await this.syncDirectory();
+      await this.scheduleNextAlarm(this.room.createdAtMs);
       return Response.json({ ok: true, room: this.room });
     }
 
@@ -667,9 +689,11 @@ export class GameRoomDO extends DurableObject<Env> {
         lastActionAtMs: 0,
       } satisfies SocketMeta);
 
+      const nowConnect = Date.now();
+      this.touchActivity(nowConnect);
       await this.persist();
       await this.syncDirectory();
-      await this.scheduleNextAlarm(Date.now());
+      await this.scheduleNextAlarm(nowConnect);
       this.broadcastState();
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -726,13 +750,19 @@ export class GameRoomDO extends DurableObject<Env> {
         timestampMs: now,
       };
       this.chat = [...this.chat.slice(-(MAX_CHAT_HISTORY - 1)), chatMsg];
+      const clearedWarning = this.touchActivity(now);
       await this.persist();
+      await this.scheduleNextAlarm(now);
       this.broadcastChat(chatMsg);
+      if (clearedWarning) this.broadcastState();
       return;
     }
 
     if (env.type === "lobby_action") {
       const action = env.action;
+      if (action.kind !== "leave_room") {
+        this.touchActivity(now);
+      }
       if (action.kind === "leave_room") {
         if (this.room.status === "lobby") {
           const wasSeated = this.room.seats.some((s) => s.id === meta.userId);
@@ -1180,6 +1210,7 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
       this.serverSeq += 1;
+      this.touchActivity(now);
       if (monopolyAdapter.isGameOver(this.gameState)) {
         this.room.status = "ended";
         await this.maybeFinalizeStats(now);
@@ -1227,6 +1258,7 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       this.serverSeq += 1;
+      this.touchActivity(now);
       this.recordMatchEvents(outcome.events);
       if (monopolyAdapter.isGameOver(this.gameState)) {
         this.room.status = "ended";
@@ -1243,6 +1275,50 @@ export class GameRoomDO extends DurableObject<Env> {
     await this.ensureLoaded();
     if (!this.room) return;
     const now = Date.now();
+
+    // 0. 15-minute idle room auto-close & 3-minute warning
+    if (this.room.status !== "ended") {
+      const baseActivity = this.lastActivityMs > 0 ? this.lastActivityMs : this.room.createdAtMs;
+      if (now >= baseActivity + IDLE_CLOSE_MS) {
+        const activeUserIds = [
+          ...new Set(
+            this.ctx
+              .getWebSockets()
+              .map((sock) => (sock.deserializeAttachment() as SocketMeta | null)?.userId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        this.room.status = "ended";
+        this.room.idleCloseAtMs = null;
+        this.room.readyCheck = null;
+        this.room.startingUntilMs = null;
+        this.room.seats = [];
+        this.pendingSeatInvite = null;
+        this.idleWarned = false;
+        await this.addSystemChat("Room closed after 15 minutes of inactivity.");
+        await this.persist();
+        await this.syncDirectory();
+        await this.ctx.storage.deleteAlarm();
+        this.broadcastState();
+        for (const uid of activeUserIds) {
+          this.disconnectUserSockets(
+            uid,
+            4004,
+            "This room was closed after 15 minutes of inactivity.",
+            "idle_closed",
+          );
+        }
+        return;
+      }
+      if (!this.idleWarned && now >= baseActivity + (IDLE_CLOSE_MS - IDLE_WARN_BEFORE_MS)) {
+        this.idleWarned = true;
+        this.room.idleCloseAtMs = baseActivity + IDLE_CLOSE_MS;
+        await this.addSystemChat("Idle warning: this room will close in 3 minutes unless someone chats or plays.");
+        await this.persist();
+        await this.scheduleNextAlarm(now);
+        this.broadcastState();
+      }
+    }
 
     // 1. Lobby loading transition finished -> launch match for everyone simultaneously!
     if (this.room.status === "lobby" && this.room.startingUntilMs && now >= this.room.startingUntilMs) {

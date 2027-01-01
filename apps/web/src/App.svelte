@@ -3,6 +3,7 @@
   import AuthModal from "./components/AuthModal.svelte";
   import FriendRequestToast from "./components/FriendRequestToast.svelte";
   import Navbar from "./components/Navbar.svelte";
+  import ReturnToRoomBar from "./components/ReturnToRoomBar.svelte";
   import { loadSession, openAuthModal } from "./lib/auth.svelte.js";
   import { applyPreferences } from "./lib/preferences.svelte.js";
   import { initRouter, router } from "./lib/router.svelte.js";
@@ -114,4 +115,5 @@
 
   <AuthModal />
   <FriendRequestToast />
+  <ReturnToRoomBar />
 </div>
