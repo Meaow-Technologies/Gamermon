@@ -129,11 +129,12 @@ describe("D1 stats & leaderboard SQL integration", () => {
     const p1Profile = await getFullPlayerProfile(db, "p1");
     expect(p1Profile?.totalGamesPlayed).toBe(1);
     expect(p1Profile?.totalWins).toBe(1);
-    // Base XP (250) + achievements (first_win 100 + tycoon_50k 150 + casino_win 100 + mode_champ 150) = 750
-    expect(p1Profile?.globalXp).toBe(750);
+    // Itemized XP (60 finish + 120 win + 60 rent + 40 build + 35 bonus = 315)
+    // + achievements (first_win 100 + tycoon_50k 150 + casino_win 100 + mode_champ 150 = 500) = 815
+    expect(p1Profile?.globalXp).toBe(815);
     expect(p1Profile?.monopoly.stats.totalRentCollected).toBe(15_000);
 
-    // Global XP leaderboard ranks Bob (115 + 150 + 800 = 1065) above Alice (750)
+    // Global XP leaderboard ranks Bob (195 + 150 + 800 = 1145) above Alice (815)
     const globalLb = await getLeaderboardEntries(db, "global", "xp");
     expect(globalLb.map((e) => e.handle)).toEqual(["Bob", "Alice"]);
 

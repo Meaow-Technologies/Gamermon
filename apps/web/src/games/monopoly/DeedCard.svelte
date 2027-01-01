@@ -78,11 +78,14 @@
 
     <div class="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <CompanyEmblem {space} size={36} />
+        <div class="flex items-center gap-3">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1.5 shadow-sm">
+            <CompanyEmblem {space} size={38} />
+          </div>
           <div>
-            <div class="font-mono text-sm font-extrabold tabular-nums">{fmtCash(space.price)}</div>
-            <div class="text-[10px] opacity-70">{space.profile.sector}</div>
+            <div class="font-mono text-base font-extrabold tabular-nums">{fmtCash(space.price)}</div>
+            <div class="text-[10px] font-semibold opacity-75">{space.profile.sector}</div>
+            <div class="text-[9px] opacity-60">Est. {space.profile.founded} · {space.profile.headquarters}</div>
           </div>
         </div>
 

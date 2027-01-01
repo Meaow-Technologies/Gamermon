@@ -233,6 +233,63 @@ export interface SessionUser {
   level: number;
 }
 
+export interface MatchEndAchievementItem {
+  id: string;
+  name: string;
+  description: string;
+  bonusXp: number;
+}
+
+export interface MatchEndAlmostThereItem {
+  id: string;
+  name: string;
+  description: string;
+  current: number;
+  target: number;
+  prefix?: string;
+}
+
+export interface MatchEndXpLine {
+  label: string;
+  amount: number;
+}
+
+export interface MatchEndPlayerReport {
+  playerId: string | null;
+  displayName: string;
+  isBot: boolean;
+  placement: number;
+  netWorth: number;
+  xpEarned: number;
+  xpBreakdown: MatchEndXpLine[];
+  levelBefore: number;
+  levelAfter: number;
+  globalXpAfter: number;
+  currentLevelXp: number;
+  nextLevelXp: number;
+  stats: {
+    rentCollected: number;
+    buildingsBuilt: number;
+    auctionsWon: number;
+    setBonusesEarned: number;
+    mysteryCardsDrawn: number;
+    casinoBets: number;
+    casinoWins: number;
+    casinoJackpots: number;
+    rerollsUsed: number;
+  };
+  unlockedAchievements: MatchEndAchievementItem[];
+  almostThere: MatchEndAlmostThereItem[];
+}
+
+export interface MatchEndReport {
+  matchId: string;
+  mode: string;
+  durationMs: number;
+  isSandbox: boolean;
+  participants: MatchEndPlayerReport[];
+}
+
 export type ServerRoomMessage =
   | {
       type: "snapshot";
@@ -244,6 +301,7 @@ export type ServerRoomMessage =
       view: unknown;
       events?: unknown[];
       chat: ChatMessage[];
+      matchReport?: MatchEndReport | null;
     }
   | {
       type: "events";
@@ -252,6 +310,7 @@ export type ServerRoomMessage =
       events: unknown[];
       room: RoomState;
       view: unknown;
+      matchReport?: MatchEndReport | null;
     }
   | { type: "chat_message"; message: ChatMessage }
   | { type: "error"; code: string; message: string }

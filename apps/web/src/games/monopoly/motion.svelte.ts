@@ -1,4 +1,4 @@
-import type { GameEvent, PlayerState } from "@gamermon/monopoly-engine";
+import type { DiceRoll, GameEvent, PlayerState } from "@gamermon/monopoly-engine";
 import { fmtCash } from "./art/boardData.js";
 
 export type TileFxKind = "buy" | "build" | "bonus" | "demolish" | "land";
@@ -29,17 +29,27 @@ export interface MysteryReveal {
   drawerName: string;
 }
 
+export interface ActiveThrow {
+  id: number;
+  rollerName: string;
+  roll: DiceRoll;
+  settled: boolean;
+}
+
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
- * Svelte 5 reactive animation controller for Monopoly gameplay.
+ * Svelte 5 reactive animation & roll-reveal controller for Monopoly.
  *
+ * Key behavior:
+ * - Launches true 3D thrown dice in the center of the board on every `dice_rolled` / `reroll_used`.
+ * - Sets `revealPending = true` while the 3D dice are tossing AND while the player's token hops
+ *   tile-by-tile, so the landed tile card, Mystery card flip, and landing FX wait cleanly until
+ *   the dice settle AND the token arrives!
  * - Hydration-safe: seeds `lastSeq` from snapshot backlog so reconnecting never replays stale FX.
- * - Rapid-turn safe: new `player_moved` events cleanly supersede prior hop timers.
- * - Leak-free: `destroy()` clears every active timeout on unmount.
  */
 export class MonopolyMotion {
   visualPositions = $state<Record<string, number>>({});
@@ -48,6 +58,11 @@ export class MonopolyMotion {
   cashFloats = $state<Record<string, CashFloat[]>>({});
   cardFlash = $state<Record<string, { id: number; tone: "gain" | "loss" }>>({});
 
+  /** Active 3D thrown dice overlay on the board center (null when idle). */
+  activeThrow = $state<ActiveThrow | null>(null);
+  /** True from dice throw launch until token finishes hopping to the destination tile. */
+  revealPending = $state(false);
+  /** Kept for compact dice tray settle bounce sync. */
   diceRolling = $state(false);
   diceSettleKey = $state(0);
 
@@ -60,7 +75,8 @@ export class MonopolyMotion {
   private nextId = 1;
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private moveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private diceTimer: ReturnType<typeof setTimeout> | null = null;
+  private throwTimers: ReturnType<typeof setTimeout>[] = [];
+  private deferredFns: Array<() => void> = [];
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private mysteryTimer: ReturnType<typeof setTimeout> | null = null;
   private shakeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -74,12 +90,30 @@ export class MonopolyMotion {
     return id;
   }
 
-  /**
-   * Processes incoming `events` delta against the latest `players`.
-   * On the first call (initial snapshot / room switch), syncs positions silently without spamming old FX.
-   */
+  private clearThrowTimers(): void {
+    for (const t of this.throwTimers) {
+      clearTimeout(t);
+      this.timers.delete(t);
+    }
+    this.throwTimers = [];
+  }
+
+  private flushDeferred(): void {
+    const fns = this.deferredFns;
+    this.deferredFns = [];
+    for (const fn of fns) fn();
+  }
+
+  /** Allows tapping the overlay during a long throw/hop to reveal immediately if desired. */
+  skipReveal(): void {
+    this.clearThrowTimers();
+    this.activeThrow = null;
+    this.diceRolling = false;
+    this.revealPending = false;
+    this.flushDeferred();
+  }
+
   ingest(events: GameEvent[], players: PlayerState[], seatColorFor: (playerId: string) => string): void {
-    // Ensure newly added players always have a visual position.
     const nextPos = { ...this.visualPositions };
     let posChanged = false;
     for (const p of players) {
@@ -101,14 +135,97 @@ export class MonopolyMotion {
 
     const fresh = events.filter((e) => e.seq > this.lastSeq);
     if (fresh.length === 0) {
-      // Reconcile any drifted visual positions when no hop timer is active for a player.
-      this.reconcileIdlePositions(players);
+      if (!this.revealPending) this.reconcileIdlePositions(players);
       return;
     }
 
     this.lastSeq = fresh[fresh.length - 1]!.seq;
     const reduced = prefersReducedMotion();
     const playerName = (id?: string) => players.find((p) => p.id === id)?.name ?? "Player";
+
+    // Detect if this batch contains a dice roll so we can sequence throw -> hop -> reveal!
+    const rollEvent = fresh.find((e) => e.type === "dice_rolled" || e.type === "reroll_used");
+    const moveEvent = fresh.find((e) => e.type === "player_moved");
+    const shouldSequence = Boolean(rollEvent && !reduced);
+
+    if (shouldSequence) {
+      this.clearThrowTimers();
+      this.deferredFns = [];
+      this.revealPending = true;
+      this.diceRolling = true;
+
+      const d = rollEvent!.data ?? {};
+      const roll = d.roll as DiceRoll | undefined;
+      const rollerName = playerName(rollEvent!.playerId);
+      const throwId = this.nextId++;
+
+      if (roll) {
+        this.activeThrow = { id: throwId, rollerName, roll, settled: false };
+      }
+
+      // Hold the token at `from` until the 3D dice land!
+      if (moveEvent && moveEvent.playerId && typeof moveEvent.data?.from === "number") {
+        this.cancelMoveTimer(moveEvent.playerId);
+        this.visualPositions = { ...this.visualPositions, [moveEvent.playerId]: moveEvent.data.from };
+      }
+
+      // Schedule dice settle beat (1220ms), then hop token, then reveal landed tile!
+      const settleMs = roll?.speedDie ? 1240 : 1180;
+      const showDiceResultPauseMs = 260;
+
+      const t1 = this.schedule(() => {
+        if (this.activeThrow?.id === throwId) {
+          this.activeThrow = { ...this.activeThrow, settled: true };
+        }
+        this.diceRolling = false;
+        this.diceSettleKey++;
+
+        // Show doubles/triple/reroll celebration right as dice settle!
+        if (rollEvent!.type === "reroll_used") {
+          this.showBanner("⚡ REROLL!", `${rollerName} spent a Reroll Charge`, "gold");
+          if (rollEvent!.playerId) this.pushCashFloat(rollEvent!.playerId, "⚡ -1", "spark");
+        } else if (roll?.isTriple) {
+          this.showBanner("TRIPLE!", `${rollerName} can jump anywhere!`, "gold");
+          this.triggerShake(false);
+        } else if (roll?.isDoubles) {
+          this.showBanner("DOUBLES!", `${rollerName} rolled ${roll.die1}+${roll.die2}`, "accent");
+        }
+      }, settleMs);
+      this.throwTimers.push(t1);
+
+      const t2 = this.schedule(() => {
+        if (this.activeThrow?.id === throwId) {
+          this.activeThrow = null;
+        }
+        if (
+          moveEvent &&
+          moveEvent.playerId &&
+          typeof moveEvent.data?.from === "number" &&
+          typeof moveEvent.data?.to === "number"
+        ) {
+          this.animateMove(
+            moveEvent.playerId,
+            moveEvent.data.from,
+            moveEvent.data.to,
+            seatColorFor(moveEvent.playerId),
+            false,
+            () => {
+              this.revealPending = false;
+              this.flushDeferred();
+            },
+          );
+        } else {
+          this.revealPending = false;
+          this.flushDeferred();
+        }
+      }, settleMs + showDiceResultPauseMs);
+      this.throwTimers.push(t2);
+    }
+
+    const runOrDefer = (fn: () => void) => {
+      if (shouldSequence) this.deferredFns.push(fn);
+      else fn();
+    };
 
     for (const ev of fresh) {
       const d = ev.data ?? {};
@@ -117,75 +234,90 @@ export class MonopolyMotion {
       switch (ev.type) {
         case "dice_rolled":
         case "reroll_used": {
-          const roll = d.roll as { isDoubles?: boolean; isTriple?: boolean; die1?: number; die2?: number } | undefined;
-          this.triggerDiceRoll(reduced);
-          if (ev.type === "reroll_used") {
-            this.showBanner("⚡ REROLL!", `${playerName(pid)} spent a Reroll Charge`, "gold");
-            if (pid) this.pushCashFloat(pid, "⚡ -1", "spark");
-          } else if (roll?.isTriple) {
-            this.showBanner("TRIPLE!", `${playerName(pid)} can jump anywhere!`, "gold");
-            this.triggerShake(reduced);
-          } else if (roll?.isDoubles) {
-            this.showBanner("DOUBLES!", `${playerName(pid)} rolled ${roll.die1}+${roll.die2}`, "accent");
+          if (!shouldSequence) {
+            const roll = d.roll as DiceRoll | undefined;
+            this.diceRolling = false;
+            this.diceSettleKey++;
+            if (ev.type === "reroll_used") {
+              this.showBanner("⚡ REROLL!", `${playerName(pid)} spent a Reroll Charge`, "gold");
+              if (pid) this.pushCashFloat(pid, "⚡ -1", "spark");
+            } else if (roll?.isTriple) {
+              this.showBanner("TRIPLE!", `${playerName(pid)} can jump anywhere!`, "gold");
+            } else if (roll?.isDoubles) {
+              this.showBanner("DOUBLES!", `${playerName(pid)} rolled ${roll.die1}+${roll.die2}`, "accent");
+            }
           }
           break;
         }
 
         case "player_moved": {
+          if (shouldSequence && ev === moveEvent) break;
           const from = typeof d.from === "number" ? d.from : undefined;
           const to = typeof d.to === "number" ? d.to : undefined;
           if (pid && from !== undefined && to !== undefined) {
-            this.animateMove(pid, from, to, seatColorFor(pid), reduced);
+            runOrDefer(() => this.animateMove(pid, from, to, seatColorFor(pid), reduced));
           }
           break;
         }
 
         case "sent_to_jail": {
-          if (pid) {
-            this.cancelMoveTimer(pid);
-            this.visualPositions = { ...this.visualPositions, [pid]: 10 };
-            this.triggerHop(pid, true);
-            this.triggerTileFx(10, "demolish", "#ef4444");
-          }
-          this.showBanner("SENT TO JAIL!", playerName(pid), "loss");
-          this.triggerShake(reduced);
+          runOrDefer(() => {
+            if (pid) {
+              this.cancelMoveTimer(pid);
+              this.visualPositions = { ...this.visualPositions, [pid]: 10 };
+              this.triggerHop(pid, true);
+              this.triggerTileFx(10, "demolish", "#ef4444");
+            }
+            this.showBanner("SENT TO JAIL!", playerName(pid), "loss");
+            this.triggerShake(reduced);
+          });
           break;
         }
 
         case "passed_go": {
           const salary = Number(d.salary ?? 0);
-          if (pid && salary > 0) this.pushCashFloat(pid, `+${fmtCash(salary)}`, "gain");
-          this.showBanner("PASSED GO", salary > 0 ? `+${fmtCash(salary)} salary` : "GO salary ended", "gain");
+          runOrDefer(() => {
+            if (pid && salary > 0) this.pushCashFloat(pid, `+${fmtCash(salary)}`, "gain");
+            this.showBanner("PASSED GO", salary > 0 ? `+${fmtCash(salary)} salary` : "GO salary ended", "gain");
+          });
           break;
         }
 
         case "landed_on_go": {
           const total = Number(d.salary ?? 0) + Number(d.bonus ?? 0);
-          if (pid && total > 0) this.pushCashFloat(pid, `+${fmtCash(total)}`, "gain");
-          this.triggerTileFx(0, "bonus", "#facc15");
-          this.showBanner("LANDED ON GO!", total > 0 ? `+${fmtCash(total)} bonus` : undefined, "gold");
+          runOrDefer(() => {
+            if (pid && total > 0) this.pushCashFloat(pid, `+${fmtCash(total)}`, "gain");
+            this.triggerTileFx(0, "bonus", "#facc15");
+            this.showBanner("LANDED ON GO!", total > 0 ? `+${fmtCash(total)} bonus` : undefined, "gold");
+          });
           break;
         }
 
         case "reroll_charge_earned": {
-          if (pid) this.pushCashFloat(pid, "⚡ +1", "spark");
+          runOrDefer(() => {
+            if (pid) this.pushCashFloat(pid, "⚡ +1", "spark");
+          });
           break;
         }
 
         case "property_bought": {
           const pos = Number(d.position);
           const price = Number(d.price ?? 0);
-          if (pid && price > 0) this.pushCashFloat(pid, `-${fmtCash(price)}`, "loss");
-          if (!Number.isNaN(pos)) this.triggerTileFx(pos, "buy", pid ? seatColorFor(pid) : "#22c55e");
+          runOrDefer(() => {
+            if (pid && price > 0) this.pushCashFloat(pid, `-${fmtCash(price)}`, "loss");
+            if (!Number.isNaN(pos)) this.triggerTileFx(pos, "buy", pid ? seatColorFor(pid) : "#22c55e");
+          });
           break;
         }
 
         case "auction_won": {
           const pos = Number(d.position);
           const amount = Number(d.amount ?? 0);
-          if (pid && amount > 0) this.pushCashFloat(pid, `-${fmtCash(amount)}`, "loss");
-          if (!Number.isNaN(pos)) this.triggerTileFx(pos, "buy", pid ? seatColorFor(pid) : "#f59e0b");
-          this.showBanner("SOLD!", `${playerName(pid)} won for ${fmtCash(amount)}`, "gold");
+          runOrDefer(() => {
+            if (pid && amount > 0) this.pushCashFloat(pid, `-${fmtCash(amount)}`, "loss");
+            if (!Number.isNaN(pos)) this.triggerTileFx(pos, "buy", pid ? seatColorFor(pid) : "#f59e0b");
+            this.showBanner("SOLD!", `${playerName(pid)} won for ${fmtCash(amount)}`, "gold");
+          });
           break;
         }
 
@@ -193,14 +325,18 @@ export class MonopolyMotion {
           const gross = Number(d.grossRent ?? 0);
           const net = Number(d.netToOwner ?? 0);
           const creditorId = typeof d.creditorId === "string" ? d.creditorId : undefined;
-          if (pid && gross > 0) this.pushCashFloat(pid, `-${fmtCash(gross)}`, "loss");
-          if (creditorId && net > 0) this.pushCashFloat(creditorId, `+${fmtCash(net)}`, "gain");
+          runOrDefer(() => {
+            if (pid && gross > 0) this.pushCashFloat(pid, `-${fmtCash(gross)}`, "loss");
+            if (creditorId && net > 0) this.pushCashFloat(creditorId, `+${fmtCash(net)}`, "gain");
+          });
           break;
         }
 
         case "tax_paid": {
           const amount = Number(d.amount ?? 0);
-          if (pid && amount > 0) this.pushCashFloat(pid, `-${fmtCash(amount)}`, "loss");
+          runOrDefer(() => {
+            if (pid && amount > 0) this.pushCashFloat(pid, `-${fmtCash(amount)}`, "loss");
+          });
           break;
         }
 
@@ -238,42 +374,46 @@ export class MonopolyMotion {
 
         case "set_bonus_awarded": {
           const upgraded = Array.isArray(d.upgraded) ? (d.upgraded as Array<{ position: number }>) : [];
-          for (const u of upgraded) {
-            this.triggerTileFx(u.position, "bonus", "#facc15");
-          }
-          this.showBanner("COLOR SET +1 BONUS!", `${playerName(pid)} upgraded ${upgraded.length} tile(s)`, "gold");
+          runOrDefer(() => {
+            for (const u of upgraded) this.triggerTileFx(u.position, "bonus", "#facc15");
+            this.showBanner("COLOR SET +1 BONUS!", `${playerName(pid)} upgraded ${upgraded.length} tile(s)`, "gold");
+          });
           break;
         }
 
         case "chance_drawn": {
           const title = typeof d.title === "string" ? d.title : "Mystery Card";
           const description = typeof d.description === "string" ? d.description : ev.message;
-          this.showMysteryReveal(title, description, playerName(pid));
+          runOrDefer(() => this.showMysteryReveal(title, description, playerName(pid)));
           break;
         }
 
         case "mystery_choice_resolved": {
           const cardId = typeof d.cardId === "string" ? d.cardId : "";
-          if (cardId === "shared_cash_gift") {
-            const amount = Number(d.amount ?? 0);
-            const recipientId = typeof d.recipientId === "string" ? d.recipientId : undefined;
-            if (pid && amount > 0) this.pushCashFloat(pid, `+${fmtCash(amount)}`, "gain");
-            if (recipientId && amount > 0) this.pushCashFloat(recipientId, `+${fmtCash(amount)}`, "gain");
-            this.showBanner("SHARED GIFT!", `+${fmtCash(amount)} each!`, "gold");
-          } else if (cardId === "self_level_up" || cardId === "opponent_level_up") {
-            const pos = Number(d.position);
-            if (!Number.isNaN(pos)) this.triggerTileFx(pos, "bonus", "#22c55e");
-          } else if (cardId === "self_demolition" || cardId === "opponent_demolition") {
-            const pos = Number(d.position);
-            if (!Number.isNaN(pos)) this.triggerTileFx(pos, "demolish", "#ef4444");
-            this.triggerShake(reduced);
-          }
+          runOrDefer(() => {
+            if (cardId === "shared_cash_gift") {
+              const amount = Number(d.amount ?? 0);
+              const recipientId = typeof d.recipientId === "string" ? d.recipientId : undefined;
+              if (pid && amount > 0) this.pushCashFloat(pid, `+${fmtCash(amount)}`, "gain");
+              if (recipientId && amount > 0) this.pushCashFloat(recipientId, `+${fmtCash(amount)}`, "gain");
+              this.showBanner("SHARED GIFT!", `+${fmtCash(amount)} each!`, "gold");
+            } else if (cardId === "self_level_up" || cardId === "opponent_level_up") {
+              const pos = Number(d.position);
+              if (!Number.isNaN(pos)) this.triggerTileFx(pos, "bonus", "#22c55e");
+            } else if (cardId === "self_demolition" || cardId === "opponent_demolition") {
+              const pos = Number(d.position);
+              if (!Number.isNaN(pos)) this.triggerTileFx(pos, "demolish", "#ef4444");
+              this.triggerShake(reduced);
+            }
+          });
           break;
         }
 
         case "field_destruction": {
-          this.showBanner("FIELD DESTRUCTION!", ev.message, "loss");
-          this.triggerShake(reduced);
+          runOrDefer(() => {
+            this.showBanner("FIELD DESTRUCTION!", ev.message, "loss");
+            this.triggerShake(reduced);
+          });
           break;
         }
 
@@ -326,31 +466,38 @@ export class MonopolyMotion {
     }
   }
 
-  private animateMove(playerId: string, from: number, to: number, color: string, reduced: boolean): void {
+  private animateMove(
+    playerId: string,
+    from: number,
+    to: number,
+    color: string,
+    reduced: boolean,
+    onDone?: () => void,
+  ): void {
     this.cancelMoveTimer(playerId);
 
     if (reduced || from === to) {
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       if (from !== to) this.triggerTileFx(to, "land", color);
+      onDone?.();
       return;
     }
 
     const fwd = (to - from + 40) % 40;
     const bwd = (from - to + 40) % 40;
 
-    // Long jump (e.g., Triple die or Advance across the board) -> crisp single arc slam
     if (fwd > 15 && bwd > 6) {
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       this.triggerHop(playerId, true);
       this.triggerTileFx(to, "land", color);
+      this.schedule(() => onDone?.(), 260);
       return;
     }
 
     const dir = bwd <= 6 && bwd < fwd ? -1 : 1;
     const totalSteps = dir === 1 ? fwd : bwd;
-    const stepMs = totalSteps >= 9 ? 68 : totalSteps >= 5 ? 82 : 102;
+    const stepMs = totalSteps >= 9 ? 76 : totalSteps >= 5 ? 92 : 112;
 
-    // Build ordered path of tiles to hop across
     const path: number[] = [];
     for (let i = 1; i <= totalSteps; i++) {
       path.push((from + dir * i + 40) % 40);
@@ -369,12 +516,12 @@ export class MonopolyMotion {
       } else {
         this.moveTimers.delete(playerId);
         this.triggerTileFx(to, "land", color);
+        if (onDone) this.schedule(onDone, 220);
       }
     };
 
-    // Start immediately on first frame so controls feel responsive!
     this.visualPositions = { ...this.visualPositions, [playerId]: from };
-    const t = this.schedule(step, 18);
+    const t = this.schedule(step, 20);
     this.moveTimers.set(playerId, t);
   }
 
@@ -383,24 +530,6 @@ export class MonopolyMotion {
       ...this.hopTicks,
       [playerId]: { id: this.nextId++, slam },
     };
-  }
-
-  private triggerDiceRoll(reduced: boolean): void {
-    if (this.diceTimer) {
-      clearTimeout(this.diceTimer);
-      this.timers.delete(this.diceTimer);
-    }
-    if (reduced) {
-      this.diceRolling = false;
-      this.diceSettleKey++;
-      return;
-    }
-    this.diceRolling = true;
-    this.diceTimer = this.schedule(() => {
-      this.diceRolling = false;
-      this.diceSettleKey++;
-      this.diceTimer = null;
-    }, 560);
   }
 
   private triggerTileFx(pos: number, kind: TileFxKind, color: string): void {
@@ -488,7 +617,6 @@ export class MonopolyMotion {
       this.timers.delete(this.shakeTimer);
     }
     this.boardShaking = false;
-    // Defer one tick so consecutive shakes reliably restart the CSS keyframe.
     this.shakeTimer = this.schedule(() => {
       this.boardShaking = true;
       this.shakeTimer = this.schedule(() => {
@@ -502,7 +630,8 @@ export class MonopolyMotion {
     for (const id of this.timers) clearTimeout(id);
     this.timers.clear();
     this.moveTimers.clear();
-    this.diceTimer = null;
+    this.throwTimers = [];
+    this.deferredFns = [];
     this.bannerTimer = null;
     this.mysteryTimer = null;
     this.shakeTimer = null;

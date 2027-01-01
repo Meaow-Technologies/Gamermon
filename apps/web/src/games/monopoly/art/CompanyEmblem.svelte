@@ -1,67 +1,136 @@
 <script lang="ts">
   /**
-   * 100% original Gamermon vector emblems for sectors, corners, Mystery & Tax tiles.
-   * Zero third-party brand SVGs and zero assets from Monopolymon.
+   * Real-life company logo SVGs (served locally from /logos/<id>.svg) with graceful
+   * monogram fallback, plus responsive fluid SVGs for corners, Mystery, and Tax tiles.
    */
   import type { BoardSpace } from "./boardData.js";
   import { COMPANY_MONOGRAMS } from "./boardData.js";
 
-  let { space, size = 24 }: { space: BoardSpace; size?: number } = $props();
+  let { space, size = 28 }: { space: BoardSpace; size?: number } = $props();
+  let imgFailed = $state(false);
+
+  $effect(() => {
+    if (space.kind === "company") void space.id;
+    imgFailed = false;
+  });
 </script>
 
 {#if space.kind === "go"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <circle cx="18" cy="18" r="14" fill="var(--gm-gain)" stroke="var(--tile-ink)" stroke-width="2" />
-    <path d="M11 18h13m0 0-5-5m5 5-5 5" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <rect x="2" y="2" width="36" height="36" rx="8" fill="#15803d" stroke="#0b3b1e" stroke-width="2" />
+    <path d="M9 20h19m0 0-6.5-6.5M28 20l-6.5 6.5" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="20" y="12.5" text-anchor="middle" font-family="var(--font-mono)" font-size="7.5" font-weight="900" fill="#dcfce7">GO</text>
   </svg>
 {:else if space.kind === "jail"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <rect x="6" y="6" width="24" height="24" rx="4" fill="#f97316" fill-opacity="0.2" stroke="var(--tile-ink)" stroke-width="2" />
-    <path d="M12 6v24M18 6v24M24 6v24M6 18h24" stroke="var(--tile-ink)" stroke-width="2" />
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <rect x="2" y="2" width="36" height="36" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="2" />
+    <path d="M2 2 L38 38" stroke="#f59e0b" stroke-width="2.5" />
+    <path d="M8 22v14M13 22v14M18 22v14M6 27h14" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" />
+    <circle cx="29" cy="11" r="4.5" fill="#f472b6" />
+    <circle cx="29" cy="11" r="1.8" fill="#1e293b" />
   </svg>
 {:else if space.kind === "casino"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <rect x="4" y="6" width="28" height="24" rx="5" fill="#7c3aed" stroke="var(--tile-ink)" stroke-width="2" />
-    <text x="18" y="22.5" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="800" fill="#fde047">777</text>
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <rect x="2" y="4" width="36" height="32" rx="8" fill="#6d28d9" stroke="#1e1b4b" stroke-width="2" />
+    <rect x="6" y="12" width="8.5" height="16" rx="2" fill="#fffdf7" />
+    <rect x="15.75" y="12" width="8.5" height="16" rx="2" fill="#fffdf7" />
+    <rect x="25.5" y="12" width="8.5" height="16" rx="2" fill="#fffdf7" />
+    <text x="10.25" y="23.5" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="900" fill="#dc2626">7</text>
+    <text x="20" y="23.5" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="900" fill="#dc2626">7</text>
+    <text x="29.75" y="23.5" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="900" fill="#dc2626">7</text>
   </svg>
 {:else if space.kind === "go_to_jail"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <polygon points="18,4 32,29 4,29" fill="var(--gm-loss)" stroke="var(--tile-ink)" stroke-width="2" stroke-linejoin="round" />
-    <path d="M18 13v7M18 24.5v.5" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <rect x="2" y="2" width="36" height="36" rx="8" fill="#991b1b" stroke="#450a0a" stroke-width="2" />
+    <polygon points="20,6 34,31 6,31" fill="#fde047" stroke="#450a0a" stroke-width="2" stroke-linejoin="round" />
+    <path d="M20 14v8M20 26v.8" stroke="#450a0a" stroke-width="3.2" stroke-linecap="round" />
   </svg>
 {:else if space.kind === "chance"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <rect x="6" y="4" width="24" height="28" rx="4" fill="var(--gm-accent)" stroke="var(--tile-ink)" stroke-width="2" />
-    <text x="18" y="24" text-anchor="middle" font-family="var(--font-display)" font-size="18" font-weight="800" fill="var(--gm-accent-ink)">?</text>
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <text x="20" y="31" text-anchor="middle" font-family="var(--font-display)" font-size="32" font-weight="900" fill="#6366f1">?</text>
   </svg>
 {:else if space.kind === "tax"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <circle cx="18" cy="18" r="13" fill="var(--gm-loss)" fill-opacity="0.16" stroke="var(--gm-loss)" stroke-width="2" />
-    <text x="18" y="22.5" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="800" fill="var(--gm-loss)">$</text>
+  <svg
+    viewBox="0 0 40 40"
+    fill="none"
+    aria-hidden="true"
+    class="h-full w-full object-contain"
+    style="max-width: {size}px; max-height: {size}px;"
+  >
+    <circle cx="20" cy="20" r="15" fill="#dc2626" fill-opacity="0.14" stroke="#dc2626" stroke-width="2.5" />
+    <text x="20" y="26" text-anchor="middle" font-family="var(--font-mono)" font-size="18" font-weight="900" fill="#dc2626">$</text>
   </svg>
 {:else if space.kind === "company"}
-  <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
-    <rect
-      x="3"
-      y="3"
-      width="30"
-      height="30"
-      rx="7"
-      fill="var(--sector-{space.group})"
-      fill-opacity="0.18"
-      stroke="var(--sector-{space.group})"
-      stroke-width="2.2"
+  {#if !imgFailed}
+    <img
+      src="/logos/{space.id}.svg"
+      alt={space.name}
+      loading="eager"
+      decoding="async"
+      draggable="false"
+      class="pointer-events-none h-full w-full max-h-full max-w-full select-none object-contain"
+      onerror={() => (imgFailed = true)}
     />
-    <text
-      x="18"
-      y="22.2"
-      text-anchor="middle"
-      font-family="var(--font-mono)"
-      font-size="12"
-      font-weight="800"
-      fill="var(--tile-ink)"
+  {:else}
+    <svg
+      viewBox="0 0 36 36"
+      fill="none"
+      aria-hidden="true"
+      class="h-full w-full object-contain"
+      style="max-width: {size}px; max-height: {size}px;"
     >
-      {COMPANY_MONOGRAMS[space.id] ?? space.name.slice(0, 2).toUpperCase()}
-    </text>
-  </svg>
+      <rect
+        x="3"
+        y="3"
+        width="30"
+        height="30"
+        rx="7"
+        fill="var(--sector-{space.group})"
+        fill-opacity="0.18"
+        stroke="var(--sector-{space.group})"
+        stroke-width="2.2"
+      />
+      <text
+        x="18"
+        y="22.2"
+        text-anchor="middle"
+        font-family="var(--font-mono)"
+        font-size="12"
+        font-weight="800"
+        fill="var(--tile-ink)"
+      >
+        {COMPANY_MONOGRAMS[space.id] ?? space.name.slice(0, 2).toUpperCase()}
+      </text>
+    </svg>
+  {/if}
 {/if}

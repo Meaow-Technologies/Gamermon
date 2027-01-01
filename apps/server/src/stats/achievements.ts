@@ -114,3 +114,50 @@ export function evaluateMonopolyAchievements(
 
   return MONOPOLY_ACHIEVEMENTS.filter((a) => !alreadyUnlocked.has(a.id) && checks[a.id]);
 }
+
+export interface AlmostThereAchievement {
+  id: string;
+  name: string;
+  description: string;
+  current: number;
+  target: number;
+  prefix?: string;
+}
+
+/** Returns up to 3 closest locked achievements with progress toward unlocking. */
+export function computeAlmostThereAchievements(
+  totals: { gamesPlayed: number; wins: number; bestStreak: number; stats: MonopolyLifetimeStats },
+  unlocked: Set<string>,
+  limit = 3,
+): AlmostThereAchievement[] {
+  const s = totals.stats;
+  const candidates: Array<{ id: string; current: number; target: number; prefix?: string }> = [
+    { id: "first_win", current: totals.wins, target: 1 },
+    { id: "veteran_5", current: totals.gamesPlayed, target: 5 },
+    { id: "hat_trick", current: totals.bestStreak, target: 3 },
+    { id: "tycoon_50k", current: s.highestNetWorth, target: 50_000, prefix: "$" },
+    { id: "auction_shark", current: s.auctionsWon, target: 10 },
+    { id: "builder_15", current: s.buildingsBuilt, target: 15 },
+    { id: "set_bonus_5", current: s.setBonusesEarned, target: 5 },
+    { id: "mystery_10", current: s.mysteryCardsDrawn, target: 10 },
+    { id: "reroll_gamble", current: s.rerollsUsed, target: 5 },
+  ];
+
+  return candidates
+    .filter((c) => !unlocked.has(c.id) && c.current < c.target)
+    .map((c) => {
+      const def = MONOPOLY_ACHIEVEMENTS.find((a) => a.id === c.id)!;
+      return {
+        id: def.id,
+        name: def.name,
+        description: def.description,
+        current: c.current,
+        target: c.target,
+        prefix: c.prefix,
+        ratio: c.current / c.target,
+      };
+    })
+    .sort((a, b) => b.ratio - a.ratio)
+    .slice(0, limit)
+    .map(({ ratio: _r, ...rest }) => rest);
+}

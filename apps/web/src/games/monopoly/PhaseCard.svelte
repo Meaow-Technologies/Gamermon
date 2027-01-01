@@ -247,7 +247,9 @@
       <div class="mx-auto inline-flex items-center gap-1.5 rounded border border-paper-ink px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-white" style="background: var(--sector-{buyView.company.group})">
         {buyView.company.profile.sector}
       </div>
-      <div class="flex justify-center"><CompanyEmblem space={buyView.company} size={46} /></div>
+      <div class="mx-auto flex h-16 w-28 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-rule bg-white p-2 shadow-sm">
+        <CompanyEmblem space={buyView.company} size={52} />
+      </div>
       <div>
         <h3 class="font-display text-2xl font-bold leading-tight">{buyView.company.name}</h3>
         <div class="mt-0.5 font-mono text-2xl font-extrabold tabular-nums">{fmtCash(buyView.phase.price)}</div>

@@ -4,6 +4,7 @@ import {
   ClientEnvelopeSchema,
   type ChatMessage,
   type CreateRoomInput,
+  type MatchEndReport,
   type RoomSeat,
   type RoomState,
   type RoomSummary,
@@ -12,7 +13,7 @@ import {
 import type { Env } from "../index.js";
 import { applyMonopolySandboxCommand, monopolyAdapter } from "../games/monopolyAdapter.js";
 import type { MonopolyMatchDelta } from "../stats/achievements.js";
-import { finalizeMonopolyMatch } from "../stats/store.js";
+import { buildMatchXpBreakdown, finalizeMonopolyMatchWithReport } from "../stats/store.js";
 
 const MAX_CHAT_HISTORY = 80;
 const MAX_EVENT_HISTORY = 80;
@@ -56,6 +57,7 @@ export class GameRoomDO extends DurableObject<Env> {
   private matchStartedAtMs = 0;
   private statsPersisted = false;
   private playerDeltas: Record<string, MonopolyMatchDelta> = {};
+  private matchReport: MatchEndReport | null = null;
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
@@ -70,6 +72,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchStartedAtMs = (await this.ctx.storage.get<number>("matchStartedAtMs")) ?? 0;
     this.statsPersisted = (await this.ctx.storage.get<boolean>("statsPersisted")) ?? false;
     this.playerDeltas = (await this.ctx.storage.get<Record<string, MonopolyMatchDelta>>("playerDeltas")) ?? {};
+    this.matchReport = (await this.ctx.storage.get<MatchEndReport | null>("matchReport")) ?? null;
     this.loaded = true;
   }
 
@@ -86,6 +89,7 @@ export class GameRoomDO extends DurableObject<Env> {
       matchStartedAtMs: this.matchStartedAtMs,
       statsPersisted: this.statsPersisted,
       playerDeltas: this.playerDeltas,
+      matchReport: this.matchReport,
     });
   }
 
@@ -140,12 +144,57 @@ export class GameRoomDO extends DurableObject<Env> {
   }
 
   private async maybeFinalizeStats(nowMs: number): Promise<void> {
-    if (!this.room || !this.gameState || this.room.isDevSandbox || this.statsPersisted) return;
+    if (!this.room || !this.gameState) return;
     if (!monopolyAdapter.isGameOver(this.gameState)) return;
+
+    const summary = monopolyAdapter.summarizeMatch(this.gameState, nowMs);
+    if (this.room.isDevSandbox) {
+      if (!this.matchReport) {
+        this.matchReport = {
+          matchId: this.matchId || `${this.room.code}_${nowMs}`,
+          mode: summary.mode,
+          durationMs: Math.max(0, Math.round(summary.durationMs)),
+          isSandbox: true,
+          participants: summary.participants.map((p) => {
+            const d = (p.playerId && this.playerDeltas[p.playerId]) || this.getOrCreateDelta(p.playerId ?? p.displayName);
+            const xp = p.isBot ? { total: 0, lines: [] } : buildMatchXpBreakdown(p.placement, d);
+            return {
+              playerId: p.isBot ? null : p.playerId,
+              displayName: p.displayName,
+              isBot: p.isBot,
+              placement: p.placement,
+              netWorth: p.netWorth ?? 0,
+              xpEarned: xp.total,
+              xpBreakdown: xp.lines,
+              levelBefore: 1,
+              levelAfter: 1,
+              globalXpAfter: xp.total,
+              currentLevelXp: xp.total,
+              nextLevelXp: 500,
+              stats: {
+                rentCollected: d.rentCollected,
+                buildingsBuilt: d.buildingsBuilt,
+                auctionsWon: d.auctionsWon,
+                setBonusesEarned: d.setBonusesEarned,
+                mysteryCardsDrawn: d.mysteryCardsDrawn,
+                casinoBets: d.casinoBets,
+                casinoWins: d.casinoWins,
+                casinoJackpots: d.casinoJackpots,
+                rerollsUsed: d.rerollsUsed,
+              },
+              unlockedAchievements: [],
+              almostThere: [],
+            };
+          }),
+        };
+      }
+      return;
+    }
+
+    if (this.statsPersisted) return;
     this.statsPersisted = true;
     try {
-      const summary = monopolyAdapter.summarizeMatch(this.gameState, nowMs);
-      await finalizeMonopolyMatch(
+      const res = await finalizeMonopolyMatchWithReport(
         this.env.DB,
         this.matchId || `${this.room.code}_${nowMs}`,
         this.room.code,
@@ -154,6 +203,7 @@ export class GameRoomDO extends DurableObject<Env> {
         this.matchStartedAtMs || nowMs,
         nowMs,
       );
+      this.matchReport = res.report;
     } catch {
       // Allow retry on next alarm/persist only if D1 write threw unexpectedly.
       this.statsPersisted = false;
@@ -212,6 +262,7 @@ export class GameRoomDO extends DurableObject<Env> {
       view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId, nowMs) : null,
       events: this.eventLog.slice(-MAX_EVENT_HISTORY),
       chat: this.chat.slice(-MAX_CHAT_HISTORY),
+      matchReport: this.matchReport,
     };
   }
 
@@ -243,6 +294,7 @@ export class GameRoomDO extends DurableObject<Env> {
             events,
             room: this.room,
             view,
+            matchReport: this.matchReport,
           }
         : this.buildSnapshotFor(meta.userId, meta.isSpectator, now);
       try {
@@ -326,6 +378,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchStartedAtMs = nowMs;
     this.statsPersisted = false;
     this.playerDeltas = {};
+    this.matchReport = null;
     this.eventLog = [];
     this.serverSeq += 1;
     return { ok: true };
@@ -603,6 +656,7 @@ export class GameRoomDO extends DurableObject<Env> {
 
       if (action.kind === "rematch" && this.room.status === "ended") {
         this.gameState = null;
+        this.matchReport = null;
         this.room.status = "lobby";
         this.serverSeq += 1;
         await this.addSystemChat("Room returned to lobby for a rematch!");
@@ -626,6 +680,10 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
       this.serverSeq += 1;
+      if (monopolyAdapter.isGameOver(this.gameState)) {
+        this.room.status = "ended";
+        await this.maybeFinalizeStats(now);
+      }
       await this.persist();
       await this.scheduleNextAlarm(now);
       this.broadcastState(outcome.events);

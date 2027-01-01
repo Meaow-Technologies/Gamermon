@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GameEvent, GameState } from "@gamermon/monopoly-engine";
-  import type { ChatMessage, RoomState, ServerRoomMessage } from "@gamermon/shared";
+  import type { ChatMessage, MatchEndReport, RoomState, ServerRoomMessage } from "@gamermon/shared";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
@@ -29,6 +29,7 @@
   let chat = $state<ChatMessage[]>([]);
   let events = $state<GameEvent[]>([]);
   let view = $state<ProjectedView | null>(null);
+  let matchReport = $state<MatchEndReport | null>(null);
   let wsStatus = $state<"connecting" | "open" | "closed">("connecting");
   let errorMsg = $state<string | null>(null);
   let copied = $state(false);
@@ -51,6 +52,7 @@
 
     room = null;
     view = null;
+    matchReport = null;
     events = [];
     chat = [];
     errorMsg = null;
@@ -64,12 +66,14 @@
           viewerId = msg.viewerId;
           isSpectator = msg.isSpectator;
           view = (msg.view as ProjectedView | null) ?? null;
+          matchReport = msg.matchReport ?? null;
           events = ((msg.events as GameEvent[] | undefined) ?? []).slice(-120);
           chat = msg.chat;
           errorMsg = null;
         } else if (msg.type === "events") {
           room = msg.room;
           view = (msg.view as ProjectedView | null) ?? null;
+          if (msg.matchReport !== undefined) matchReport = msg.matchReport;
           events = [...events, ...(msg.events as GameEvent[])].slice(-120);
         } else if (msg.type === "chat_message") {
           chat = [...chat.slice(-79), msg.message];
@@ -136,6 +140,7 @@
   <MonopolyTable
     {room}
     projected={view}
+    {matchReport}
     {events}
     {chat}
     {viewerId}

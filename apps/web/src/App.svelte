@@ -43,7 +43,9 @@
 </script>
 
 <div class="flex min-h-screen flex-col bg-canvas text-foreground">
-  <Navbar />
+  {#if !playRoomCode}
+    <Navbar />
+  {/if}
 
   <main class="flex-1">
     {#if router.path === "/"}
