@@ -44,13 +44,10 @@ import {
 } from "../src/index.js";
 
 function seqRng(values: number[]): Rng {
-  // Prepend 0.9 so legacy deterministic roll assertions use the pure 2d6 branch of Hybrid Fate Dice
-  // without altering the bag rule itself (tested directly in gamermon_rules.test.ts).
-  const full = values.length === 1 && values[0] === 0.5 ? values : [0.9, ...values];
   let i = 0;
   return {
     next() {
-      const v = full[Math.min(i, full.length - 1)] ?? 0;
+      const v = values[Math.min(i, values.length - 1)] ?? 0;
       i += 1;
       return v;
     },

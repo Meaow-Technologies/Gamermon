@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { createCryptoRng, type GameEvent, type GameState } from "@gamermon/monopoly-engine";
+import type { GameEvent, GameState, Rng } from "@gamermon/monopoly-engine";
 import {
   ClientEnvelopeSchema,
   type ChatMessage,
@@ -55,9 +55,50 @@ export class GameRoomDO extends DurableObject<Env> {
   private botSeq = 1;
   private matchId = "";
   private matchStartedAtMs = 0;
+  private lastEntropyAtMs = 0;
   private statsPersisted = false;
   private playerDeltas: Record<string, MonopolyMatchDelta> = {};
   private matchReport: MatchEndReport | null = null;
+
+  /**
+   * Builds a fresh unbiased CSPRNG mixed with a SHA-256 digest of live server-observed
+   * table entropy (fresh 256-bit OS randomness + match ID + event seq + arrival timing
+   * delta + player positions/cash). Every die draw pulls fresh hardware CSPRNG bytes
+   * XORed with rotating SHA-256 words — zero bag cushion, zero guardrail.
+   */
+  private async createTableEntropyRng(nowMs: number, actorId: string): Promise<Rng> {
+    const hardwareSeed = new Uint8Array(32);
+    crypto.getRandomValues(hardwareSeed);
+    const deltaMs = this.lastEntropyAtMs > 0 ? nowMs - this.lastEntropyAtMs : 0;
+    this.lastEntropyAtMs = nowMs;
+
+    const boardSig = this.gameState
+      ? this.gameState.players.map((p) => `${p.position}:${p.cash}`).join(",")
+      : "lobby";
+    const metaBytes = new TextEncoder().encode(
+      `${this.matchId}|${this.serverSeq}|${actorId}|${nowMs}|${deltaMs}|${boardSig}`,
+    );
+    const combined = new Uint8Array(hardwareSeed.length + metaBytes.length);
+    combined.set(hardwareSeed, 0);
+    combined.set(metaBytes, hardwareSeed.length);
+
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", combined));
+    const mixWords = new Uint32Array(digest.buffer, digest.byteOffset, 8);
+    const liveBuf = new Uint32Array(1);
+    let idx = 0;
+
+    const nextUint32 = (): number => {
+      crypto.getRandomValues(liveBuf);
+      const word = mixWords[idx % mixWords.length]!;
+      idx += 1;
+      return (liveBuf[0]! ^ word) >>> 0;
+    };
+
+    return {
+      nextUint32,
+      next: () => nextUint32() / 4294967296,
+    };
+  }
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
@@ -356,14 +397,14 @@ export class GameRoomDO extends DurableObject<Env> {
     return seat.id;
   }
 
-  private startMatch(nowMs: number): { ok: boolean; error?: string } {
+  private async startMatch(nowMs: number): Promise<{ ok: boolean; error?: string }> {
     if (!this.room) return { ok: false, error: "Room not initialized." };
     const minPlayers = this.room.mode === "showdown" ? 3 : this.room.mode === "team2v2" ? 4 : 2;
     if (this.room.seats.length < minPlayers) {
       return { ok: false, error: `Need at least ${minPlayers} players (add bots to fill seats).` };
     }
 
-    const rng = createCryptoRng();
+    const rng = await this.createTableEntropyRng(nowMs, this.room.hostId);
     this.gameState = monopolyAdapter.createInitialState(
       this.room.code,
       this.room.seats.map((s) => ({
@@ -670,7 +711,7 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "start_game" && this.room.status === "lobby") {
-        const started = this.startMatch(now);
+        const started = await this.startMatch(now);
         if (!started.ok) {
           ws.send(JSON.stringify({ type: "error", code: "cannot_start", message: started.error ?? "Cannot start." } satisfies ServerRoomMessage));
           return;
@@ -703,7 +744,8 @@ export class GameRoomDO extends DurableObject<Env> {
         ws.send(JSON.stringify({ type: "error", code: "forbidden", message: "Not available." } satisfies ServerRoomMessage));
         return;
       }
-      const outcome = applyMonopolySandboxCommand(this.gameState, env.command, now, createCryptoRng());
+      const rng = await this.createTableEntropyRng(now, meta.userId);
+      const outcome = applyMonopolySandboxCommand(this.gameState, env.command, now, rng);
       if (!outcome.ok) {
         ws.send(JSON.stringify({ type: "error", code: "sandbox_error", message: outcome.error ?? "Failed." } satisfies ServerRoomMessage));
         return;
@@ -733,7 +775,8 @@ export class GameRoomDO extends DurableObject<Env> {
       meta.lastActionAtMs = now;
       ws.serializeAttachment(meta);
 
-      const outcome = monopolyAdapter.applyAction(this.gameState, meta.userId, env.action, now, createCryptoRng());
+      const rng = await this.createTableEntropyRng(now, meta.userId);
+      const outcome = monopolyAdapter.applyAction(this.gameState, meta.userId, env.action, now, rng);
       if (!outcome.ok) {
         ws.send(
           JSON.stringify({
@@ -763,7 +806,8 @@ export class GameRoomDO extends DurableObject<Env> {
     if (!this.room || !this.gameState || this.room.status !== "playing") return;
 
     const now = Date.now();
-    const outcome = monopolyAdapter.onAlarm(this.gameState, now, createCryptoRng());
+    const rng = await this.createTableEntropyRng(now, "alarm");
+    const outcome = monopolyAdapter.onAlarm(this.gameState, now, rng);
     if (outcome.events.length > 0) {
       this.serverSeq += 1;
       this.recordMatchEvents(outcome.events);

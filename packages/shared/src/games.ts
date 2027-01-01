@@ -18,7 +18,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     name: "Monopoly",
     tagline: "Own sectors, outbid rivals, bankrupt the table.",
     description:
-      "Fast real-company Monopoly with sector-scaled building, 10%-open round-robin auctions, 23-card Mystery deck, Hybrid Fate Dice, and Modern / 90s Vintage editions.",
+      "Fast real-company Monopoly with sector-scaled building, 10%-open round-robin auctions, 23-card Mystery deck, unbiased multi-factor dice, and Modern / 90s Vintage editions.",
     status: "playable",
     minPlayers: 2,
     maxPlayers: 5,

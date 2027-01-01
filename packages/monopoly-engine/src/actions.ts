@@ -48,7 +48,7 @@ import {
   unpauseGame,
 } from "./helpers.js";
 import { createRulesConfig, getAuctionOpeningBid, type CustomRulesOverrides } from "./modes.js";
-import { createDiceBag, defaultRng, drawHybrid2d6, randomInt, shuffle, type Rng } from "./rng.js";
+import { defaultRng, randomIntUnbiased, shuffle, type Rng } from "./rng.js";
 import type {
   ActionResult,
   AuctionState,
@@ -211,7 +211,7 @@ export function createGame(options: CreateGameOptions): GameState {
     auctionQueue: [],
     pendingM1PlayerId: null,
     turnTimeoutCharged: false,
-    diceBag: createDiceBag(rng),
+    diceBag: [],
     salaryEndAnnounced: false,
     setBonusAwardedGroups: [],
   };
@@ -237,21 +237,23 @@ export function isSpeedDieActive(state: GameState): boolean {
 
 /** Rolls 2d6 (uniform via rng) plus optional Speed Die. */
 export function rollDiceValues(useSpeedDie: boolean, rng: Rng): DiceRoll {
-  const die1 = randomInt(rng, 1, 6);
-  const die2 = randomInt(rng, 1, 6);
+  const die1 = randomIntUnbiased(rng, 1, 6);
+  const die2 = randomIntUnbiased(rng, 1, 6);
   return buildDiceRoll(die1, die2, useSpeedDie, rng);
 }
 
-/** Rolls 2d6 using Gamermon's Hybrid Fate Dice bag (75% bag / 25% pure random) plus optional Speed Die. */
-function rollHybridDiceValues(state: GameState, useSpeedDie: boolean, rng: Rng): DiceRoll {
-  const drawn = drawHybrid2d6(state.diceBag, rng);
-  state.diceBag = drawn.bag;
-  return buildDiceRoll(drawn.die1, drawn.die2, useSpeedDie, rng);
+/**
+ * Rolls 2d6 (plus optional Speed Die) using Gamermon's Unbiased Multi-Factor Dice:
+ * exact rejection-sampled independent throws with zero bag cushion and zero guardrail.
+ * Production servers supply a CSPRNG + SHA-256 live table-entropy RNG.
+ */
+function rollHybridDiceValues(_state: GameState, useSpeedDie: boolean, rng: Rng): DiceRoll {
+  return rollDiceValues(useSpeedDie, rng);
 }
 
 function buildDiceRoll(die1: number, die2: number, useSpeedDie: boolean, rng: Rng): DiceRoll {
   const speedDie: SpeedDieFace | null = useSpeedDie
-    ? SPEED_DIE_FACES[randomInt(rng, 0, SPEED_DIE_FACES.length - 1)]!
+    ? SPEED_DIE_FACES[randomIntUnbiased(rng, 0, SPEED_DIE_FACES.length - 1)]!
     : null;
 
   const isSpeedNumeric = speedDie === "1" || speedDie === "2" || speedDie === "3";
@@ -2226,13 +2228,13 @@ export function playCasino(
   // Bank funds the jackpot pool increase
   state.casinoJackpot += state.rules.casinoJackpotContribution;
 
-  const rolled = randomInt(rng, 1, 6);
+  const rolled = randomIntUnbiased(rng, 1, 6);
   const wonDie = uniquePicks.includes(rolled);
   const multiplier = 6 / uniquePicks.length;
   const diePayout = wonDie ? bet * multiplier : 0;
 
   // Independent 1-in-20 jackpot check
-  const jackpotRoll = randomInt(rng, 1, state.rules.casinoJackpotOdds);
+  const jackpotRoll = randomIntUnbiased(rng, 1, state.rules.casinoJackpotOdds);
   const wonJackpot = jackpotRoll === 1;
   const jackpotPayout = wonJackpot ? state.casinoJackpot : 0;
   if (wonJackpot) {

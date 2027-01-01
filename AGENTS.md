@@ -24,7 +24,7 @@ apps/web/                  Svelte 5 + Vite + Tailwind CSS v4 SPA
 
 - **Building Rule (Logic 1):** No full set required to build (`Solo → Lv 2`, `2 of 3 → Lv 3`, `Full set → Lv 5 Corp`). Classic full-set rule remains toggleable in Custom mode (`requireFullSetToBuild`).
 - **Mystery Deck (23 standard / 24 Showdown):** Duplicate `Birthday` and `Investment Matures` removed; 5 new public-reveal cards added (`Shared Cash Gift`, `Self Level Up`, `Opponent Level Up`, `Self Demolition`, `Opponent Demolition`). Level Up cards bypass Logic 1 cap (max Lv 5 Corp). No-target draws safely resolve with tailored luck messages.
-- **Roll Logic (Hybrid Fate Dice):** `75%` shuffled 36-combo bag (reshuffled at `<= 12` remaining) + `25%` independent random `2d6`, using `crypto.getRandomValues()` in production (`createSeededRng` in tests).
+- **Roll Logic (Unbiased Multi-Factor Dice):** Pure unbiased `2d6` (zero bag cushion, zero streak guardrail) using exact rejection sampling over uint32 (`randomIntUnbiased`), fed in production by fresh `crypto.getRandomValues()` XORed with a **SHA-256** digest of live server-observed table entropy (match ID, event sequence, arrival timing delta, player positions) (`createSeededRng` in tests).
 - **Reroll Charges:** Toggleable (`rerollChargesEnabled`). Max 1 held, earned on passing GO while GO salary is active; stops granting after GO salary ends, **unused charge is kept**.
 - **Rent Tax (3-way toggle):** `soft` (default: min 60 Classic / 45 Speed, `15%`, `+5%` / 10 min, cap `50%`), `off` (0%), `harsh` (`50% → 99%`).
 - **Custom Auctions:** 10% opening bid, round-robin (20s clock), `+$2`/`+$10`/`+$50`/`+$100` + custom bid, decliner excluded by default.

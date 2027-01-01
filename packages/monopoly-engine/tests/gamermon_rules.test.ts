@@ -17,6 +17,7 @@ import {
   handleTimeout,
   mortgageProperty,
   proposeTrade,
+  randomIntUnbiased,
   resolveMysteryChoice,
   rollDice,
   sellBuilding,
@@ -173,9 +174,8 @@ describe("Gamermon 23-card Mystery deck & 5 custom cards", () => {
     state.properties[1]!.ownerId = "p2"; // bare property, level 0
     state.players[0]!.position = 0;
     state.rules.rerollChargesEnabled = false;
-    // Put >12 pairs in bag with [1, 1] on top so drawHybrid2d6 pops [1, 1] without reshuffling.
-    state.diceBag = [...Array.from({ length: 13 }, () => [3, 4] as [number, number]), [1, 1]];
-    const rng = { next: () => 0.1 }; // draws from bag
+    // Deterministic roll of 1 + 1 -> lands on Chance (#2) with no bag cushioning
+    const rng = { next: () => 0 };
     const res = rollDice(state, "p1", 1000, rng);
     expect(res.ok).toBe(true);
     const noop = res.events.find((e) => e.type === "mystery_no_target");
@@ -211,17 +211,46 @@ describe("Gamermon 23-card Mystery deck & 5 custom cards", () => {
   });
 });
 
-describe("Hybrid Fate Dice & Reroll Charges", () => {
-  it("supports crypto RNG and reshuffles bag early at <= 12 remaining", () => {
+describe("Unbiased Multi-Factor Dice & Reroll Charges", () => {
+  it("uses exact rejection sampling in randomIntUnbiased and ignores legacy diceBag", () => {
     const cryptoRng = createCryptoRng();
     const val = cryptoRng.next();
     expect(val).toBeGreaterThanOrEqual(0);
     expect(val).toBeLessThan(1);
 
+    // Rejection sampling skips uint32 >= 4294967292 (range - (range % 6))
+    const draws = [0xffff_ffff, 0xffff_fffc, 5];
+    let i = 0;
+    const mock = {
+      nextUint32: () => draws[i++] ?? 0,
+      next: () => 0,
+    };
+    expect(randomIntUnbiased(mock, 1, 6)).toBe(6); // skipped 2 biased values, accepted 5 -> 1+5
+    expect(i).toBe(3);
+
+    // Legacy diceBag contents must NOT alter rollDice outcomes
+    const state = createGame({
+      id: "no-bag-cushion",
+      mode: "classic",
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+      nowMs: 0,
+      rng: createSeededRng(7),
+    });
+    state.diceBag = Array.from({ length: 36 }, () => [6, 6] as [number, number]);
+    const res = rollDice(state, "p1", 1000, { next: () => 0 });
+    expect(res.ok).toBe(true);
+    expect(state.lastRoll?.die1).toBe(1);
+    expect(state.lastRoll?.die2).toBe(1);
+    expect(state.diceBag).toHaveLength(36); // untouched
+
+    // Legacy helper still works if directly imported
     const bag = createDiceBag(createSeededRng(42)).slice(0, DICE_BAG_RESHUFFLE_AT);
-    const drawn = drawHybrid2d6(bag, { next: () => 0.1 }); // force bag path
+    const drawn = drawHybrid2d6(bag, { next: () => 0.1 });
     expect(drawn.fromBag).toBe(true);
-    expect(drawn.bag.length).toBe(35); // reshuffled to 36 then popped 1
+    expect(drawn.bag.length).toBe(35);
   });
 
   it("offers reroll_decision when holding a charge and keeps unused charge after timeout/salary end", () => {

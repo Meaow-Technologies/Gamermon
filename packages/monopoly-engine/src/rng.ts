@@ -4,6 +4,8 @@
 export interface Rng {
   /** Returns a floating-point number in [0, 1). */
   next(): number;
+  /** Optional raw unsigned 32-bit integer source for exact rejection sampling (zero modulo bias). */
+  nextUint32?(): number;
 }
 
 /** Default Math.random-backed RNG (prefer `createCryptoRng` in production servers). */
@@ -18,6 +20,10 @@ export const defaultRng: Rng = {
 export function createCryptoRng(): Rng {
   const buf = new Uint32Array(1);
   return {
+    nextUint32(): number {
+      crypto.getRandomValues(buf);
+      return buf[0]!;
+    },
     next(): number {
       crypto.getRandomValues(buf);
       return buf[0]! / 4294967296;
@@ -30,12 +36,16 @@ export function createCryptoRng(): Rng {
  */
 export function createSeededRng(seed: number): Rng {
   let state = seed >>> 0;
+  const nextUint32 = (): number => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return (t ^ (t >>> 14)) >>> 0;
+  };
   return {
+    nextUint32,
     next(): number {
-      state = (state + 0x6d2b79f5) >>> 0;
-      let t = Math.imul(state ^ (state >>> 15), 1 | state);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      return nextUint32() / 4294967296;
     },
   };
 }
@@ -43,6 +53,26 @@ export function createSeededRng(seed: number): Rng {
 /** Returns an integer in [min, max] inclusive. */
 export function randomInt(rng: Rng, min: number, max: number): number {
   return min + Math.floor(rng.next() * (max - min + 1));
+}
+
+/**
+ * Unbiased uniform integer in [min, max] inclusive using rejection sampling over uint32.
+ * Eliminates the `2^32 % span` modulo bias so every face has exact probability `1 / span`.
+ * Falls back to `randomInt` for simple mock RNGs in tests that only implement `next()`.
+ */
+export function randomIntUnbiased(rng: Rng, min: number, max: number): number {
+  const span = max - min + 1;
+  if (span <= 1) return min;
+  if (typeof rng.nextUint32 !== "function") {
+    return randomInt(rng, min, max);
+  }
+  const range = 0x1_0000_0000;
+  const limit = range - (range % span);
+  let value = rng.nextUint32() >>> 0;
+  while (value >= limit) {
+    value = rng.nextUint32() >>> 0;
+  }
+  return min + (value % span);
 }
 
 /** Returns a shuffled copy of an array using Fisher-Yates. */

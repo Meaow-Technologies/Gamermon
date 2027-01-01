@@ -77,6 +77,7 @@ export async function verifyToken(token: string, secret: string): Promise<string
   const sigBytes = base64UrlToBytes(encodedSig);
   const payloadBytes = base64UrlToBytes(encodedPayload);
   if (!sigBytes || !payloadBytes) return null;
+  if (!timingSafeEqualStrings(bytesToBase64Url(sigBytes), encodedSig)) return null;
 
   const key = await importHmacKey(secret);
   const sigBuffer = sigBytes.buffer.slice(

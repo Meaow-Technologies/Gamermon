@@ -38,9 +38,9 @@
     </div>
 
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
-      <div class="font-bold">Hybrid Fate Dice &amp; Reroll ({rules.rerollChargesEnabled ? "On" : "Off"})</div>
+      <div class="font-bold">Unbiased Dice &amp; Reroll ({rules.rerollChargesEnabled ? "On" : "Off"})</div>
       <p class="mt-0.5 opacity-80">
-        75% shuffled 36-combo bag (reshuffled at ≤12 left) + 25% pure luck 2d6. Passing GO while salary is active grants max 1 ⚡ Reroll Charge (kept even after salary ends).
+        Pure unbiased 2d6 via CSPRNG + SHA-256 live table entropy and exact rejection sampling (no bag cushion, no streak guardrail). Passing GO while salary is active grants max 1 ⚡ Reroll Charge (kept even after salary ends).
       </p>
     </div>
 
