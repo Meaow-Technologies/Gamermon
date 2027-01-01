@@ -170,12 +170,12 @@
   let sbCash = $state(25000);
   let sbTile = $state(20);
 
-  // Smooth local clock synced to server time
+  // Smooth 1s local clock synced to server time (every displayed countdown uses whole seconds)
   let nowMs = $state(Date.now());
   $effect(() => {
     const id = setInterval(() => {
       nowMs = Date.now() + clockOffsetMs;
-    }, 300);
+    }, 1000);
     return () => clearInterval(id);
   });
 

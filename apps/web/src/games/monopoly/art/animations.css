@@ -340,35 +340,6 @@
   backface-visibility: hidden;
 }
 
-/* --- 3D Mystery Card Public Reveal Flip --- */
-@keyframes gm-mystery-flip {
-  0% {
-    opacity: 0;
-    transform: perspective(900px) translate3d(0, -10px, 0) rotateY(88deg) scale(0.9);
-    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-  55% {
-    opacity: 1;
-    transform: perspective(900px) translate3d(0, 0, 0) rotateY(-8deg) scale(1.03);
-    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
-  }
-  80% {
-    transform: perspective(900px) translate3d(0, 0, 0) rotateY(3deg) scale(1);
-    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
-  }
-  100% {
-    opacity: 1;
-    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
-  }
-}
-
-.gm-mystery-flip {
-  transform-style: preserve-3d;
-  animation: gm-mystery-flip 0.72s linear both;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-}
-
 /* --- Drama Banner Ribbon (DOUBLES / TRIPLE / +1 SET BONUS / GO / JAIL / JACKPOT) --- */
 @keyframes gm-toast-pop {
   0% {
@@ -746,7 +717,6 @@
   .gm-board-shake,
   .gm-card-enter,
   .gm-phase-content-in,
-  .gm-mystery-flip,
   .gm-toast-pop,
   .gm-cash-float,
   .gm-flash-gain::after,

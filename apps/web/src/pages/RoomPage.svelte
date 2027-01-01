@@ -14,6 +14,7 @@
   } from "@gamermon/shared";
   import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
+  import PlayerPreviewModal from "../components/PlayerPreviewModal.svelte";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
   import { SEAT_TOKENS, getSeatToken } from "../games/monopoly/art/tokens.js";
   import { auth, openAuthModal, startDiscordLogin } from "../lib/auth.svelte.js";
@@ -41,18 +42,6 @@
     id: string;
     handle: string;
     avatarUrl: string | null;
-  }
-
-  interface PlayerPreview {
-    id: string;
-    handle: string;
-    provider: "guest" | "discord";
-    avatarUrl: string | null;
-    globalXp: number;
-    level: number;
-    monopolyPlayed: number;
-    monopolyWins: number;
-    relation: "self" | "none" | "friend" | "incoming" | "outgoing" | "unavailable";
   }
 
   const LOADING_LINES = [
@@ -131,15 +120,8 @@
   let removedNotice = $state<{ kind: "kicked" | "banned" | "ready_timeout"; message: string } | null>(null);
   let reconnectKey = $state(0);
 
-  // Player Profile Preview popup
-  let previewOpen = $state(false);
-  let previewLoading = $state(false);
-  let previewError = $state<string | null>(null);
-  let previewData = $state<PlayerPreview | null>(null);
-  let previewColor = $state("#6366f1");
-  let previewGlyph = $state("?");
-  let previewRole = $state("");
-  let friendBusy = $state(false);
+  // Player Profile Preview popup (delegated to shared PlayerPreviewModal)
+  let previewTarget = $state<{ id: string; role: string; color: string; glyph: string } | null>(null);
 
   // Auto-scroll waiting room chat so new messages push older ones up cleanly
   $effect(() => {
@@ -422,70 +404,19 @@
     invitedIds = { ...invitedIds, [toPlayerId]: true };
   }
 
-  async function openPlayerPreview(
+  function openPlayerPreview(
     seat: RoomState["seats"][number],
     color: string,
     glyph: string,
     role?: "Host" | "Player" | "Spectator",
-  ): Promise<void> {
+  ): void {
     if (seat.isBot) return;
-    previewOpen = true;
-    previewLoading = true;
-    previewError = null;
-    previewData = null;
-    previewColor = color;
-    previewGlyph = glyph;
-    previewRole = role ?? (seat.id === room?.hostId ? "Host" : "Player");
-    try {
-      const res = await fetch(`/api/players/${encodeURIComponent(seat.id)}/preview`);
-      if (!res.ok) {
-        previewError = "Could not load player profile.";
-        return;
-      }
-      previewData = (await res.json()) as PlayerPreview;
-    } catch {
-      previewError = "Network error loading profile.";
-    } finally {
-      previewLoading = false;
-    }
-  }
-
-  async function sendFriendRequestFromPreview(): Promise<void> {
-    if (!previewData || friendBusy) return;
-    friendBusy = true;
-    previewError = null;
-    try {
-      if (previewData.relation === "incoming") {
-        const res = await fetch("/api/friends/respond", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ userId: previewData.id, accept: true }),
-        });
-        if (!res.ok) {
-          const d = (await res.json().catch(() => null)) as { error?: string } | null;
-          previewError = d?.error ?? "Could not accept request.";
-          return;
-        }
-        previewData = { ...previewData, relation: "friend" };
-      } else if (previewData.relation === "none") {
-        const res = await fetch("/api/friends/request", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ targetId: previewData.id }),
-        });
-        if (!res.ok) {
-          const d = (await res.json().catch(() => null)) as { error?: string } | null;
-          previewError = d?.error ?? "Could not send request.";
-          return;
-        }
-        const d = (await res.json().catch(() => ({}))) as { status?: string };
-        previewData = { ...previewData, relation: d.status === "accepted" ? "friend" : "outgoing" };
-      }
-    } catch {
-      previewError = "Network error.";
-    } finally {
-      friendBusy = false;
-    }
+    previewTarget = {
+      id: seat.id,
+      role: role ?? (seat.id === room?.hostId ? "Host" : "Player"),
+      color,
+      glyph,
+    };
   }
 
   async function copyInvite(): Promise<void> {
@@ -1131,124 +1062,14 @@
 {/if}
 
 <!-- PLAYER PROFILE PREVIEW POPUP -->
-{#if previewOpen}
-  <div
-    class="gm-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-    role="presentation"
-    onclick={(e) => {
-      if (e.target === e.currentTarget) previewOpen = false;
-    }}
-  >
-    <div class="gm-card-enter retro-shadow w-full max-w-xs space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
-      <div class="flex items-center justify-between border-b border-paper-rule pb-2">
-        <span class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest opacity-65">
-          Player Profile
-        </span>
-        <button
-          type="button"
-          class="flex h-7 w-7 items-center justify-center rounded border border-paper-rule text-xs font-bold"
-          onclick={() => (previewOpen = false)}
-        >
-          ✕
-        </button>
-      </div>
-
-      {#if previewLoading}
-        <p class="py-6 text-center text-xs opacity-70">Loading profile…</p>
-      {:else if previewError && !previewData}
-        <div class="rounded border border-loss bg-loss/10 px-3 py-2 text-center text-xs font-bold text-loss">
-          {previewError}
-        </div>
-      {:else if previewData}
-        <div class="flex items-center gap-3.5">
-          <div
-            class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border-2 text-2xl font-black shadow-sm"
-            style="border-color: {previewColor}; background: color-mix(in srgb, {previewColor} 20%, white); color: {previewColor};"
-          >
-            {#if previewData.avatarUrl}
-              <img src={previewData.avatarUrl} alt={previewData.handle} class="h-full w-full object-cover" />
-            {:else}
-              {previewGlyph}
-            {/if}
-          </div>
-          <div class="min-w-0">
-            <h3 class="truncate font-display text-xl font-bold leading-tight">{previewData.handle}</h3>
-            <div class="mt-1 flex flex-wrap gap-1.5 font-mono text-[10px] font-bold uppercase">
-              <span class="rounded border border-paper-ink/40 bg-white px-1.5 py-0.5">
-                {previewRole}
-              </span>
-              <span
-                class="rounded px-1.5 py-0.5 {previewData.provider === 'discord'
-                  ? 'bg-[#5865F2] text-white'
-                  : 'border border-paper-rule bg-white/70 opacity-75'}"
-              >
-                {previewData.provider === "discord" ? "Discord" : "Guest"}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/70 p-2.5 text-center font-mono tabular-nums">
-          <div>
-            <div class="text-[9.5px] font-bold uppercase opacity-60">Level</div>
-            <div class="text-base font-extrabold">{previewData.level}</div>
-          </div>
-          <div>
-            <div class="text-[9.5px] font-bold uppercase opacity-60">Global XP</div>
-            <div class="text-base font-extrabold">{previewData.globalXp.toLocaleString()}</div>
-          </div>
-          <div>
-            <div class="text-[9.5px] font-bold uppercase opacity-60">Wins</div>
-            <div class="text-base font-extrabold">{previewData.monopolyWins}/{previewData.monopolyPlayed}</div>
-          </div>
-        </div>
-
-        {#if previewError}
-          <div class="rounded border border-loss bg-loss/10 px-2.5 py-1.5 text-center text-xs font-bold text-loss">
-            {previewError}
-          </div>
-        {/if}
-
-        <div class="pt-0.5">
-          {#if previewData.relation === "self"}
-            <div class="rounded border border-paper-rule bg-white/60 py-2 text-center font-mono text-[11px] font-bold uppercase opacity-70">
-              That's you
-            </div>
-          {:else if previewData.relation === "friend"}
-            <div class="rounded border-2 border-gain/70 bg-gain/10 py-2 text-center text-xs font-bold text-gain">
-              Already Friends ✓
-            </div>
-          {:else if previewData.relation === "outgoing"}
-            <div class="rounded border border-paper-rule bg-white/75 py-2 text-center text-xs font-bold opacity-75">
-              Friend Request Sent ✓
-            </div>
-          {:else if previewData.relation === "incoming"}
-            <button
-              type="button"
-              disabled={friendBusy}
-              class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-xs font-bold text-white disabled:opacity-50"
-              onclick={sendFriendRequestFromPreview}
-            >
-              {friendBusy ? "Accepting…" : "Accept Friend Request"}
-            </button>
-          {:else if previewData.relation === "none"}
-            <button
-              type="button"
-              disabled={friendBusy}
-              class="min-h-10 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-[#5865F2] text-xs font-bold text-white disabled:opacity-50"
-              onclick={sendFriendRequestFromPreview}
-            >
-              {friendBusy ? "Sending…" : "+ Send Friend Request"}
-            </button>
-          {:else}
-            <p class="text-center text-[11px] opacity-65">
-              Friends require both players to sign in with Discord.
-            </p>
-          {/if}
-        </div>
-      {/if}
-    </div>
-  </div>
+{#if previewTarget}
+  <PlayerPreviewModal
+    playerId={previewTarget.id}
+    role={previewTarget.role}
+    color={previewTarget.color}
+    glyph={previewTarget.glyph}
+    onClose={() => (previewTarget = null)}
+  />
 {/if}
 
 <!-- 20-SECOND READY CHECK POPUP -->

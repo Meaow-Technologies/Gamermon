@@ -6,16 +6,18 @@
   import { loadSession, openAuthModal } from "./lib/auth.svelte.js";
   import { applyPreferences } from "./lib/preferences.svelte.js";
   import { initRouter, router } from "./lib/router.svelte.js";
-  import DevSandboxPage from "./pages/DevSandboxPage.svelte";
-  import FriendsPage from "./pages/FriendsPage.svelte";
   import HomePage from "./pages/HomePage.svelte";
-  import InDevPage from "./pages/InDevPage.svelte";
-  import InfoPage from "./pages/InfoPage.svelte";
-  import LeaderboardPage from "./pages/LeaderboardPage.svelte";
-  import MonopolyLobbyPage from "./pages/MonopolyLobbyPage.svelte";
-  import NotFoundPage from "./pages/NotFoundPage.svelte";
-  import ProfilePage from "./pages/ProfilePage.svelte";
-  import RoomPage from "./pages/RoomPage.svelte";
+
+  // Lazy-load secondary routes so "/" downloads only a tiny initial bundle on mobile!
+  const loadRoomPage = () => import("./pages/RoomPage.svelte");
+  const loadMonopolyLobbyPage = () => import("./pages/MonopolyLobbyPage.svelte");
+  const loadInDevPage = () => import("./pages/InDevPage.svelte");
+  const loadLeaderboardPage = () => import("./pages/LeaderboardPage.svelte");
+  const loadFriendsPage = () => import("./pages/FriendsPage.svelte");
+  const loadProfilePage = () => import("./pages/ProfilePage.svelte");
+  const loadInfoPage = () => import("./pages/InfoPage.svelte");
+  const loadDevSandboxPage = () => import("./pages/DevSandboxPage.svelte");
+  const loadNotFoundPage = () => import("./pages/NotFoundPage.svelte");
 
   $effect(() => {
     applyPreferences();
@@ -54,23 +56,43 @@
     {#if router.path === "/"}
       <HomePage />
     {:else if playRoomCode}
-      <RoomPage code={playRoomCode} />
+      {#await loadRoomPage() then mod}
+        <mod.default code={playRoomCode} />
+      {:catch}
+        <div class="p-10 text-center text-sm text-loss">Failed to load room. Please refresh.</div>
+      {/await}
     {:else if router.path === "/games/monopoly"}
-      <MonopolyLobbyPage />
+      {#await loadMonopolyLobbyPage() then mod}
+        <mod.default />
+      {/await}
     {:else if matchedGame && matchedGame.status === "in_development"}
-      <InDevPage game={matchedGame} />
+      {#await loadInDevPage() then mod}
+        <mod.default game={matchedGame} />
+      {/await}
     {:else if router.path === "/leaderboard"}
-      <LeaderboardPage />
+      {#await loadLeaderboardPage() then mod}
+        <mod.default />
+      {/await}
     {:else if router.path === "/friends"}
-      <FriendsPage />
+      {#await loadFriendsPage() then mod}
+        <mod.default />
+      {/await}
     {:else if router.path === "/profile"}
-      <ProfilePage />
+      {#await loadProfilePage() then mod}
+        <mod.default />
+      {/await}
     {:else if router.path === "/info"}
-      <InfoPage />
+      {#await loadInfoPage() then mod}
+        <mod.default />
+      {/await}
     {:else if router.path === "/dev"}
-      <DevSandboxPage />
+      {#await loadDevSandboxPage() then mod}
+        <mod.default />
+      {/await}
     {:else}
-      <NotFoundPage />
+      {#await loadNotFoundPage() then mod}
+        <mod.default />
+      {/await}
     {/if}
   </main>
 

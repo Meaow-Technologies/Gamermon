@@ -31,7 +31,7 @@
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleKeydown} />
 
-<header class="sticky top-0 z-40 h-16 border-b-2 border-line-strong bg-surface/95 backdrop-blur">
+<header class="sticky top-0 z-40 h-16 border-b-2 border-line-strong bg-surface/98">
   <div class="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
     <!-- Brand -->
     <a
