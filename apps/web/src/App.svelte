@@ -84,7 +84,7 @@
             class="font-bold text-foreground underline-offset-2 hover:underline"
           >Gamermon</a> — Open source by Meaow Technologies (MIT)
         </span>
-        <span class="opacity-80">Independent fan project · Open source</span>
+        <span class="opacity-80">Independent project · Open source</span>
       </div>
     </footer>
   {/if}
