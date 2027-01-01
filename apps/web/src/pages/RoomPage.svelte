@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type {
-    GameEvent,
-    GameState,
-    PublicAuctionView,
-    PublicSealedAuctionView,
+  import {
+    createRulesConfig,
+    type GameEvent,
+    type GameState,
+    type PublicAuctionView,
+    type PublicSealedAuctionView,
   } from "@gamermon/monopoly-engine";
   import type {
     ChatMessage,
@@ -67,6 +68,7 @@
   let wsStatus = $state<"connecting" | "open" | "closed">("connecting");
   let errorMsg = $state<string | null>(null);
   let copied = $state(false);
+  let copiedCode = $state(false);
   let chatInput = $state("");
   let lobbyChatEl = $state<HTMLDivElement | null>(null);
   let mobileSpectatorsOpen = $state(false);
@@ -225,6 +227,29 @@
   const seatRows = $derived(
     room ? room.seats.map((seat, idx) => ({ seat, tok: seatTokenFor(seat, idx) })) : [],
   );
+
+  const lobbyRules = $derived(
+    room
+      ? createRulesConfig(room.mode, {
+          ...(room.customRules ?? {}),
+          rerollChargesEnabled: room.rerollChargesEnabled,
+          rentTaxMode: room.rentTaxMode,
+          requireFullSetToBuild: room.requireFullSetToBuild,
+          setCompletionBonusEnabled: room.setCompletionBonusEnabled,
+        })
+      : null,
+  );
+
+  async function copyRoomCode(): Promise<void> {
+    if (!room) return;
+    try {
+      await navigator.clipboard.writeText(room.code);
+      copiedCode = true;
+      setTimeout(() => (copiedCode = false), 1800);
+    } catch {
+      // Clipboard blocked
+    }
+  }
 
   const colorSwatches = $derived(
     SEAT_TOKENS.map((tok) => ({
@@ -998,6 +1023,78 @@
           </div>
         </aside>
         </div>
+
+        <!-- Rich Lobby-Only Table Snapshot (mirrors Homepage 3-pillar layout; hidden during active gameplay!) -->
+        {#if lobbyRules}
+          <section class="grid gap-4 sm:grid-cols-3">
+            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">01 / Turn Pace</div>
+              <h3 class="mt-2 font-display text-lg font-bold capitalize">{lobbyRules.mode} Table</h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                Start with <strong class="text-foreground">${lobbyRules.startingCash.toLocaleString()}</strong>,
+                <strong class="text-foreground">{lobbyRules.turnTimerSeconds}s</strong> turns, and
+                <strong class="text-foreground">${lobbyRules.goSalary.toLocaleString()}</strong> GO salary
+                until minute <strong class="text-foreground">{lobbyRules.salaryStopMinutes}</strong>.
+              </p>
+            </div>
+
+            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">02 / Building &amp; Tax</div>
+              <h3 class="mt-2 font-display text-lg font-bold">
+                {lobbyRules.requireFullSetToBuild ? "Classic Full Set" : "Logic 1 Scaling"}
+              </h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                {lobbyRules.requireFullSetToBuild
+                  ? "Own a full color group before building."
+                  : "Build early without a full set (1→Lv 2, 2/3→Lv 3, full→Corp)."}
+                Set bonus: <strong class="text-foreground">{lobbyRules.setCompletionBonusEnabled ? "+1 Lv Free" : "Off"}</strong>.
+                {#if lobbyRules.rentTaxMode === "off"}
+                  Rent tax: <strong class="text-foreground">Off</strong>.
+                {:else}
+                  Rent tax: <strong class="text-foreground">{Math.round(lobbyRules.rentTaxStartPercent * 100)}%→{Math.round(lobbyRules.rentTaxMaxPercent * 100)}%</strong> (min {lobbyRules.rentTaxStartMinutes}).
+                {/if}
+              </p>
+            </div>
+
+            <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
+              <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">03 / Auctions &amp; Deck</div>
+              <h3 class="mt-2 font-display text-lg font-bold">Anonymous &amp; Tarot</h3>
+              <p class="mt-1.5 text-xs leading-relaxed text-muted">
+                Economy-scaled masked auctions (teammates visible in 2v2), public 3D Tarot Mystery deck with Surprise Auction, and Reroll Charges:
+                <strong class="text-foreground">{lobbyRules.rerollChargesEnabled ? "On (max 1 ⚡)" : "Off"}</strong>.
+              </p>
+            </div>
+          </section>
+        {/if}
+
+        <!-- Invite Code & Pre-Game Quick Guide (lobby only) -->
+        <section class="retro-shadow flex flex-col gap-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-4 text-paper-ink sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div class="space-y-1">
+            <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-paper-ink/60">Invite &amp; Ready Check</div>
+            <h3 class="font-display text-base font-bold leading-snug sm:text-lg">
+              Share code <span class="font-mono tracking-wider">#{room.code}</span> to fill seats or invite spectators
+            </h3>
+            <p class="text-xs text-paper-ink/75">
+              When the host presses Start, everyone gets 20s to ready up. Tap any player's name to preview their profile or add them as a Discord friend.
+            </p>
+          </div>
+          <div class="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3.5 font-mono text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
+              onclick={copyRoomCode}
+            >
+              {copiedCode ? "Code Copied!" : `Copy #${room.code}`}
+            </button>
+            <button
+              type="button"
+              class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-3.5 text-xs font-bold text-paper hover:opacity-90"
+              onclick={copyInvite}
+            >
+              {copied ? "Link Copied!" : "Copy Invite Link"}
+            </button>
+          </div>
+        </section>
       {/if}
     </div>
 
