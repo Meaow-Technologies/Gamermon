@@ -17,26 +17,22 @@
     onDismiss: () => void;
   } = $props();
 
-  let beat = $state<1 | 2 | 3>(1);
+  let beat = $state<1 | 2>(1);
 
   $effect(() => {
     beat = 1;
-    const t2 = setTimeout(() => {
-      beat = 2;
-    }, 1350);
-    const t3 = creditorName
+    const t2 = creditorName
       ? setTimeout(() => {
-          beat = 3;
-        }, 2650)
+          beat = 2;
+        }, 1750)
       : null;
     return () => {
-      clearTimeout(t2);
-      if (t3) clearTimeout(t3);
+      if (t2) clearTimeout(t2);
     };
   });
 </script>
 
-<!-- Dramatic 3-Beat Bankruptcy Animation — shown to EVERYONE! -->
+<!-- Dramatic 2-Beat Bankruptcy Animation — shown to EVERYONE! -->
 <div
   class="gm-bankrupt-scrim fixed inset-0 z-[76] flex flex-col items-center justify-center bg-black/82 p-4"
   role="dialog"
@@ -48,14 +44,13 @@
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") onDismiss();
   }}
 >
-  <!-- Preload beats 2 & 3 so cuts happen with zero flicker on mobile networks -->
-  <img src="/memes/bankrupt-despair.jpg" alt="" class="hidden" aria-hidden="true" />
+  <!-- Preload beat 2 so the cut happens with zero flicker on mobile networks -->
   {#if creditorName}
     <img src="/memes/bankrupt-collector.jpg" alt="" class="hidden" aria-hidden="true" />
   {/if}
   <div class="relative w-full max-w-sm">
     <!-- Animated stylized teardrops -->
-    {#if beat === 1 || beat === 2}
+    {#if beat === 1}
       <div class="pointer-events-none absolute -top-4 inset-x-0 z-20 flex justify-around" aria-hidden="true">
         <span class="gm-tear" style="--delay: 0.1s;">💧</span>
         <span class="gm-tear" style="--delay: 0.45s;">💧</span>
@@ -65,7 +60,7 @@
     {/if}
 
     {#if beat === 1}
-      <!-- Beat 1: Lloyd sobbing into his hands -->
+      <!-- Beat 1: Crying bankrupt stamp -->
       <div class="gm-bankrupt-panel gm-lloyd-sob overflow-hidden rounded-[10px] border-4 border-loss bg-[#120b0c] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
@@ -80,44 +75,21 @@
         <div class="space-y-1 bg-[#180c0e] p-3.5 text-center text-white">
           <div class="font-display text-xl font-bold leading-tight">{playerName}</div>
           <div class="font-mono text-xs font-bold uppercase tracking-wider text-red-300">
-            Financial devastation…
+            {creditorName
+              ? inherited
+                ? `${creditorName} inherited everything`
+                : `Wiped out by ${creditorName}`
+              : "The Bank reclaimed everything"}
           </div>
-        </div>
-      </div>
-    {:else if beat === 2}
-      <!-- Beat 2: Despair zoom-cut (cropped cleanly to hide comic reader chrome) -->
-      <div class="gm-bankrupt-panel gm-lloyd-zoom overflow-hidden rounded-[10px] border-4 border-amber-400 bg-[#140906] shadow-2xl">
-        <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
-          <img
-            src="/memes/bankrupt-despair.jpg"
-            alt="Bankrupt player despairing"
-            class="h-full w-full object-cover object-top"
-          />
-          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 text-center">
-            <span class="font-display text-2xl font-black uppercase tracking-wide text-amber-300">
-              IT'S ALL GONE!
-            </span>
-          </div>
-        </div>
-        <div class="space-y-1 bg-[#1c0c08] p-3.5 text-center text-white">
-          <div class="font-display text-lg font-bold leading-tight">
-            {#if creditorName}
-              {inherited
-                ? `${creditorName} inherited everything!`
-                : `${creditorName} wiped out ${playerName}!`}
-            {:else}
-              The Bank reclaimed everything!
-            {/if}
-          </div>
-          {#if cashTransferred > 0 || propCount > 0}
-            <div class="font-mono text-xs font-bold text-amber-200 tabular-nums">
-              {fmtCash(cashTransferred)} · {propCount} propert{propCount === 1 ? "y" : "ies"} transferred
+          {#if !creditorName && propCount > 0}
+            <div class="font-mono text-[11px] font-bold text-amber-200 tabular-nums">
+              {propCount} propert{propCount === 1 ? "y" : "ies"} returned unowned
             </div>
           {/if}
         </div>
       </div>
     {:else}
-      <!-- Beat 3: Creditor grin with shovel! -->
+      <!-- Beat 2: Creditor grin with shovel! -->
       <div class="gm-bankrupt-panel gm-lloyd-grin overflow-hidden rounded-[10px] border-4 border-gain bg-[#0b1510] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
@@ -164,16 +136,6 @@
   }
   .gm-lloyd-sob {
     animation: gmLloydSob 0.9s linear both;
-    will-change: transform, opacity;
-  }
-
-  @keyframes gmLloydZoom {
-    0% { opacity: 0; transform: scale(1.18) rotate(2deg); }
-    24% { opacity: 1; transform: scale(0.98) rotate(-1deg); }
-    100% { opacity: 1; transform: scale(1) rotate(0deg); }
-  }
-  .gm-lloyd-zoom {
-    animation: gmLloydZoom 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
     will-change: transform, opacity;
   }
 

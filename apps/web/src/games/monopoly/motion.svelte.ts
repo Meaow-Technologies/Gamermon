@@ -652,7 +652,7 @@ export class MonopolyMotion {
     }
     const id = this.nextId++;
     this.bankruptReveal = { id, playerName, creditorName, inherited, cashTransferred, propCount };
-    const duration = creditorName ? 4300 : 3100;
+    const duration = creditorName ? 3450 : 2500;
     this.bankruptTimer = this.schedule(() => {
       if (this.bankruptReveal?.id === id) this.bankruptReveal = null;
       this.bankruptTimer = null;
