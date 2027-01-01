@@ -61,7 +61,14 @@ export class GameRoomDO extends DurableObject<Env> {
   private matchReport: MatchEndReport | null = null;
   private bannedIds: string[] = [];
   private originalHostId: string | null = null;
-  private pendingSeatInvite: { spectatorId: string; spectatorName: string; invitedByName: string; expiresAtMs: number } | null = null;
+  private pendingSeatInvite: {
+    spectatorId: string;
+    spectatorName: string;
+    invitedByName: string;
+    expiresAtMs: number;
+    replaceSeatId?: string | null;
+    replaceName?: string | null;
+  } | null = null;
 
   /**
    * Builds a fresh unbiased CSPRNG mixed with a SHA-256 digest of live server-observed
@@ -356,6 +363,8 @@ export class GameRoomDO extends DurableObject<Env> {
             spectatorId: this.pendingSeatInvite.spectatorId,
             invitedByName: this.pendingSeatInvite.invitedByName,
             expiresAtMs: this.pendingSeatInvite.expiresAtMs,
+            replaceSeatId: this.pendingSeatInvite.replaceSeatId ?? null,
+            replaceName: this.pendingSeatInvite.replaceName ?? null,
           }
         : null;
     return {
@@ -806,22 +815,67 @@ export class GameRoomDO extends DurableObject<Env> {
         }
         if (this.bannedIds.includes(meta.userId)) return;
         const alreadySeated = this.room.seats.some((s) => s.id === meta.userId);
+        let swapSummary: string | null = null;
+
         if (!alreadySeated) {
-          if (this.room.seats.length >= this.room.maxPlayers) {
-            ws.send(JSON.stringify({ type: "error", code: "room_full", message: "No open seats left." } satisfies ServerRoomMessage));
-            await this.persist();
-            this.broadcastState();
-            return;
+          if (invite.replaceSeatId) {
+            const seatIdx = this.room.seats.findIndex((s) => s.id === invite.replaceSeatId);
+            if (seatIdx < 0) {
+              ws.send(JSON.stringify({ type: "error", code: "not_found", message: "The target player is no longer in that seat." } satisfies ServerRoomMessage));
+              await this.persist();
+              this.broadcastState();
+              return;
+            }
+            const displaced = this.room.seats[seatIdx]!;
+            const inheritedColor = displaced.colorIndex ?? this.pickFreeColorIndex();
+
+            // Replace seat in-place so slot order & colour transfer cleanly
+            this.room.seats[seatIdx] = {
+              id: meta.userId,
+              name: meta.handle,
+              isBot: false,
+              botDifficulty: null,
+              connected: true,
+              avatarUrl: meta.avatarUrl,
+              colorIndex: inheritedColor,
+            };
+
+            if (!displaced.isBot) {
+              // Demote displaced human's live socket(s) to Spectator
+              for (const sock of this.ctx.getWebSockets()) {
+                const m = sock.deserializeAttachment() as SocketMeta | null;
+                if (m?.userId === displaced.id) {
+                  m.isSpectator = true;
+                  sock.serializeAttachment(m);
+                }
+              }
+              if (this.room.hostId === displaced.id) {
+                this.room.hostId = meta.userId;
+              }
+            }
+            if (this.room.readyCheck) {
+              this.room.readyCheck.readyIds = this.room.readyCheck.readyIds.filter(
+                (id) => id !== displaced.id,
+              );
+            }
+            swapSummary = `${invite.spectatorName} swapped seats with ${displaced.name}!`;
+          } else {
+            if (this.room.seats.length >= this.room.maxPlayers) {
+              ws.send(JSON.stringify({ type: "error", code: "room_full", message: "No open seats left." } satisfies ServerRoomMessage));
+              await this.persist();
+              this.broadcastState();
+              return;
+            }
+            this.room.seats.push({
+              id: meta.userId,
+              name: meta.handle,
+              isBot: false,
+              botDifficulty: null,
+              connected: true,
+              avatarUrl: meta.avatarUrl,
+              colorIndex: this.pickFreeColorIndex(),
+            });
           }
-          this.room.seats.push({
-            id: meta.userId,
-            name: meta.handle,
-            isBot: false,
-            botDifficulty: null,
-            connected: true,
-            avatarUrl: meta.avatarUrl,
-            colorIndex: this.pickFreeColorIndex(),
-          });
         }
         // Promote every connected socket belonging to this spectator
         for (const sock of this.ctx.getWebSockets()) {
@@ -831,7 +885,7 @@ export class GameRoomDO extends DurableObject<Env> {
             sock.serializeAttachment(m);
           }
         }
-        await this.addSystemChat(`${invite.spectatorName} moved from Spectators into a player seat!`);
+        await this.addSystemChat(swapSummary ?? `${invite.spectatorName} moved from Spectators into a player seat!`);
         await this.persist();
         await this.syncDirectory();
         this.broadcastState();
@@ -901,8 +955,19 @@ export class GameRoomDO extends DurableObject<Env> {
       }
 
       if (action.kind === "invite_spectator" && this.room.status === "lobby") {
-        if (this.room.seats.length >= this.room.maxPlayers) {
-          ws.send(JSON.stringify({ type: "error", code: "room_full", message: "All player seats are full. Raise max seats or remove a bot first." } satisfies ServerRoomMessage));
+        const replaceSeat = action.replaceSeatId
+          ? this.room.seats.find((s) => s.id === action.replaceSeatId)
+          : null;
+        if (action.replaceSeatId && !replaceSeat) {
+          ws.send(JSON.stringify({ type: "error", code: "not_found", message: "Target player seat not found." } satisfies ServerRoomMessage));
+          return;
+        }
+        if (replaceSeat && replaceSeat.id === this.room.hostId) {
+          ws.send(JSON.stringify({ type: "error", code: "cannot_swap_host", message: "Cannot swap the host out of their seat." } satisfies ServerRoomMessage));
+          return;
+        }
+        if (!replaceSeat && this.room.seats.length >= this.room.maxPlayers) {
+          ws.send(JSON.stringify({ type: "error", code: "room_full", message: "All player seats are full. Choose a player to swap with." } satisfies ServerRoomMessage));
           return;
         }
         const specSocket = this.ctx.getWebSockets().find((sock) => {
@@ -919,8 +984,14 @@ export class GameRoomDO extends DurableObject<Env> {
           spectatorName: specMeta.handle,
           invitedByName: meta.handle,
           expiresAtMs: now + 30_000,
+          replaceSeatId: replaceSeat?.id ?? null,
+          replaceName: replaceSeat?.name ?? null,
         };
-        await this.addSystemChat(`${meta.handle} invited spectator ${specMeta.handle} to take a seat.`);
+        await this.addSystemChat(
+          replaceSeat
+            ? `${meta.handle} asked ${specMeta.handle} to swap seats with ${replaceSeat.name}.`
+            : `${meta.handle} invited spectator ${specMeta.handle} to take a seat.`,
+        );
         await this.persist();
         this.broadcastState();
         return;

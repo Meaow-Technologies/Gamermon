@@ -79,6 +79,7 @@
   let chatInput = $state("");
   let lobbyChatEl = $state<HTMLDivElement | null>(null);
   let mobileSpectatorsOpen = $state(false);
+  let swapTargetSpec = $state<{ id: string; name: string } | null>(null);
   let botDiff = $state<"easy" | "normal" | "hard">("normal");
   let clientSeq = 1;
   let clockOffsetMs = $state(0);
@@ -899,15 +900,29 @@
                         <span class="ml-1 rounded bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-muted">You</span>
                       {/if}
                     </button>
-                    {#if isHost && room.status === "lobby" && room.seats.length < room.maxPlayers}
-                      <button
-                        type="button"
-                        class="min-h-7 shrink-0 rounded-[var(--radius-control)] border border-gain/70 bg-gain/10 px-2 font-mono text-[10px] font-bold text-gain hover:bg-gain/20"
-                        title="Invite spectator to take an open seat"
-                        onclick={() => sendLobby({ kind: "invite_spectator", spectatorId: spec.id })}
-                      >
-                        Seat
-                      </button>
+                    {#if isHost && room.status === "lobby"}
+                      <div class="flex shrink-0 items-center gap-1">
+                        {#if room.seats.length < room.maxPlayers}
+                          <button
+                            type="button"
+                            class="min-h-7 rounded-[var(--radius-control)] border border-gain/70 bg-gain/10 px-2 font-mono text-[10px] font-bold text-gain hover:bg-gain/20"
+                            title="Invite spectator to take an open seat"
+                            onclick={() => sendLobby({ kind: "invite_spectator", spectatorId: spec.id })}
+                          >
+                            Seat
+                          </button>
+                        {/if}
+                        {#if room.seats.some((s) => s.id !== room!.hostId)}
+                          <button
+                            type="button"
+                            class="min-h-7 rounded-[var(--radius-control)] border border-accent/70 bg-accent/10 px-2 font-mono text-[10px] font-bold text-accent hover:bg-accent/20"
+                            title="Swap spectator with a seated player or bot"
+                            onclick={() => (swapTargetSpec = { id: spec.id, name: spec.name })}
+                          >
+                            Swap
+                          </button>
+                        {/if}
+                      </div>
                     {/if}
                   </div>
                 {/each}
@@ -1323,16 +1338,61 @@
   </div>
 {/if}
 
-<!-- SPECTATOR-ONLY CONSENT POPUP (when host invites this spectator into an open seat) -->
+<!-- HOST PICKER: Choose which seated player/bot to swap with a spectator -->
+{#if swapTargetSpec && room && isHost && room.status === "lobby"}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-[57] flex items-center justify-center bg-black/60 p-4"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) swapTargetSpec = null;
+    }}
+  >
+    <div class="gm-card-enter retro-shadow w-full max-w-xs space-y-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+      <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+        <h2 class="font-display text-lg font-bold">Swap {swapTargetSpec.name}</h2>
+        <button type="button" class="flex h-7 w-7 items-center justify-center rounded border border-paper-rule text-xs font-bold" onclick={() => (swapTargetSpec = null)}>✕</button>
+      </div>
+      <p class="text-[11px] opacity-80">
+        Pick a player or bot to swap with. <strong>{swapTargetSpec.name}</strong> will get a consent popup first.
+      </p>
+      <div class="space-y-1.5">
+        {#each room.seats.filter((s) => s.id !== room!.hostId) as seat (seat.id)}
+          <button
+            type="button"
+            class="flex min-h-10 w-full items-center justify-between rounded-[var(--radius-control)] border-2 border-paper-rule bg-white px-3 text-xs font-bold hover:border-paper-ink"
+            onclick={() => {
+              const target = swapTargetSpec;
+              swapTargetSpec = null;
+              if (target) {
+                sendLobby({ kind: "invite_spectator", spectatorId: target.id, replaceSeatId: seat.id });
+              }
+            }}
+          >
+            <span class="truncate">{seat.name}</span>
+            <span class="font-mono text-[10px] uppercase opacity-65">{seat.isBot ? "Replace Bot" : "Swap Player"}</span>
+          </button>
+        {/each}
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- SPECTATOR-ONLY CONSENT POPUP (when host invites/swaps this spectator into a seat) -->
 {#if room?.seatInvite && room.seatInvite.spectatorId === viewerId && room.status === "lobby"}
   <div class="gm-backdrop-in fixed inset-0 z-[58] flex items-center justify-center bg-black/65 p-4">
     <div class="gm-card-enter retro-shadow w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
       <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-gain">
-        Seat Invitation
+        {room.seatInvite.replaceSeatId ? "Seat Swap Request" : "Seat Invitation"}
       </div>
-      <h2 class="font-display text-2xl font-bold leading-tight">Join as a Player?</h2>
+      <h2 class="font-display text-2xl font-bold leading-tight">
+        {room.seatInvite.replaceSeatId ? "Swap Into Player Seat?" : "Join as a Player?"}
+      </h2>
       <p class="text-xs leading-relaxed opacity-85">
-        <strong>{room.seatInvite.invitedByName}</strong> wants to move you from Spectators into an open player seat in room <strong>#{room.code}</strong>.
+        {#if room.seatInvite.replaceSeatId && room.seatInvite.replaceName}
+          <strong>{room.seatInvite.invitedByName}</strong> wants to swap you with <strong>{room.seatInvite.replaceName}</strong> (they will move to Spectators) in room <strong>#{room.code}</strong>.
+        {:else}
+          <strong>{room.seatInvite.invitedByName}</strong> wants to move you from Spectators into an open player seat in room <strong>#{room.code}</strong>.
+        {/if}
       </p>
       <div class="grid grid-cols-2 gap-2 pt-1">
         <button
@@ -1340,7 +1400,7 @@
           class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white"
           onclick={() => sendLobby({ kind: "respond_seat_invite", accept: true })}
         >
-          Accept &amp; Play
+          {room.seatInvite.replaceSeatId ? "Accept & Swap" : "Accept & Play"}
         </button>
         <button
           type="button"

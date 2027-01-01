@@ -159,7 +159,11 @@ export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("remove_bot"), seatId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("kick_player"), seatId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("ban_player"), seatId: z.string().min(1).max(64) }),
-  z.object({ kind: z.literal("invite_spectator"), spectatorId: z.string().min(1).max(64) }),
+  z.object({
+    kind: z.literal("invite_spectator"),
+    spectatorId: z.string().min(1).max(64),
+    replaceSeatId: z.string().min(1).max(64).optional(),
+  }),
   z.object({ kind: z.literal("respond_seat_invite"), accept: z.boolean() }),
   z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
@@ -221,6 +225,9 @@ export interface RoomSeatInvite {
   spectatorId: string;
   invitedByName: string;
   expiresAtMs: number;
+  /** When set, accepting swaps the spectator directly into this player/bot's seat. */
+  replaceSeatId?: string | null;
+  replaceName?: string | null;
 }
 
 export interface RoomSpectator {
