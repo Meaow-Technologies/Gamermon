@@ -4,6 +4,12 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.14] — 2027-01-02
+### Fix Idle Room Auto-Close & Alarm Recovery
+- WebSocket reconnects, refreshes, and deploys no longer reset the 15-minute idle timer or clear the 3-minute warning (only new seat joins, chat, and authorized actions count).
+- `GameRoomDO.ensureLoaded()` recovers missing alarms and immediately closes/warns overdue idle rooms via `closeRoomAsIdle()`.
+- Unauthorized or no-op lobby actions no longer reset the idle clock.
+
 ## [0.1.13] — 2027-01-02
 ### Lobby Self-Switching, Dropdown Fix & Lobby Cleanup
 - Spectators can click any open seat to join it directly (`take_seat`), and seated players can click the **Spectators** tab to move to Spectators (`become_spectator`).

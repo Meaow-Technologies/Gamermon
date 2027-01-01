@@ -186,6 +186,30 @@ export class GameRoomDO extends DurableObject<Env> {
     let needsPersist = false;
     let shouldBroadcast = false;
 
+    // 0. Enforce idle auto-close / warning even on older rooms that lacked a scheduled alarm.
+    const baseActivity = this.lastActivityMs > 0 ? this.lastActivityMs : this.room.createdAtMs;
+    if (now >= baseActivity + IDLE_CLOSE_MS) {
+      await this.closeRoomAsIdle(now);
+      return;
+    }
+    if (!this.idleWarned && now >= baseActivity + (IDLE_CLOSE_MS - IDLE_WARN_BEFORE_MS)) {
+      this.idleWarned = true;
+      this.room.idleCloseAtMs = baseActivity + IDLE_CLOSE_MS;
+      this.chat = [
+        ...this.chat.slice(-(MAX_CHAT_HISTORY - 1)),
+        {
+          id: crypto.randomUUID(),
+          senderId: "system",
+          senderName: "System",
+          text: "Idle warning: this room will close in 3 minutes unless someone chats or plays.",
+          timestampMs: now,
+          system: true,
+        },
+      ];
+      needsPersist = true;
+      shouldBroadcast = true;
+    }
+
     // 1. Run idempotent live-state migrations on active games so ongoing matches adopt fixes seamlessly.
     const migration =
       this.room.status === "playing" && this.gameState
@@ -236,9 +260,54 @@ export class GameRoomDO extends DurableObject<Env> {
     if (needsPersist) {
       await this.persist();
       await this.scheduleNextAlarm(now);
+    } else if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.scheduleNextAlarm(now);
     }
     if (shouldBroadcast) {
       this.broadcastState();
+    }
+  }
+
+  private async closeRoomAsIdle(nowMs: number): Promise<void> {
+    if (!this.room || this.room.status === "ended") return;
+    const activeUserIds = [
+      ...new Set(
+        this.ctx
+          .getWebSockets()
+          .map((sock) => (sock.deserializeAttachment() as SocketMeta | null)?.userId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    this.room.status = "ended";
+    this.room.idleCloseAtMs = null;
+    this.room.readyCheck = null;
+    this.room.startingUntilMs = null;
+    this.room.updatingUntilMs = null;
+    this.room.seats = [];
+    this.pendingSeatInvite = null;
+    this.idleWarned = false;
+    this.chat = [
+      ...this.chat.slice(-(MAX_CHAT_HISTORY - 1)),
+      {
+        id: crypto.randomUUID(),
+        senderId: "system",
+        senderName: "System",
+        text: "Room closed after 15 minutes of inactivity.",
+        timestampMs: nowMs,
+        system: true,
+      },
+    ];
+    await this.persist();
+    await this.syncDirectory();
+    await this.ctx.storage.deleteAlarm();
+    this.broadcastState();
+    for (const uid of activeUserIds) {
+      this.disconnectUserSockets(
+        uid,
+        4004,
+        "This room was closed after 15 minutes of inactivity.",
+        "idle_closed",
+      );
     }
   }
 
@@ -765,6 +834,7 @@ export class GameRoomDO extends DurableObject<Env> {
       // Seat existing player, join open lobby seat, or connect as spectator
       let seat = this.room.seats.find((s) => s.id === userId);
       let isSpectator = false;
+      let joinedNewSeat = false;
       if (!seat) {
         if (this.room.status === "lobby" && this.room.seats.length < this.room.maxPlayers) {
           seat = {
@@ -777,6 +847,7 @@ export class GameRoomDO extends DurableObject<Env> {
             colorIndex: this.pickFreeColorIndex(),
           };
           this.room.seats.push(seat);
+          joinedNewSeat = true;
           if (this.originalHostId && userId === this.originalHostId && this.room.hostId !== userId) {
             this.room.hostId = userId;
             await this.addSystemChat(`${handle} returned and reclaimed Host!`);
@@ -806,7 +877,11 @@ export class GameRoomDO extends DurableObject<Env> {
       } satisfies SocketMeta);
 
       const nowConnect = Date.now();
-      this.touchActivity(nowConnect);
+      // Only a genuinely new player joining a seat counts as activity —
+      // reconnects/refreshes must NOT reset the 15-minute idle timer or wipe the warning.
+      if (joinedNewSeat) {
+        this.touchActivity(nowConnect);
+      }
       await this.persist();
       await this.syncDirectory();
       await this.scheduleNextAlarm(nowConnect);
@@ -876,7 +951,17 @@ export class GameRoomDO extends DurableObject<Env> {
 
     if (env.type === "lobby_action") {
       const action = env.action;
-      if (action.kind !== "leave_room") {
+      const canTouchLobby =
+        action.kind !== "leave_room" &&
+        action.kind !== "close_room" &&
+        (action.kind === "ready_confirm" ||
+          action.kind === "pick_color" ||
+          action.kind === "take_seat" ||
+          action.kind === "become_spectator" ||
+          action.kind === "respond_seat_invite" ||
+          meta.userId === this.room.hostId ||
+          meta.isDevAuthorized);
+      if (canTouchLobby) {
         this.touchActivity(now);
       }
       if (action.kind === "leave_room") {
@@ -1558,34 +1643,7 @@ export class GameRoomDO extends DurableObject<Env> {
     if (this.room.status !== "ended") {
       const baseActivity = this.lastActivityMs > 0 ? this.lastActivityMs : this.room.createdAtMs;
       if (now >= baseActivity + IDLE_CLOSE_MS) {
-        const activeUserIds = [
-          ...new Set(
-            this.ctx
-              .getWebSockets()
-              .map((sock) => (sock.deserializeAttachment() as SocketMeta | null)?.userId)
-              .filter((id): id is string => Boolean(id)),
-          ),
-        ];
-        this.room.status = "ended";
-        this.room.idleCloseAtMs = null;
-        this.room.readyCheck = null;
-        this.room.startingUntilMs = null;
-        this.room.seats = [];
-        this.pendingSeatInvite = null;
-        this.idleWarned = false;
-        await this.addSystemChat("Room closed after 15 minutes of inactivity.");
-        await this.persist();
-        await this.syncDirectory();
-        await this.ctx.storage.deleteAlarm();
-        this.broadcastState();
-        for (const uid of activeUserIds) {
-          this.disconnectUserSockets(
-            uid,
-            4004,
-            "This room was closed after 15 minutes of inactivity.",
-            "idle_closed",
-          );
-        }
+        await this.closeRoomAsIdle(now);
         return;
       }
       if (!this.idleWarned && now >= baseActivity + (IDLE_CLOSE_MS - IDLE_WARN_BEFORE_MS)) {

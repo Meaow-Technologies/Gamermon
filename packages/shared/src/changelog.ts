@@ -9,13 +9,27 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.13";
+export const APP_VERSION = "0.1.14";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.14",
+    date: "2027-01-02",
+    title: "Fix Idle Room Auto-Close & Alarm Recovery",
+    summary:
+      "Fixed bugs that kept idle rooms alive past 15 minutes: WebSocket reconnects no longer reset the idle clock, older rooms recover missing alarms automatically, and overdue rooms close immediately on access.",
+    kind: "patch",
+    highlights: [
+      "WebSocket reconnects, refreshes, and deploys no longer reset the 15-minute idle timer or wipe the 3-minute countdown warning (only genuinely new seat joins, chat, and valid actions count).",
+      "GameRoomDO.ensureLoaded() now recovers missing alarms and enforces overdue idle warnings/closes immediately via a shared closeRoomAsIdle() helper.",
+      "Unauthorized or no-op lobby actions no longer reset the room idle timer.",
+    ],
+    commits: [],
+  },
   {
     version: "0.1.13",
     date: "2027-01-02",

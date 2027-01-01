@@ -1,7 +1,7 @@
 {
   "name": "gamermon",
   "private": true,
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Open-source multiplayer board and party game platform by Meaow Technologies, powered by Bun, Svelte 5, Tailwind CSS v4, and Cloudflare Workers + Durable Objects.",
   "type": "module",
   "license": "MIT",
