@@ -806,6 +806,17 @@ export function checkInvariants(state: GameState): Violation[] {
       validateAuction(phase, "phase", { checkProperty: true });
       break;
     }
+    case "sealed_auction": {
+      if (!phase.eligiblePlayerIds.length) {
+        push("phase.sealed-empty", "high", "sealed_auction has no eligible players", {});
+      }
+      if (!isInt(phase.openingBid) || phase.openingBid < AUCTION_HARD_FLOOR) {
+        push("phase.sealed-floor", "high", "sealed_auction openingBid below AUCTION_HARD_FLOOR", {
+          openingBid: phase.openingBid,
+        });
+      }
+      break;
+    }
     case "casino": {
       if (phase.playerId !== currentId) {
         push("phase.casino-player", "high", "casino player is not the current player", {

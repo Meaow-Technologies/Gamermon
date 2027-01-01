@@ -10,6 +10,8 @@ import type {
   GameEvent,
   GameState,
   PublicAuctionView,
+  PublicSealedAuctionView,
+  SealedAuctionState,
 } from "./types.js";
 
 /** Hard absolute dollar floor so no auction can ever drop to single- or two-digit bids. */
@@ -395,5 +397,42 @@ export function redactAuctionEventForViewer(
     type: event.type,
     message,
     ...(Object.keys(safeData).length > 0 ? { data: safeData } : {}),
+  };
+}
+
+/**
+ * Builds the viewer-scoped projection for a Surprise Auction sealed-bid round.
+ * Guarantees NO player ever sees another player's secret bid before simultaneous reveal.
+ */
+export function buildPublicSealedAuctionView(
+  state: GameState,
+  auction: SealedAuctionState,
+  viewerId: string,
+): PublicSealedAuctionView {
+  const isEligible = auction.eligiblePlayerIds.includes(viewerId);
+  const yourSubmission = isEligible ? (auction.submissions[viewerId] ?? null) : null;
+  const submittedCount = auction.eligiblePlayerIds.filter(
+    (id) => auction.submissions[id] !== undefined,
+  ).length;
+
+  return {
+    isEligible,
+    youSubmitted: yourSubmission !== null,
+    yourBid: yourSubmission,
+    submittedCount,
+    totalCount: auction.eligiblePlayerIds.length,
+    participants: auction.eligiblePlayerIds.map((id) => ({
+      label: id === viewerId ? "You" : (getPlayer(state, id)?.name ?? "Player"),
+      isSelf: id === viewerId,
+      submitted: auction.submissions[id] !== undefined,
+    })),
+  };
+}
+
+/** Strips every secret bid from `SealedAuctionState` before sending over WebSockets. */
+export function redactSealedAuctionState(auction: SealedAuctionState): SealedAuctionState {
+  return {
+    ...auction,
+    submissions: {},
   };
 }

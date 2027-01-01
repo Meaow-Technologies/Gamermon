@@ -30,7 +30,7 @@ apps/web/                  Svelte 5 + Vite + Tailwind CSS v4 SPA
 
 - **Building Rule (Logic 1):** No full set required to build (`Solo → Lv 2`, `2 of 3 → Lv 3`, `Full set → Lv 5 Corp`). Classic full-set rule remains toggleable in Custom mode (`requireFullSetToBuild`).
 - **Color-Set Bonus:** First player to complete a buildable color set receives a free one-time +1 level on every unmortgaged tile in that sector (`setCompletionBonusEnabled`).
-- **Mystery Deck (23 standard / 24 Showdown):** Duplicate `Birthday` and `Investment Matures` removed; 5 new public-reveal cards added (`Shared Cash Gift`, `Self Level Up`, `Opponent Level Up`, `Self Demolition`, `Opponent Demolition`). Level Up cards bypass Logic 1 cap (max Lv 5 Corp). No-target draws safely resolve with tailored luck messages.
+- **Mystery Deck (24 standard / 25 Showdown):** Duplicate `Birthday` and `Investment Matures` removed; 6 new public-reveal cards added (`Shared Cash Gift`, `Self Level Up`, `Opponent Level Up`, `Self Demolition`, `Opponent Demolition`, **`Surprise Auction`** — random unowned company goes to a **secret sealed-bid auction** where every player submits 1 hidden bid and the highest wins). Level Up cards bypass Logic 1 cap (max Lv 5 Corp). No-target draws safely resolve with tailored luck messages.
 - **Roll Logic (Unbiased Multi-Factor Dice):** Pure unbiased `2d6` (zero bag cushion, zero streak guardrail) using exact rejection sampling over uint32 (`randomIntUnbiased`), fed in production by fresh `crypto.getRandomValues()` XORed with a **SHA-256** digest of live server-observed table entropy (match ID, event sequence, arrival timing delta, player positions/cash) (`createSeededRng` in tests). Casino die & jackpot rolls also use `randomIntUnbiased`.
 - **Reroll Charges:** Toggleable (`rerollChargesEnabled`). Max 1 held, earned on passing GO while GO salary is active; stops granting after GO salary ends, **unused charge is kept**.
 - **Rent Tax (3-way toggle):** `soft` (default: min 60 Classic / 45 Speed, `15%`, `+5%` / 10 min, cap `50%`), `off` (0%), `harsh` (`50% → 99%`).
@@ -39,7 +39,7 @@ apps/web/                  Svelte 5 + Vite + Tailwind CSS v4 SPA
 ## UI & Social Conventions
 
 - **No native `<select>` tags:** Always use `apps/web/src/components/CustomSelect.svelte` (desktop anchored popover + mobile retro bottom sheet).
-- **Dice reveal gating:** `MonopolyMotion` holds settled 3D dice faces for `1000ms` after landing (`showDiceResultPauseMs`), then hops the token and reveals landed events/cards/Mystery flips. Tapping skips immediately.
+- **Dice reveal gating:** `MonopolyMotion` holds settled 3D dice faces for `1700ms` after landing (`showDiceResultPauseMs`), then smoothly glides the persistent GPU-composited player bead tile-by-tile (`260–320ms`/tile) and reveals landed events/cards/Mystery flips. Tapping skips immediately.
 - **Waiting rooms:** List layout (not card grid), per-player `colorIndex` (`0..4`, carried into gameplay), post-creation `Change setup` modal, live `Make open` / `Make private` syncing with `LobbyDirectoryDO`, and `Invite Friends` modal.
 - **Friends system:** Canonical `friendships` (`user_a < user_b`) + `room_invites` (2h TTL) gated to Discord-linked accounts (`provider === 'discord'`). Discord display name & avatar (with default Discord avatar fallback) render in Navbar, Profile, Friends, Room, and MonopolyTable.
 

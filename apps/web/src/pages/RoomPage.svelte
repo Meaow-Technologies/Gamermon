@@ -1,5 +1,10 @@
 <script lang="ts">
-  import type { GameEvent, GameState, PublicAuctionView } from "@gamermon/monopoly-engine";
+  import type {
+    GameEvent,
+    GameState,
+    PublicAuctionView,
+    PublicSealedAuctionView,
+  } from "@gamermon/monopoly-engine";
   import type {
     ChatMessage,
     CustomRulesInput,
@@ -23,6 +28,7 @@
     turnDeadlineMs: number | null;
     lastRevealedCard: { cardId: string; title: string; description: string; drawnByPlayerId: string | null } | null;
     auctionView: PublicAuctionView | null;
+    sealedAuctionView: PublicSealedAuctionView | null;
     eligibility: {
       upgradablePositions: number[];
       mortgageablePositions: number[];

@@ -1674,7 +1674,7 @@ describe("determinism and invariants", () => {
       totalCards += count;
       if (count !== 1) issues.push(`chance card ${id} count=${count}`);
     }
-    if (totalCards !== (state.rules.fieldDestructionCard ? 24 : 23)) {
+    if (totalCards !== (state.rules.fieldDestructionCard ? 25 : 24)) {
       issues.push(`chance deck total=${totalCards}`);
     }
 

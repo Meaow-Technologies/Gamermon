@@ -231,6 +231,7 @@ export type ChanceCardId =
   | "opponent_level_up"
   | "self_demolition"
   | "opponent_demolition"
+  | "surprise_auction"
   | "field_destruction";
 
 export type InteractiveMysteryCardId =
@@ -294,6 +295,35 @@ export interface PublicAuctionView {
   teammateCurrentName: string | null;
   teammateHighestName: string | null;
   participants: AuctionParticipantView[];
+}
+
+export interface PublicSealedAuctionView {
+  isEligible: boolean;
+  youSubmitted: boolean;
+  yourBid: number | "pass" | null;
+  submittedCount: number;
+  totalCount: number;
+  participants: Array<{
+    label: string;
+    isSelf: boolean;
+    submitted: boolean;
+  }>;
+}
+
+export interface SealedAuctionState {
+  kind: "sealed_auction";
+  position: number;
+  openingBid: number;
+  openingRatio: number;
+  floorBid: number;
+  floorRatio: number;
+  economyIndex: number;
+  economyMood: AuctionMood;
+  eligiblePlayerIds: string[];
+  /** Secret bids mapped by playerId: numeric bid or "pass". Redacted on outbound wire projections! */
+  submissions: Record<string, number | "pass">;
+  deadlineMs: number | null;
+  resumePhase: "post_roll" | "pre_roll";
 }
 
 export interface AuctionState {
@@ -434,6 +464,7 @@ export type TurnPhase =
   | RerollDecisionState
   | BuyDecisionState
   | AuctionState
+  | SealedAuctionState
   | CasinoState
   | MysteryChoiceState
   | BusChoiceState
@@ -456,6 +487,8 @@ export type GameEventType =
   | "auction_passed"
   | "auction_won"
   | "auction_unsold"
+  | "sealed_auction_started"
+  | "sealed_auction_submitted"
   | "rent_paid"
   | "rent_skipped_jail"
   | "rent_skipped_mortgaged"

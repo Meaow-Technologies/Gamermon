@@ -14,6 +14,7 @@
     highlightedPositions = [],
     selectedPositions = [],
     visualPositions = {},
+    moveStepMs = {},
     hopTicks = {},
     tileFx = {},
     shaking = false,
@@ -27,6 +28,7 @@
     highlightedPositions?: number[];
     selectedPositions?: number[];
     visualPositions?: Record<string, number>;
+    moveStepMs?: Record<string, number>;
     hopTicks?: Record<string, { id: number; slam: boolean }>;
     tileFx?: Record<number, TileFx>;
     shaking?: boolean;
@@ -56,21 +58,63 @@
 
   const seatIndexById = $derived(new Map(players.map((p, idx) => [p.id, idx])));
 
-  const tokensByPos = $derived.by(() => {
-    const map = new Map<
-      number,
-      Array<{ player: PlayerState; tok: ReturnType<typeof getSeatToken>; hopId: number; slam: boolean }>
-    >();
-    players.forEach((p, idx) => {
-      if (p.bankrupt) return;
+  // Exact CSS Grid track weights (matches `1.62fr repeat(9, 1fr) 1.62fr`) for silky GPU bead gliding!
+  const TRACK_WEIGHTS = [1.62, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.62];
+  const TOTAL_TRACK_WEIGHT = 12.24;
+
+  function trackCenterPct(track1Based: number): number {
+    let acc = 0;
+    for (let i = 0; i < track1Based - 1; i++) acc += TRACK_WEIGHTS[i]!;
+    acc += TRACK_WEIGHTS[track1Based - 1]! / 2;
+    return (acc / TOTAL_TRACK_WEIGHT) * 100;
+  }
+
+  function tokenOffset(idxInTile: number, count: number): [number, number] {
+    if (count <= 1) return [0, 0];
+    if (count === 2) return idxInTile === 0 ? [-1.5, 0] : [1.5, 0];
+    if (count === 3) {
+      return idxInTile === 0 ? [0, -1.35] : idxInTile === 1 ? [-1.55, 1.1] : [1.55, 1.1];
+    }
+    const pts: Array<[number, number]> = [
+      [-1.55, -1.25],
+      [1.55, -1.25],
+      [-1.55, 1.25],
+      [1.55, 1.25],
+      [0, 0],
+    ];
+    return pts[idxInTile % pts.length]!;
+  }
+
+  const activeTokens = $derived.by(() => {
+    const groups = new Map<number, PlayerState[]>();
+    for (const p of players) {
+      if (p.bankrupt) continue;
       const pos = visualPositions[p.id] ?? p.position;
-      const hop = hopTicks[p.id];
-      const list = map.get(pos) ?? [];
-      const tok = getSeatToken(seatColorIndexById[p.id] ?? idx);
-      list.push({ player: p, tok, hopId: hop?.id ?? 0, slam: hop?.slam ?? false });
-      map.set(pos, list);
-    });
-    return map;
+      const list = groups.get(pos) ?? [];
+      list.push(p);
+      groups.set(pos, list);
+    }
+
+    return players
+      .map((p, seatIdx) => {
+        if (p.bankrupt) return null;
+        const pos = visualPositions[p.id] ?? p.position;
+        const coords = getGridCoords(pos);
+        const sameTile = groups.get(pos) ?? [p];
+        const idxInTile = sameTile.indexOf(p);
+        const [ox, oy] = tokenOffset(idxInTile, sameTile.length);
+        const hop = hopTicks[p.id];
+        return {
+          player: p,
+          tok: getSeatToken(seatColorIndexById[p.id] ?? seatIdx),
+          xPct: trackCenterPct(coords.col) + ox,
+          yPct: trackCenterPct(coords.row) + oy,
+          glideMs: moveStepMs[p.id] ?? 290,
+          hopId: hop?.id ?? 0,
+          slam: hop?.slam ?? false,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
   });
 
   const tiles = $derived(
@@ -104,7 +148,6 @@
                   ? "gm-tile-fx-demolish"
                   : "",
         ownerToken: ownerIdx >= 0 ? getSeatToken(seatColorIndexById[prop!.ownerId!] ?? ownerIdx) : null,
-        tokensHere: tokensByPos.get(space.position) ?? [],
         isHighlighted: highlightSet.has(space.position),
         isSelected: selectedSet.has(space.position),
       };
@@ -118,7 +161,7 @@
     : ''}"
 >
   <!-- Slightly deeper outer property ring (1.62fr) gives bigger price strips & crystal-clear mobile legibility! -->
-  <div class="grid aspect-square w-full grid-cols-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] grid-rows-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
+  <div class="relative grid aspect-square w-full grid-cols-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] grid-rows-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
     {#each tiles as tile (tile.space.position)}
       <button
         type="button"
@@ -128,10 +171,7 @@
         class="group relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-[2px] border {tile.space.kind ===
           'chance' || tile.space.kind === 'tax'
           ? 'border-white/10 bg-[#121626]'
-          : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.tokensHere
-          .length > 0
-          ? 'z-10'
-          : ''} {tile.isHighlighted
+          : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.isHighlighted
           ? 'z-10 ring-2 ring-amber-400 brightness-105'
           : tile.isSelected
             ? 'z-10 ring-2 ring-gain'
@@ -281,27 +321,33 @@
           {/key}
         {/if}
 
-        <!-- Active player tokens sitting prominently on the tile (unclipped hop arc!) -->
-        {#if tile.tokensHere.length > 0}
-          <div class="pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center justify-center gap-[2px]">
-            {#each tile.tokensHere as item (`${item.player.id}-${item.hopId}`)}
-              <span
-                class="flex h-3 w-3 items-center justify-center rounded-full border-[1.5px] border-white text-[6px] font-black leading-none shadow-md sm:h-5 sm:w-5 sm:border-[2px] sm:text-[10px] {item.hopId >
-                0
-                  ? item.slam
-                    ? 'gm-token-slam'
-                    : 'gm-token-hop'
-                  : ''} {item.player.id === currentPlayerId ? 'gm-active-halo' : ''}"
-                style="background: {item.tok.color}; color: {item.tok.ink};"
-                title={item.player.name}
-              >
-                {item.tok.glyph}
-              </span>
-            {/each}
-          </div>
-        {/if}
       </button>
     {/each}
+
+    <!-- Persistent GPU-composited player bead overlay (smoothly glides across tiles, never snaps/remounts!) -->
+    <div class="pointer-events-none absolute inset-[1.5px] z-20 overflow-visible sm:inset-[2px]" aria-hidden="true">
+      {#each activeTokens as item (item.player.id)}
+        <div
+          class="absolute inset-0 will-change-transform"
+          style="transform: translate3d({item.xPct}%, {item.yPct}%, 0); transition: transform {item.glideMs}ms cubic-bezier(0.37, 0, 0.63, 1);"
+        >
+          {#key item.hopId}
+            <span
+              class="absolute left-0 top-0 flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.5px] border-white text-[6.5px] font-black leading-none shadow-md sm:h-5.5 sm:w-5.5 sm:border-[2px] sm:text-[10.5px] {item.hopId >
+              0
+                ? item.slam
+                  ? 'gm-token-slam'
+                  : 'gm-token-hop'
+                : ''} {item.player.id === currentPlayerId ? 'gm-active-halo' : ''}"
+              style="--gm-hop-dur: {item.glideMs}ms; background: {item.tok.color}; color: {item.tok.ink}; transform: translate3d(-50%, -50%, 0);"
+              title={item.player.name}
+            >
+              {item.tok.glyph}
+            </span>
+          {/key}
+        </div>
+      {/each}
+    </div>
 
     <!-- Non-overlapping Center Cavity (exact 9×9 inner region with subtle tabletop felt vignette) -->
     <div

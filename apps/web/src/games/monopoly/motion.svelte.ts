@@ -54,6 +54,8 @@ function prefersReducedMotion(): boolean {
 export class MonopolyMotion {
   visualPositions = $state<Record<string, number>>({});
   hopTicks = $state<Record<string, { id: number; slam: boolean }>>({});
+  /** Per-player glide duration (ms) synced smoothly with the current tile-to-tile step speed. */
+  moveStepMs = $state<Record<string, number>>({});
   tileFx = $state<Record<number, TileFx>>({});
   cashFloats = $state<Record<string, CashFloat[]>>({});
   cardFlash = $state<Record<string, { id: number; tone: "gain" | "loss" }>>({});
@@ -169,9 +171,9 @@ export class MonopolyMotion {
         this.visualPositions = { ...this.visualPositions, [moveEvent.playerId]: moveEvent.data.from };
       }
 
-      // Schedule deliberate dice tumble (~1.85–1.95s), hold settled faces for 1.3s so players can clearly read the roll, then hop token!
-      const settleMs = roll?.speedDie ? 1950 : 1850;
-      const showDiceResultPauseMs = 1300;
+      // Smooth 3D dice tumble (~1.7–1.8s), hold settled faces for 1.7s so players clearly read the roll, then glide token!
+      const settleMs = roll?.speedDie ? 1800 : 1700;
+      const showDiceResultPauseMs = 1700;
 
       const t1 = this.schedule(() => {
         if (this.activeThrow?.id === throwId) {
@@ -487,16 +489,19 @@ export class MonopolyMotion {
     const bwd = (from - to + 40) % 40;
 
     if (fwd > 15 && bwd > 6) {
+      this.moveStepMs = { ...this.moveStepMs, [playerId]: 560 };
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       this.triggerHop(playerId, true);
       this.triggerTileFx(to, "land", color);
-      this.schedule(() => onDone?.(), 420);
+      this.schedule(() => onDone?.(), 600);
       return;
     }
 
     const dir = bwd <= 6 && bwd < fwd ? -1 : 1;
     const totalSteps = dir === 1 ? fwd : bwd;
-    const stepMs = totalSteps >= 9 ? 155 : totalSteps >= 5 ? 180 : 210;
+    // Deliberate, silky 60fps glide speed per tile so the player's bead is effortless to follow!
+    const stepMs = totalSteps >= 9 ? 260 : totalSteps >= 5 ? 290 : 320;
+    this.moveStepMs = { ...this.moveStepMs, [playerId]: stepMs };
 
     const path: number[] = [];
     for (let i = 1; i <= totalSteps; i++) {
@@ -515,13 +520,15 @@ export class MonopolyMotion {
         this.moveTimers.set(playerId, t);
       } else {
         this.moveTimers.delete(playerId);
-        this.triggerTileFx(to, "land", color);
-        if (onDone) this.schedule(onDone, 360);
+        this.schedule(() => {
+          this.triggerTileFx(to, "land", color);
+          if (onDone) this.schedule(onDone, 360);
+        }, stepMs);
       }
     };
 
     this.visualPositions = { ...this.visualPositions, [playerId]: from };
-    const t = this.schedule(step, 60);
+    const t = this.schedule(step, 50);
     this.moveTimers.set(playerId, t);
   }
 

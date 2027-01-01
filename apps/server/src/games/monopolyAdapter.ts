@@ -2,6 +2,7 @@ import {
   acceptRoll,
   acceptTrade,
   buildPublicAuctionView,
+  buildPublicSealedAuctionView,
   buildUpgrade,
   buyProperty,
   CHANCE_CARDS,
@@ -30,12 +31,14 @@ import {
   playCasino,
   proposeTrade,
   redactAuctionState,
+  redactSealedAuctionState,
   requestPause,
   resolveMysteryChoice,
   rollDice,
   runBotStep,
   sellBuilding,
   skipCasino,
+  submitSealedBid,
   surrender,
   unmortgageProperty,
   useJailFreeCard,
@@ -48,6 +51,7 @@ import {
   type GameMode,
   type GameState,
   type PublicAuctionView,
+  type PublicSealedAuctionView,
   type Rng,
 } from "@gamermon/monopoly-engine";
 import type { MonopolyAction, SandboxCommand } from "@gamermon/shared";
@@ -77,6 +81,7 @@ export interface MonopolyProjectedView {
     drawnByPlayerId: string | null;
   } | null;
   auctionView: PublicAuctionView | null;
+  sealedAuctionView: PublicSealedAuctionView | null;
   eligibility: {
     upgradablePositions: number[];
     mortgageablePositions: number[];
@@ -110,6 +115,14 @@ function getActingBotId(state: GameState): string | null {
     case "auction": {
       const id = state.phase.eligibleOrder[state.phase.currentBidderIndex];
       return id && getPlayer(state, id)?.isBot ? id : null;
+    }
+    case "sealed_auction": {
+      const auction = state.phase;
+      const pending = auction.eligiblePlayerIds.find((id) => {
+        const p = getPlayer(state, id);
+        return p && !p.bankrupt && p.isBot && auction.submissions[id] === undefined;
+      });
+      return pending ?? null;
     }
     case "debt":
       return getPlayer(state, state.phase.debtorId)?.isBot ? state.phase.debtorId : null;
@@ -194,6 +207,17 @@ export const monopolyAdapter: GameAdapter<
       }
       case "auction_pass":
         res = passAuction(state, playerId, nowMs, rng);
+        break;
+      case "sealed_bid":
+        res = submitSealedBid(
+          state,
+          playerId,
+          action.pass || action.amount === undefined
+            ? { pass: true }
+            : { amount: action.amount },
+          nowMs,
+          rng,
+        );
         break;
       case "pay_jail_fine":
         res = payJailFine(state, playerId, nowMs);
@@ -301,11 +325,17 @@ export const monopolyAdapter: GameAdapter<
       state.phase.kind === "auction"
         ? buildPublicAuctionView(state, state.phase, viewerId)
         : null;
+    const sealedAuctionView =
+      state.phase.kind === "sealed_auction"
+        ? buildPublicSealedAuctionView(state, state.phase, viewerId)
+        : null;
 
     const safeState =
       state.phase.kind === "auction"
         ? { ...publicState, phase: redactAuctionState(state.phase) }
-        : publicState;
+        : state.phase.kind === "sealed_auction"
+          ? { ...publicState, phase: redactSealedAuctionState(state.phase) }
+          : publicState;
 
     return {
       state: safeState,
@@ -317,6 +347,7 @@ export const monopolyAdapter: GameAdapter<
       turnDeadlineMs,
       lastRevealedCard,
       auctionView,
+      sealedAuctionView,
       eligibility: {
         upgradablePositions: getUpgradableProperties(state, viewerId).map((p) => p.position),
         mortgageablePositions: getMortgageableProperties(state, viewerId).map((p) => p.position),
@@ -332,7 +363,10 @@ export const monopolyAdapter: GameAdapter<
     const candidates: number[] = [];
     if (state.pauseVote) candidates.push(state.pauseVote.deadlineMs);
 
-    if (state.phase.kind === "auction" && state.phase.deadlineMs !== null) {
+    if (
+      (state.phase.kind === "auction" || state.phase.kind === "sealed_auction") &&
+      state.phase.deadlineMs !== null
+    ) {
       candidates.push(state.phase.deadlineMs);
     } else if (state.phase.kind === "debt" && state.phase.deadlineMs !== null) {
       candidates.push(state.phase.deadlineMs);

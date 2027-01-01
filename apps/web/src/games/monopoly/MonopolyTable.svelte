@@ -6,6 +6,7 @@
     type GameEvent,
     type GameState,
     type PublicAuctionView,
+    type PublicSealedAuctionView,
   } from "@gamermon/monopoly-engine";
   import type { ChatMessage, MatchEndReport, RoomState } from "@gamermon/shared";
   import CustomSelect from "../../components/CustomSelect.svelte";
@@ -35,6 +36,7 @@
     turnDeadlineMs: number | null;
     lastRevealedCard: { cardId: string; title: string; description: string; drawnByPlayerId: string | null } | null;
     auctionView: PublicAuctionView | null;
+    sealedAuctionView: PublicSealedAuctionView | null;
     eligibility: {
       upgradablePositions: number[];
       mortgageablePositions: number[];
@@ -165,7 +167,11 @@
   let lastUrgentKey = "";
   $effect(() => {
     const kind = gs.phase.kind;
-    const isUrgent = kind === "auction" || kind === "reroll_decision" || kind === "mystery_choice";
+    const isUrgent =
+      kind === "auction" ||
+      kind === "sealed_auction" ||
+      kind === "reroll_decision" ||
+      kind === "mystery_choice";
     const key = isUrgent ? `${gs.round}-${kind}-${projected.currentPlayerId}` : "";
     if (isUrgent && key !== lastUrgentKey) {
       overlay = { kind: "none" };
@@ -207,7 +213,7 @@
     else if (newest.type === "rent_paid" || newest.type === "tax_paid") playSfx("rent", sfxEnabled);
     else if (newest.type === "building_built" || newest.type === "set_bonus_awarded") playSfx("build", sfxEnabled);
     else if (newest.type === "chance_drawn") playSfx("mystery", sfxEnabled);
-    else if (newest.type === "auction_bid") playSfx("auction", sfxEnabled);
+    else if (newest.type === "auction_bid" || newest.type === "sealed_auction_submitted") playSfx("auction", sfxEnabled);
   });
 
   // Live right-rail badges + precomputed player cards
@@ -772,6 +778,7 @@
       {highlightedPositions}
       selectedPositions={[...offerProps, ...requestProps]}
       visualPositions={motion.visualPositions}
+      moveStepMs={motion.moveStepMs}
       hopTicks={motion.hopTicks}
       tileFx={motion.tileFx}
       shaking={motion.boardShaking}
@@ -983,6 +990,7 @@
                       {nowMs}
                       lastRevealedCard={projected.lastRevealedCard}
                       publicAuctionView={projected.auctionView}
+                      publicSealedAuctionView={projected.sealedAuctionView}
                       diceRolling={motion.diceRolling}
                       diceSettleKey={motion.diceSettleKey}
                       {onAction}
@@ -1186,6 +1194,7 @@
                 {nowMs}
                 lastRevealedCard={projected.lastRevealedCard}
                 publicAuctionView={projected.auctionView}
+                publicSealedAuctionView={projected.sealedAuctionView}
                 diceRolling={motion.diceRolling}
                 diceSettleKey={motion.diceSettleKey}
                 compact={true}
@@ -1438,6 +1447,7 @@
             {nowMs}
             lastRevealedCard={projected.lastRevealedCard}
             publicAuctionView={projected.auctionView}
+            publicSealedAuctionView={projected.sealedAuctionView}
             diceRolling={motion.diceRolling}
             diceSettleKey={motion.diceSettleKey}
             {onAction}
@@ -1586,6 +1596,7 @@
             {nowMs}
             lastRevealedCard={projected.lastRevealedCard}
             publicAuctionView={projected.auctionView}
+            publicSealedAuctionView={projected.sealedAuctionView}
             diceRolling={motion.diceRolling}
             diceSettleKey={motion.diceSettleKey}
             {onAction}

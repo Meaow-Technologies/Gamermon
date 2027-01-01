@@ -28,6 +28,7 @@ import {
   rollDice,
   sellBuilding,
   skipCasino,
+  submitSealedBid,
   surrender,
   tradePhaseError,
   unmortgageProperty,
@@ -279,6 +280,33 @@ export function runBotStep(
         return placeAuctionBid(state, bidder.id, { amount: nextBid }, nowMs, rng);
       }
       return passAuction(state, bidder.id, nowMs, rng);
+    }
+
+    case "sealed_auction": {
+      const auction = state.phase;
+      const pendingId = auction.eligiblePlayerIds.find((id) => {
+        const p = getPlayer(state, id);
+        return p && !p.bankrupt && p.isBot && auction.submissions[id] === undefined;
+      });
+      if (!pendingId) return null;
+      const bidder = getPlayer(state, pendingId)!;
+      const difficulty = bidder.botDifficulty ?? "normal";
+      const company = getCompany(auction.position);
+      const completesMine = completesGroup(state, bidder.id, auction.position);
+      const blocksOpp = blocksOpponentGroup(state, bidder.id, auction.position);
+
+      let target = company.price * (difficulty === "easy" ? 0.65 : difficulty === "normal" ? 0.85 : 1.0);
+      if (completesMine) target = company.price * 1.25;
+      if (blocksOpp && difficulty === "hard") target = Math.max(target, company.price * 1.1);
+
+      const reserve = getCashReserve(state, difficulty);
+      const maxSpend = bidder.cash - (completesMine ? 0 : reserve * 0.45);
+      const bidAmount = Math.floor(Math.min(target, maxSpend) / 50) * 50;
+
+      if (bidAmount >= auction.openingBid && bidAmount <= bidder.cash) {
+        return submitSealedBid(state, bidder.id, { amount: bidAmount }, nowMs, rng);
+      }
+      return submitSealedBid(state, bidder.id, { pass: true }, nowMs, rng);
     }
 
     case "debt": {

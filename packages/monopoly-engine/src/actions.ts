@@ -68,6 +68,7 @@ import type {
   PlayerCreateInput,
   PlayerState,
   PropertyGroupId,
+  SealedAuctionState,
   SpeedDieFace,
   TradeOfferSide,
 } from "./types.js";
@@ -87,6 +88,7 @@ function timerNow(state: GameState, nowMs: number): number {
 function isTurnClockSuspended(state: GameState): boolean {
   return (
     state.phase.kind === "auction" ||
+    state.phase.kind === "sealed_auction" ||
     state.phase.kind === "debt" ||
     state.phase.kind === "reroll_decision" ||
     state.pauseVote !== null
@@ -1038,6 +1040,83 @@ function resolveChanceCard(
         eligiblePositions: targets.eligiblePositions,
         diceTotal,
       };
+      return;
+    }
+
+    case "surprise_auction": {
+      const unowned = COMPANY_SPACES.filter((c) => state.properties[c.position]?.ownerId === null);
+      if (unowned.length === 0) {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "mystery_no_target",
+            "Blame your luck — every company is already owned, so no Surprise Auction could start!",
+            player.id,
+            { cardId },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+
+      const eligiblePlayerIds = getActivePlayers(state).map((p) => p.id);
+      const picked = unowned[randomIntUnbiased(rng, 0, unowned.length - 1)]!;
+      const quote = computeAuctionOpeningQuote(
+        state,
+        picked.position,
+        eligiblePlayerIds,
+        "declined",
+        nowMs,
+      );
+      const anyoneCanAfford = eligiblePlayerIds.some(
+        (id) => (getPlayer(state, id)?.cash ?? 0) >= quote.openingBid,
+      );
+      if (!anyoneCanAfford || eligiblePlayerIds.length === 0) {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "auction_unsold",
+            `Surprise Auction for ${picked.name} went unsold: no player can afford the minimum secret bid of $${quote.openingBid.toLocaleString()}.`,
+            undefined,
+            { position: picked.position, openingBid: quote.openingBid, surprise: true },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+
+      state.phase = {
+        kind: "sealed_auction",
+        position: picked.position,
+        openingBid: quote.openingBid,
+        openingRatio: quote.openingRatio,
+        floorBid: quote.floorBid,
+        floorRatio: quote.floorRatio,
+        economyIndex: quote.economyIndex,
+        economyMood: quote.mood,
+        eligiblePlayerIds,
+        submissions: {},
+        deadlineMs: timerNow(state, nowMs) + 25_000,
+        resumePhase: "post_roll",
+      };
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "sealed_auction_started",
+          `Surprise Auction! ${picked.name} (listed $${picked.price.toLocaleString()}) is up for secret bids — ${formatAuctionMood(quote.mood)} · Min bid $${quote.openingBid.toLocaleString()}. Submit one hidden bid; highest wins!`,
+          undefined,
+          {
+            position: picked.position,
+            openingBid: quote.openingBid,
+            openingRatio: quote.openingRatio,
+            economyMood: quote.mood,
+            surprise: true,
+          },
+        ),
+      );
       return;
     }
 
@@ -2242,6 +2321,135 @@ export function passAuction(
   return settleAndOk(state, nowMs, events);
 }
 
+/** Resolves a Surprise Auction sealed-bid round once all bids are in or timer expires. */
+function finalizeSealedAuction(
+  state: GameState,
+  auction: SealedAuctionState,
+  nowMs: number,
+  events: GameEvent[],
+  rng: Rng,
+): void {
+  const company = getCompany(auction.position);
+  const prop = state.properties[auction.position]!;
+
+  // Gather active valid numeric bids & format reveal summary
+  const validBids: Array<{ playerId: string; amount: number }> = [];
+  const revealParts: string[] = [];
+  for (const id of auction.eligiblePlayerIds) {
+    const p = getPlayer(state, id);
+    if (!p || p.bankrupt) continue;
+    const sub = auction.submissions[id];
+    if (typeof sub === "number" && sub >= auction.openingBid && p.cash >= sub) {
+      validBids.push({ playerId: id, amount: sub });
+      revealParts.push(`${p.name} $${sub.toLocaleString()}`);
+    } else {
+      revealParts.push(`${p.name} passed`);
+    }
+  }
+
+  if (validBids.length === 0) {
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "auction_unsold",
+        `Surprise Auction for ${company.name} ended with no winning bid (${revealParts.join(" · ")}). It stays unowned.`,
+        undefined,
+        { position: auction.position, surprise: true },
+      ),
+    );
+    state.phase = { kind: auction.resumePhase };
+    return;
+  }
+
+  const maxBid = Math.max(...validBids.map((b) => b.amount));
+  const leaders = validBids.filter((b) => b.amount === maxBid);
+  const winnerEntry =
+    leaders.length === 1 ? leaders[0]! : leaders[randomIntUnbiased(rng, 0, leaders.length - 1)]!;
+  const winner = getPlayer(state, winnerEntry.playerId)!;
+  const tieNote = leaders.length > 1 ? " (won tie-break)" : "";
+
+  winner.cash -= winnerEntry.amount;
+  prop.ownerId = winner.id;
+  prop.buildingLevel = 0;
+  prop.mortgaged = false;
+  prop.mortgageRoundsLeft = null;
+
+  events.push(
+    emitEvent(
+      state,
+      nowMs,
+      "auction_won",
+      `Surprise Auction revealed for ${company.name}! ${revealParts.join(" · ")} → ${winner.name} wins for $${winnerEntry.amount.toLocaleString()}${tieNote}!`,
+      winner.id,
+      { position: auction.position, amount: winnerEntry.amount, surprise: true },
+    ),
+  );
+  maybeAwardSetCompletionBonus(state, winner.id, company.group, nowMs, events);
+  state.phase = { kind: auction.resumePhase };
+}
+
+/** Submits a single secret bid (or pass) during a Surprise Auction sealed-bid round. */
+export function submitSealedBid(
+  state: GameState,
+  playerId: string,
+  bid: { amount: number } | { pass: true },
+  nowMs = Date.now(),
+  rng: Rng = defaultRng,
+): ActionResult {
+  const blocked = ensureNotPausedOrOver(state);
+  if (blocked) return fail(blocked);
+  if (state.phase.kind !== "sealed_auction") return fail("No Surprise Auction is active.");
+
+  const auction = state.phase;
+  if (!auction.eligiblePlayerIds.includes(playerId)) {
+    return fail("You are not eligible for this Surprise Auction.");
+  }
+  if (auction.submissions[playerId] !== undefined) {
+    return fail("You already submitted your secret bid.");
+  }
+  const player = getPlayer(state, playerId);
+  if (!player || player.bankrupt) {
+    return fail("Player is not active.");
+  }
+
+  if ("pass" in bid) {
+    auction.submissions[playerId] = "pass";
+  } else {
+    if (!Number.isInteger(bid.amount) || bid.amount < auction.openingBid) {
+      return fail(`Secret bid must be at least $${auction.openingBid.toLocaleString()}.`);
+    }
+    if (bid.amount > player.cash) {
+      return fail(`Insufficient cash to bid $${bid.amount.toLocaleString()} (you have $${player.cash.toLocaleString()}).`);
+    }
+    auction.submissions[playerId] = bid.amount;
+  }
+
+  const events: GameEvent[] = [
+    emitEvent(
+      state,
+      nowMs,
+      "sealed_auction_submitted",
+      `A secret bid was locked in for ${getCompany(auction.position).name}.`,
+      undefined,
+      { position: auction.position, surprise: true },
+    ),
+  ];
+
+  // Prune eliminated players and check if everyone active has locked in!
+  auction.eligiblePlayerIds = auction.eligiblePlayerIds.filter((id) => {
+    const p = getPlayer(state, id);
+    return p !== undefined && !p.bankrupt;
+  });
+  const allSubmitted = auction.eligiblePlayerIds.every(
+    (id) => auction.submissions[id] !== undefined,
+  );
+  if (allSubmitted) {
+    finalizeSealedAuction(state, auction, nowMs, events, rng);
+  }
+  return settleAndOk(state, nowMs, events);
+}
+
 /** Pays voluntary $500 fine to leave Jail before rolling. */
 export function payJailFine(state: GameState, playerId: string, nowMs = Date.now()): ActionResult {
   const blocked = ensureNotPausedOrOver(state);
@@ -3292,7 +3500,7 @@ function settleIfCurrentBankrupt(state: GameState, nowMs: number, events: GameEv
   if (state.phase.kind === "game_over") return;
   const current = getCurrentPlayer(state);
   if (!current.bankrupt) return;
-  if (state.phase.kind === "auction") return;
+  if (state.phase.kind === "auction" || state.phase.kind === "sealed_auction") return;
   advanceToNextTurn(state, nowMs, events);
 }
 
@@ -3517,10 +3725,20 @@ export function handleTimeout(
   if (
     state.pauseVote &&
     state.phase.kind !== "auction" &&
+    state.phase.kind !== "sealed_auction" &&
     state.phase.kind !== "debt" &&
     state.phase.kind !== "reroll_decision"
   ) {
     return ok(events);
+  }
+
+  if (
+    state.phase.kind === "sealed_auction" &&
+    state.phase.deadlineMs !== null &&
+    nowMs >= state.phase.deadlineMs
+  ) {
+    finalizeSealedAuction(state, state.phase, nowMs, events, rng);
+    return settleAndOk(state, nowMs, events);
   }
 
   // Auctions and debts have their own deadlines; the turn timer is not evaluated during them.

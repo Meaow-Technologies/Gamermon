@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   acceptRoll,
   acceptTrade,
+  buildPublicSealedAuctionView,
   buildUpgrade,
   buyProperty,
   CHANCE_CARDS,
@@ -19,7 +20,9 @@ import {
   proposeTrade,
   randomIntUnbiased,
   resolveMysteryChoice,
+  redactSealedAuctionState,
   rollDice,
+  submitSealedBid,
   sellBuilding,
   STANDARD_CHANCE_IDS,
   useRerollCharge,
@@ -117,13 +120,13 @@ describe("Gamermon Logic 1 building rule", () => {
   });
 });
 
-describe("Gamermon 23-card Mystery deck & 5 custom cards", () => {
-  it("trims duplicate Birthday & Investment Matures cards and adds 5 custom cards", () => {
-    expect(STANDARD_CHANCE_IDS).toHaveLength(23);
+describe("Gamermon 24-card Mystery deck & 6 custom cards", () => {
+  it("trims duplicate Birthday & Investment Matures cards and adds 6 custom cards", () => {
+    expect(STANDARD_CHANCE_IDS).toHaveLength(24);
     const deck = createChanceDeck(false, createSeededRng(7));
-    expect(deck).toHaveLength(23);
+    expect(deck).toHaveLength(24);
     const showdownDeck = createChanceDeck(true, createSeededRng(7));
-    expect(showdownDeck).toHaveLength(24);
+    expect(showdownDeck).toHaveLength(25);
     expect("birthday" in CHANCE_CARDS).toBe(false);
     expect("investment_matures" in CHANCE_CARDS).toBe(false);
     expect("shared_cash_gift" in CHANCE_CARDS).toBe(true);
@@ -131,6 +134,76 @@ describe("Gamermon 23-card Mystery deck & 5 custom cards", () => {
     expect("opponent_level_up" in CHANCE_CARDS).toBe(true);
     expect("self_demolition" in CHANCE_CARDS).toBe(true);
     expect("opponent_demolition" in CHANCE_CARDS).toBe(true);
+    expect("surprise_auction" in CHANCE_CARDS).toBe(true);
+  });
+
+  it("Surprise Auction starts a secret sealed-bid auction, hides bids on wire, and awards highest bid", () => {
+    const state = createGame({
+      id: "g-surprise",
+      mode: "classic",
+      nowMs: 1000,
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+        { id: "p3", name: "Carol" },
+      ],
+    });
+    state.players[0]!.position = 0;
+    state.chanceDeck = ["surprise_auction"];
+    // Roll 1+1 -> tile 2 (Chance)
+    const rollRes = rollDice(state, "p1", 1000, { next: () => 0 });
+    expect(rollRes.ok).toBe(true);
+    expect(state.phase.kind).toBe("sealed_auction");
+    if (state.phase.kind !== "sealed_auction") return;
+
+    const targetPos = state.phase.position;
+    const minBid = state.phase.openingBid;
+
+    // p1 bids minBid, p2 bids minBid + 500, p3 passes
+    expect(submitSealedBid(state, "p1", { amount: minBid }, 1100).ok).toBe(true);
+    // Secrecy check: wire state strips all submissions; p2 sees count 1/3 but NOT p1's amount!
+    const wire = redactSealedAuctionState(state.phase);
+    expect(wire.submissions).toEqual({});
+    const p2View = buildPublicSealedAuctionView(state, state.phase, "p2");
+    expect(p2View.submittedCount).toBe(1);
+    expect(p2View.youSubmitted).toBe(false);
+    expect(p2View.yourBid).toBeNull();
+
+    // Duplicate submission rejected
+    expect(submitSealedBid(state, "p1", { amount: minBid + 200 }, 1150).ok).toBe(false);
+    // Below minimum rejected
+    expect(submitSealedBid(state, "p2", { amount: Math.max(1, minBid - 50) }, 1160).ok).toBe(false);
+
+    expect(submitSealedBid(state, "p2", { amount: minBid + 500 }, 1200).ok).toBe(true);
+    const done = submitSealedBid(state, "p3", { pass: true }, 1300, createSeededRng(9));
+    expect(done.ok).toBe(true);
+    expect(state.phase.kind).toBe("post_roll");
+    expect(state.properties[targetPos]!.ownerId).toBe("p2");
+    expect(state.players[1]!.cash).toBe(15000 - (minBid + 500));
+    const wonEv = done.events.find((e) => e.type === "auction_won")!;
+    expect(wonEv.message).toContain("Surprise Auction revealed");
+    expect(wonEv.message).toContain("Bob wins");
+  });
+
+  it("Surprise Auction resolves cleanly when all companies are already owned", () => {
+    const state = createGame({
+      id: "g-surprise-full",
+      mode: "classic",
+      nowMs: 1000,
+      players: [
+        { id: "p1", name: "Alice" },
+        { id: "p2", name: "Bob" },
+      ],
+    });
+    for (const prop of Object.values(state.properties)) {
+      prop.ownerId = prop.position % 2 === 0 ? "p1" : "p2";
+    }
+    state.players[0]!.position = 0;
+    state.chanceDeck = ["surprise_auction"];
+    const res = rollDice(state, "p1", 1000, { next: () => 0 });
+    expect(res.ok).toBe(true);
+    expect(state.phase.kind).toBe("post_roll");
+    expect(res.events.some((e) => e.type === "mystery_no_target")).toBe(true);
   });
 
   it("bypasses Logic 1 cap on free Level Up Mystery cards (up to Lv 5 Corp)", () => {

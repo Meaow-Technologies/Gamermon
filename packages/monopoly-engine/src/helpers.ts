@@ -186,6 +186,9 @@ export function unpauseGame(state: GameState, nowMs: number): void {
   if (state.phase.kind === "auction" && state.phase.deadlineMs !== null) {
     state.phase.deadlineMs += pausedMs;
   }
+  if (state.phase.kind === "sealed_auction" && state.phase.deadlineMs !== null) {
+    state.phase.deadlineMs += pausedMs;
+  }
   if (state.phase.kind === "reroll_decision") {
     state.phase.deadlineMs += pausedMs;
   }

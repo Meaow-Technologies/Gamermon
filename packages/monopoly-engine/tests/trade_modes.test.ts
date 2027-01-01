@@ -121,7 +121,7 @@ describe("game modes (2v2, Showdown, Custom)", () => {
     expect(ownedCount).toBe(28);
     expect(state.rules.buildingSellBackRatio).toBe(0.75);
     expect(state.rules.fieldDestructionCard).toBe(true);
-    expect(state.chanceDeck).toHaveLength(24);
+    expect(state.chanceDeck).toHaveLength(25);
   });
 
   it("clamps Custom mode settings and forces rentTaxStartMinutes >= salaryStopMinutes", () => {

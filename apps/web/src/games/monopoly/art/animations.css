@@ -55,40 +55,40 @@
 /* --- Player Token Hop & Landing --- */
 @keyframes gm-token-hop {
   0% {
-    transform: translateY(-6%) scale(0.92, 1.08);
+    transform: translate3d(-50%, -50%, 0) scale(1);
   }
-  40% {
-    transform: translateY(-48%) scale(1.18, 1.18);
+  46% {
+    transform: translate3d(-50%, calc(-50% - 11px), 0) scale(1.22);
   }
-  76% {
-    transform: translateY(2%) scale(1.14, 0.86);
+  82% {
+    transform: translate3d(-50%, calc(-50% + 1px), 0) scale(1.06, 0.94);
   }
   100% {
-    transform: translateY(0) scale(1, 1);
+    transform: translate3d(-50%, -50%, 0) scale(1);
   }
 }
 
 @keyframes gm-token-slam {
   0% {
-    transform: translateY(-130%) scale(1.45);
-    opacity: 0.6;
+    transform: translate3d(-50%, calc(-50% - 28px), 0) scale(1.4);
+    opacity: 0.7;
   }
   58% {
-    transform: translateY(6%) scale(1.22, 0.78);
+    transform: translate3d(-50%, calc(-50% + 2px), 0) scale(1.18, 0.84);
     opacity: 1;
   }
   82% {
-    transform: translateY(-12%) scale(0.96, 1.04);
+    transform: translate3d(-50%, calc(-50% - 4px), 0) scale(0.96, 1.04);
   }
   100% {
-    transform: translateY(0) scale(1, 1);
+    transform: translate3d(-50%, -50%, 0) scale(1);
   }
 }
 
 @keyframes gm-active-halo {
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 0 4px rgba(251, 191, 36, 0.15);
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9), 0 0 0 4px rgba(251, 191, 36, 0.18);
   }
   50% {
     box-shadow: 0 0 0 2px rgba(251, 191, 36, 1), 0 0 0 7px rgba(251, 191, 36, 0);
@@ -96,17 +96,19 @@
 }
 
 .gm-token-hop {
-  animation: gm-token-hop 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-token-hop var(--gm-hop-dur, 290ms) cubic-bezier(0.37, 0, 0.63, 1) both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .gm-token-slam {
-  animation: gm-token-slam 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-token-slam 0.6s cubic-bezier(0.33, 1, 0.68, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .gm-active-halo {
-  animation: gm-active-halo 2.6s ease-in-out infinite;
+  animation: gm-active-halo 2.4s ease-in-out infinite;
 }
 
 /* --- Tile Feedback: Buy / Build / Set Bonus / Demolish / Landing Ripple --- */
@@ -267,11 +269,13 @@
 }
 
 .gm-card-enter {
-  animation: gm-card-enter 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-card-enter 0.38s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 .gm-phase-content-in {
-  animation: gm-phase-content-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-phase-content-in 0.34s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 /* --- 3D Mystery Card Public Reveal Flip --- */
@@ -295,8 +299,9 @@
 
 .gm-mystery-flip {
   transform-style: preserve-3d;
-  animation: gm-mystery-flip 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-mystery-flip 0.78s cubic-bezier(0.33, 1, 0.68, 1) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 /* --- Drama Banner Ribbon (DOUBLES / TRIPLE / +1 SET BONUS / GO / JAIL / JACKPOT) --- */
@@ -414,7 +419,8 @@
 
 /* --- True 3D Thrown Dice Choreography (Parabolic Center Toss + Bounce + Settle) --- */
 .gm-die3d-cube {
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.38s cubic-bezier(0.33, 1, 0.68, 1);
+  backface-visibility: hidden;
 }
 
 @keyframes gm-die3d-throw-a {
@@ -546,30 +552,36 @@
 }
 
 .gm-die3d-throw-a {
-  animation: gm-die3d-throw-a 1.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-a 1.6s cubic-bezier(0.33, 1, 0.68, 1) both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .gm-die3d-throw-b {
-  animation: gm-die3d-throw-b 1.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-b 1.7s cubic-bezier(0.33, 1, 0.68, 1) both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .gm-die3d-throw-c {
-  animation: gm-die3d-throw-c 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-throw-c 1.8s cubic-bezier(0.33, 1, 0.68, 1) both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .gm-die3d-shadow-a {
-  animation: gm-die3d-shadow-a 1.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-a 1.6s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 .gm-die3d-shadow-b {
-  animation: gm-die3d-shadow-b 1.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-b 1.7s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 .gm-die3d-shadow-c {
-  animation: gm-die3d-shadow-c 1.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die3d-shadow-c 1.8s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 /* --- Board Property Band Shining Text & Gloss --- */

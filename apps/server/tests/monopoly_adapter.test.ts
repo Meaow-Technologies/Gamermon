@@ -26,7 +26,7 @@ describe("monopolyAdapter", () => {
     expect("diceBag" in view.state).toBe(false);
     expect("chanceDeck" in view.state).toBe(false);
     expect("chanceDiscard" in view.state).toBe(false);
-    expect(view.chanceDeckRemaining).toBe(23);
+    expect(view.chanceDeckRemaining).toBe(24);
     expect(view.currentPlayerId).toBe("p1");
     expect(view.turnDeadlineMs).toBe(1000 + state.rules.turnTimerSeconds * 1000);
     expect(monopolyAdapter.getNextAlarmMs(state, 1000)).toBe(view.turnDeadlineMs);
@@ -96,7 +96,7 @@ describe("monopolyAdapter", () => {
     expect(showdown.rules.buildingSellBackRatio).toBe(0.75);
     expect(showdown.rules.rerollChargesEnabled).toBe(false);
     expect(showdown.rules.rentTaxMode).toBe("off");
-    expect(showdown.chanceDeck).toHaveLength(24);
+    expect(showdown.chanceDeck).toHaveLength(25);
     expect(Object.values(showdown.properties).every((p) => p.ownerId !== null)).toBe(true);
 
     const team = monopolyAdapter.createInitialState(

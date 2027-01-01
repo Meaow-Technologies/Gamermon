@@ -94,6 +94,11 @@ export const MonopolyActionSchema = z.discriminatedUnion("kind", [
     amount: z.number().int().positive().max(1000000).optional(),
   }),
   z.object({ kind: z.literal("auction_pass") }),
+  z.object({
+    kind: z.literal("sealed_bid"),
+    amount: z.number().int().positive().max(1000000).optional(),
+    pass: z.boolean().optional(),
+  }),
   z.object({ kind: z.literal("pay_jail_fine") }),
   z.object({ kind: z.literal("use_jail_card") }),
   z.object({

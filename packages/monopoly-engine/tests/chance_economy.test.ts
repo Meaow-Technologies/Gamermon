@@ -13,16 +13,16 @@ import {
 } from "../src/index.js";
 
 describe("Chance deck", () => {
-  it("contains 20 cards normally and 21 cards in Showdown", () => {
+  it("contains 24 cards normally and 25 cards in Showdown", () => {
     const rng = createSeededRng(42);
     const classicDeck = createChanceDeck(false, rng);
     const showdownDeck = createChanceDeck(true, rng);
 
-    expect(classicDeck).toHaveLength(23);
+    expect(classicDeck).toHaveLength(24);
     expect(classicDeck).not.toContain("field_destruction");
-    expect(showdownDeck).toHaveLength(24);
+    expect(showdownDeck).toHaveLength(25);
     expect(showdownDeck).toContain("field_destruction");
-    expect(Object.keys(CHANCE_CARDS)).toHaveLength(24);
+    expect(Object.keys(CHANCE_CARDS)).toHaveLength(25);
   });
 
   it("removes Get Out of Jail Free from circulation while held and reshuffles when empty", () => {
@@ -39,18 +39,18 @@ describe("Chance deck", () => {
     });
 
     const drawn = [];
-    for (let i = 0; i < 23; i++) {
+    for (let i = 0; i < 24; i++) {
       drawn.push(drawChanceCard(state, rng));
     }
-    expect(new Set(drawn).size).toBe(23);
+    expect(new Set(drawn).size).toBe(24);
     expect(state.chanceDeck).toHaveLength(0);
-    expect(state.chanceDiscard).toHaveLength(22);
+    expect(state.chanceDiscard).toHaveLength(23);
     expect(state.chanceDiscard).not.toContain("get_out_of_jail_free");
 
-    // Next pass reshuffles only the 22 cards
+    // Next pass reshuffles only the 23 cards
     const secondPass = drawChanceCard(state, rng);
     expect(secondPass).not.toBe("get_out_of_jail_free");
-    expect(state.chanceDeck).toHaveLength(21);
+    expect(state.chanceDeck).toHaveLength(22);
 
     // Returning card puts it back into discard pile
     returnJailCardToDiscard(state, 1);

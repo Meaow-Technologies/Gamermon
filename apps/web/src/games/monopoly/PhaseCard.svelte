@@ -6,6 +6,7 @@
     getNetWorth,
     type GameState,
     type PublicAuctionView,
+    type PublicSealedAuctionView,
   } from "@gamermon/monopoly-engine";
   import { fmtCash, fmtClock } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
@@ -19,6 +20,7 @@
     nowMs,
     lastRevealedCard,
     publicAuctionView = null,
+    publicSealedAuctionView = null,
     diceRolling = false,
     diceSettleKey = 0,
     compact = false,
@@ -33,6 +35,7 @@
     nowMs: number;
     lastRevealedCard: { cardId: string; title: string; description: string } | null;
     publicAuctionView?: PublicAuctionView | null;
+    publicSealedAuctionView?: PublicSealedAuctionView | null;
     diceRolling?: boolean;
     diceSettleKey?: number;
     compact?: boolean;
@@ -48,7 +51,9 @@
 
   let casinoPicks = $state<number[]>([3]);
   let customBid = $state<string>("");
+  let sealedBid = $state<string>("");
   let lastAuctionKey = $state<string>("");
+  let lastSealedKey = $state<string>("");
 
   $effect(() => {
     if (phase.kind === "auction") {
@@ -60,6 +65,16 @@
     } else if (lastAuctionKey !== "") {
       lastAuctionKey = "";
       customBid = "";
+    }
+    if (phase.kind === "sealed_auction") {
+      const skey = `${phase.position}-${phase.openingBid}`;
+      if (skey !== lastSealedKey) {
+        lastSealedKey = skey;
+        sealedBid = "";
+      }
+    } else if (lastSealedKey !== "") {
+      lastSealedKey = "";
+      sealedBid = "";
     }
   });
 
@@ -131,6 +146,29 @@
       parsedCustom,
       customValid,
       canBidMin: (me?.cash ?? 0) >= minNext,
+      phase,
+    };
+  });
+
+  const sealedView = $derived.by(() => {
+    if (phase.kind !== "sealed_auction") return null;
+    const parsed = sealedBid.trim() === "" ? NaN : Number(sealedBid);
+    const valid =
+      Number.isInteger(parsed) && parsed >= phase.openingBid && parsed <= (me?.cash ?? 0);
+    return {
+      company: getCompany(phase.position),
+      moodLabel: formatAuctionMood(phase.economyMood),
+      openPct: Math.round(phase.openingRatio * 100),
+      leftMs: phase.deadlineMs ? Math.max(0, phase.deadlineMs - nowMs) : 0,
+      isEligible: !isSpectator && Boolean(publicSealedAuctionView?.isEligible),
+      youSubmitted: Boolean(publicSealedAuctionView?.youSubmitted),
+      yourBid: publicSealedAuctionView?.yourBid ?? null,
+      submittedCount: publicSealedAuctionView?.submittedCount ?? 0,
+      totalCount: publicSealedAuctionView?.totalCount ?? 0,
+      participants: publicSealedAuctionView?.participants ?? [],
+      canAffordMin: (me?.cash ?? 0) >= phase.openingBid,
+      parsed,
+      valid,
       phase,
     };
   });
@@ -404,6 +442,96 @@
         </div>
       {:else if !compact}
         <p class="text-[11px] opacity-70">Waiting for {auctionView.currentLabel}…</p>
+      {/if}
+    </div>
+  {:else if sealedView}
+    <div class={compact ? "space-y-1.5" : "space-y-2.5"}>
+      <div class="flex items-center justify-between gap-1.5 font-mono font-bold uppercase {compact ? 'text-[8.5px]' : 'text-[10px]'}">
+        <span class="rounded border border-paper-ink/40 bg-purple-700 px-1.5 py-0.5 text-white">
+          🤫 Surprise Auction
+        </span>
+        <span class="rounded border border-paper-rule bg-white/80 px-1.5 py-0.5 text-paper-ink">
+          {sealedView.submittedCount}/{sealedView.totalCount} Locked
+        </span>
+        <span class="tabular-nums text-loss">{fmtClock(sealedView.leftMs)}</span>
+      </div>
+
+      <div class="flex items-center justify-center gap-2">
+        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1 shadow-sm {compact ? 'h-9 w-16' : 'h-12 w-22'}">
+          <CompanyEmblem space={sealedView.company} size={compact ? 28 : 40} />
+        </div>
+        <div class="min-w-0 text-left">
+          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-sm' : 'text-xl'}">{sealedView.company.name}</h3>
+          <div class="font-mono font-extrabold tabular-nums leading-none {compact ? 'text-sm' : 'text-base'}">
+            Min {fmtCash(sealedView.phase.openingBid)} ({sealedView.openPct}%)
+          </div>
+          <div class="font-mono text-[9.5px] opacity-65">
+            {sealedView.moodLabel} · List {fmtCash(sealedView.company.price)} · 1 secret bid
+          </div>
+        </div>
+      </div>
+
+      {#if !compact && sealedView.participants.length > 0}
+        <div class="flex flex-wrap justify-center gap-1">
+          {#each sealedView.participants as part (part.label)}
+            <span
+              class="rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold {part.submitted
+                ? 'border-gain/70 bg-gain/15 text-gain'
+                : 'border-paper-rule bg-white/75 text-paper-ink/75'}"
+            >
+              {part.submitted ? "✓ " : "… "}{part.label}
+            </span>
+          {/each}
+        </div>
+      {/if}
+
+      {#if !sealedView.isEligible}
+        <p class="text-[11px] opacity-75">Spectating secret bids…</p>
+      {:else if sealedView.youSubmitted}
+        <div class="rounded border-2 border-gain/60 bg-gain/10 px-3 py-2 font-mono text-xs font-bold text-gain">
+          {#if sealedView.yourBid === "pass"}
+            Passed — waiting for others to reveal…
+          {:else if typeof sealedView.yourBid === "number"}
+            Secret bid locked ({fmtCash(sealedView.yourBid)}) — waiting for reveal!
+          {:else}
+            Locked in — waiting for reveal!
+          {/if}
+        </div>
+      {:else}
+        <div class="flex gap-1.5">
+          <input
+            type="number"
+            inputmode="numeric"
+            min={sealedView.phase.openingBid}
+            max={me?.cash ?? 0}
+            bind:value={sealedBid}
+            placeholder="Secret bid ≥ {fmtCash(sealedView.phase.openingBid)}"
+            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 font-mono tabular-nums placeholder:opacity-55 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+          />
+          <button
+            type="button"
+            disabled={!sealedView.valid}
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-purple-700 px-3 font-bold text-white disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+            onclick={() => onAction({ kind: "sealed_bid", amount: sealedView.parsed })}
+          >
+            Lock
+          </button>
+          <button
+            type="button"
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-2.5 font-bold text-white {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+            onclick={() => onAction({ kind: "sealed_bid", pass: true })}
+          >
+            Pass
+          </button>
+        </div>
+        <button
+          type="button"
+          disabled={!sealedView.canAffordMin}
+          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+          onclick={() => onAction({ kind: "sealed_bid", amount: sealedView.phase.openingBid })}
+        >
+          Lock Min Bid {fmtCash(sealedView.phase.openingBid)}
+        </button>
       {/if}
     </div>
   {:else if casinoView}

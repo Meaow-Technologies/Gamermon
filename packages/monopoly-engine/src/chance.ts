@@ -122,6 +122,12 @@ export const CHANCE_CARDS: Record<ChanceCardId, ChanceCardDef> = {
     title: "Property Demolition (Other)",
     description: "Choose another player's built property to demolish -1 level with no refund.",
   },
+  surprise_auction: {
+    id: "surprise_auction",
+    title: "Surprise Auction",
+    description:
+      "A random unowned company goes to a secret sealed-bid auction! Everyone submits one hidden bid — highest wins.",
+  },
   field_destruction: {
     id: "field_destruction",
     title: "Field Destruction",
@@ -135,7 +141,7 @@ export const STANDARD_CHANCE_IDS: readonly ChanceCardId[] = Object.values(CHANCE
   .filter((c) => !c.showdownOnly)
   .map((c) => c.id);
 
-/** Creates a shuffled Mystery/Chance deck (23 cards normally, 24 if Field Destruction is enabled). */
+/** Creates a shuffled Mystery/Chance deck (24 cards normally, 25 if Field Destruction is enabled). */
 export function createChanceDeck(includeFieldDestruction: boolean, rng: Rng): ChanceCardId[] {
   const cards = includeFieldDestruction
     ? [...STANDARD_CHANCE_IDS, "field_destruction" as const]
