@@ -169,9 +169,9 @@ export class MonopolyMotion {
         this.visualPositions = { ...this.visualPositions, [moveEvent.playerId]: moveEvent.data.from };
       }
 
-      // Schedule dice settle beat (1220ms), then hop token, then reveal landed tile!
+      // Schedule dice settle beat (~1.2s), hold settled faces for 1s so players can read the roll, then hop token!
       const settleMs = roll?.speedDie ? 1240 : 1180;
-      const showDiceResultPauseMs = 260;
+      const showDiceResultPauseMs = 1000;
 
       const t1 = this.schedule(() => {
         if (this.activeThrow?.id === throwId) {
