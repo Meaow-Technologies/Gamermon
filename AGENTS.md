@@ -48,4 +48,5 @@ apps/web/                  Svelte 5 + Vite + Tailwind CSS v4 SPA
 - Never read, log, or commit `.dev.vars`, `.env*`, secrets, or `Example/`.
 - `/dev` and `/api/dev/*` must stay server-gated by `DEV_ACCESS_IDS` / `DEV_ACCESS_TOKEN` and return `404` when unauthorized.
 - Verify with `bun run typecheck && bun run test && bun run build` (plus `bun run simulate` when touching `packages/monopoly-engine/`).
+- **Version control on every patch:** For every meaningful fix or feature commit, bump `APP_VERSION` & add an entry to `packages/shared/src/changelog.ts`, bump root `package.json`, update `CHANGELOG.md`, and create the matching annotated git tag (`v0.1.x`). Keep releases in `0.1.x` until the user explicitly requests a `0.2.0` / `1.0.0` bump.
 - On NixOS, run local `wrangler dev` with `SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt NODE_OPTIONS=--dns-result-order=ipv4first` so outbound Discord OAuth2 TLS succeeds.

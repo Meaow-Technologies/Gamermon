@@ -9,13 +9,27 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.12";
+export const APP_VERSION = "0.1.13";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.13",
+    date: "2027-01-02",
+    title: "Lobby Self-Switching, Dropdown Fix & Lobby Cleanup",
+    summary:
+      "Added direct spectator/player seat switching in waiting rooms, removed redundant lobby copy and snapshot cards, and fixed the clipped bot-difficulty dropdown.",
+    kind: "patch",
+    highlights: [
+      "Spectators can click any open seat to join it directly (take_seat), and seated players can click the Spectators tab to move to Spectators (become_spectator).",
+      "Removed the waiting room subtitle line and the 3-pillar Table Snapshot cards to keep the lobby cleaner.",
+      "Removed overflow-hidden from the waiting room card so the Bot difficulty CustomSelect dropdown no longer clips at the bottom edge.",
+    ],
+    commits: ["bd067ee"],
+  },
   {
     version: "0.1.12",
     date: "2027-01-02",

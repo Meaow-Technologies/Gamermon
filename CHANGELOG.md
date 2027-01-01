@@ -4,6 +4,13 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.13] — 2027-01-02
+### Lobby Self-Switching, Dropdown Fix & Lobby Cleanup
+- Spectators can click any open seat to join it directly (`take_seat`), and seated players can click the **Spectators** tab to move to Spectators (`become_spectator`).
+- Removed the waiting room subtitle line and the 3-pillar Table Snapshot cards.
+- Fixed clipped `Bot difficulty` `CustomSelect` dropdown by removing `overflow-hidden` from the waiting room card.
+- Commits: `bd067ee`
+
 ## [0.1.12] — 2027-01-02
 ### Rich Waiting Room, Live Rent Strips & Version Control
 - Moved desktop Trade into a viewport-level modal (`max-w-[54rem]`) with tighter fonts and expanded mobile sheet (`82dvh`).
