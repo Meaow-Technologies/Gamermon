@@ -207,12 +207,14 @@
   const rentTaxRate = $derived(getRentTaxRate(gs.rules, elapsedMin));
   const salaryRemainingMs = $derived(Math.max(0, gs.rules.salaryStopMinutes * 60_000 - projected.elapsedActiveMs));
 
-  // Hide landed-tile event lines in the top ticker while 3D dice + token hop are still playing!
+  // Hide landed-tile event lines (and dice_rolled while cubes are still mid-air!)
   const visibleEvents = $derived.by(() => {
     if (!motion.revealPending) return events;
     for (let i = events.length - 1; i >= 0; i--) {
       const t = events[i]!.type;
-      if (t === "dice_rolled" || t === "reroll_used") return events.slice(0, i + 1);
+      if (t === "dice_rolled" || t === "reroll_used") {
+        return motion.activeThrow && !motion.activeThrow.settled ? events.slice(0, i) : events.slice(0, i + 1);
+      }
     }
     return events;
   });
@@ -228,6 +230,11 @@
     }
     return [];
   });
+
+  function closeOverlay(): void {
+    overlay = { kind: "none" };
+    mobileSheetOpen = false;
+  }
 
   function openOverlay(next: CenterOverlay): void {
     const same = overlay.kind === next.kind && next.kind !== "deed" && next.kind !== "manage";
@@ -666,7 +673,7 @@
                     canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
                     {onAction}
                     onTradeProperty={tradeFromDeed}
-                    onClose={() => (overlay = { kind: "none" })}
+                    onClose={closeOverlay}
                   />
                 </div>
               {/key}
@@ -676,7 +683,7 @@
                   {viewerId}
                   properties={gs.properties}
                   onInspect={(pos) => (overlay = { kind: "deed", position: pos })}
-                  onClose={() => (overlay = { kind: "none" })}
+                  onClose={closeOverlay}
                 />
               </div>
             {:else if overlay.kind === "manage"}
@@ -691,7 +698,7 @@
                   mortgageablePositions={projected.eligibility.mortgageablePositions}
                   unmortgageablePositions={projected.eligibility.unmortgageablePositions}
                   {onAction}
-                  onClose={() => (overlay = { kind: "none" })}
+                  onClose={closeOverlay}
                 />
               </div>
             {:else if overlay.kind === "trade"}
@@ -705,7 +712,7 @@
                   bind:requestProps
                   bind:targetId={tradeTargetId}
                   {onAction}
-                  onClose={() => (overlay = { kind: "none" })}
+                  onClose={closeOverlay}
                 />
               </div>
             {:else if overlay.kind === "surrender"}
@@ -713,13 +720,13 @@
                 <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
                 <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
                 <div class="flex gap-2">
-                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); overlay = { kind: "none" }; }}>Confirm Surrender</button>
-                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>Cancel</button>
+                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); closeOverlay(); }}>Confirm Surrender</button>
+                  <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={closeOverlay}>Cancel</button>
                 </div>
               </div>
             {:else if overlay.kind === "rules"}
               <div class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col">
-                <RulesPanel rules={gs.rules} onClose={() => (overlay = { kind: "none" })} />
+                <RulesPanel rules={gs.rules} onClose={closeOverlay} />
               </div>
             {:else if overlay.kind === "log"}
               <div
@@ -728,7 +735,7 @@
               >
                 <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
                   <h3 class="font-display text-lg font-bold">Game Log</h3>
-                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25" onclick={() => (overlay = { kind: "none" })}>✕</button>
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25" onclick={closeOverlay}>✕</button>
                 </div>
                 <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-[13px]">
                   {#each visibleEvents.slice(-40).reverse() as ev (ev.seq)}
@@ -1057,13 +1064,39 @@
           onClose={() => (mobileSheetOpen = false)}
         />
       </div>
+    {:else if overlay.kind === "none"}
+      <div class="gm-sheet-up flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl">
+        <button
+          type="button"
+          aria-label="Close sheet"
+          class="flex shrink-0 items-center justify-center bg-paper py-2"
+          onclick={closeOverlay}
+        >
+          <span class="h-1.5 w-11 rounded-full bg-paper-ink/30"></span>
+        </button>
+        <div class="overflow-y-auto px-2 pb-2">
+          <PhaseCard
+            state={gs}
+            {viewerId}
+            {isSpectator}
+            {isHost}
+            {nowMs}
+            lastRevealedCard={projected.lastRevealedCard}
+            diceRolling={motion.diceRolling}
+            diceSettleKey={motion.diceSettleKey}
+            {onAction}
+            {onLobbyAction}
+            onOpenManage={(tab) => (overlay = { kind: "manage", tab })}
+          />
+        </div>
+      </div>
     {:else}
     <div class="gm-sheet-up flex h-[64dvh] w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl">
       <button
         type="button"
         aria-label="Close sheet"
         class="flex shrink-0 items-center justify-center bg-paper py-2"
-        onclick={() => (mobileSheetOpen = false)}
+        onclick={closeOverlay}
       >
         <span class="h-1.5 w-11 rounded-full bg-paper-ink/30"></span>
       </button>
