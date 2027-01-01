@@ -1,10 +1,35 @@
 <script lang="ts">
-  import { GAME_REGISTRY } from "@gamermon/shared";
+  import { APP_VERSION, GAME_REGISTRY, RELEASES } from "@gamermon/shared";
   import { navigate } from "../lib/router.svelte.js";
 
   const REPO_URL = "https://github.com/Meaow-Technologies/Gamermon";
   const DISCORD_URL = "https://discord.com/users/753867276431654923";
   const GITHUB_URL = "https://github.com/MrMeaow46";
+
+  // Keep the latest 2 releases open by default; older versions expand cleanly on click.
+  let openVersions = $state<Set<string>>(new Set(RELEASES.slice(0, 2).map((r) => r.version)));
+
+  function toggleVersion(version: string): void {
+    const next = new Set(openVersions);
+    if (next.has(version)) next.delete(version);
+    else next.add(version);
+    openVersions = next;
+  }
+
+  function expandAll(): void {
+    openVersions = new Set(RELEASES.map((r) => r.version));
+  }
+
+  function collapseAll(): void {
+    openVersions = new Set();
+  }
+
+  const releaseRows = $derived(
+    RELEASES.map((release) => ({
+      release,
+      isOpen: openVersions.has(release.version),
+    })),
+  );
 </script>
 
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
@@ -35,8 +60,11 @@
             />
           </div>
           <div class="pb-1">
-            <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-muted">
-              Creator · Meaow Technologies
+            <div class="flex flex-wrap items-center gap-2 font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-muted">
+              <span>Creator · Meaow Technologies</span>
+              <span class="rounded-[var(--radius-control)] border border-line-strong bg-surface-2 px-1.5 py-0.5 text-[10px] text-foreground">
+                v{APP_VERSION}
+              </span>
             </div>
             <h1 class="font-display text-2xl font-bold leading-tight text-foreground sm:text-3xl">
               MrMeaow46
@@ -143,7 +171,112 @@
       {/each}
     </div>
     <p class="pt-1 text-xs leading-relaxed text-muted">
-      Independent fan project by Meaow Technologies. Not affiliated with, endorsed by, or sponsored by Hasbro, Inc. or any company featured on the Monopoly board. Found a bug or want to contribute? Open an issue or pull request on GitHub!
+      Independent project by Meaow Technologies. Not affiliated with, endorsed by, or sponsored by Hasbro, Inc. or any company featured on the Monopoly board. Found a bug or want to contribute? Open an issue or pull request on GitHub!
     </p>
+  </section>
+
+  <!-- Release & Patch Notes (v0.1.x full commit history) -->
+  <section id="changelog" class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-paper-ink bg-paper px-5 py-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-extrabold uppercase tracking-widest text-paper-ink/60">
+          <span>Version History</span>
+          <span class="rounded-[var(--radius-control)] border border-paper-ink bg-paper-ink px-1.5 py-0.5 text-paper">
+            v{APP_VERSION}
+          </span>
+          <span>· {RELEASES.length} releases</span>
+        </div>
+        <h2 class="font-display text-xl font-bold leading-tight sm:text-2xl">
+          Release &amp; Patch Notes
+        </h2>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="min-h-8 rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-white/75 px-2.5 font-mono text-[10.5px] font-bold text-paper-ink hover:border-paper-ink"
+          onclick={expandAll}
+        >
+          Expand all
+        </button>
+        <button
+          type="button"
+          class="min-h-8 rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-white/75 px-2.5 font-mono text-[10.5px] font-bold text-paper-ink hover:border-paper-ink"
+          onclick={collapseAll}
+        >
+          Collapse all
+        </button>
+      </div>
+    </div>
+
+    <div class="divide-y divide-paper-rule">
+      {#each releaseRows as { release, isOpen } (release.version)}
+        <div class="bg-paper">
+          <button
+            type="button"
+            class="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-paper-rule/20"
+            onclick={() => toggleVersion(release.version)}
+          >
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 py-0.5 font-mono text-[11px] font-black tabular-nums">
+                  v{release.version}
+                </span>
+                {#if release.version === APP_VERSION}
+                  <span class="rounded-[var(--radius-control)] border border-gain bg-gain/15 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase text-gain">
+                    Latest
+                  </span>
+                {/if}
+                <span class="rounded-[var(--radius-control)] border border-paper-ink/25 bg-paper-rule/25 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-paper-ink/70">
+                  {release.kind}
+                </span>
+                <span class="font-mono text-[10.5px] text-paper-ink/60 tabular-nums">{release.date}</span>
+              </div>
+              <div class="font-display text-base font-bold leading-snug">{release.title}</div>
+            </div>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="shrink-0 text-paper-ink/70 transition-transform {isOpen ? 'rotate-180' : ''}"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {#if isOpen}
+            <div class="space-y-3 border-t border-paper-rule/60 bg-white/55 px-5 py-3.5 text-xs">
+              <p class="leading-relaxed text-paper-ink/85">{release.summary}</p>
+              <ul class="space-y-1.5 pl-4 text-paper-ink/90 list-disc">
+                {#each release.highlights as item}
+                  <li class="leading-relaxed">{item}</li>
+                {/each}
+              </ul>
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <span class="font-mono text-[9.5px] font-bold uppercase tracking-wider text-paper-ink/55">
+                  Commits:
+                </span>
+                {#each release.commits as sha (sha)}
+                  <a
+                    href={`${REPO_URL}/commit/${sha}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="rounded border border-paper-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-paper-ink/80 transition-colors hover:border-paper-ink hover:text-paper-ink"
+                  >
+                    {sha}
+                  </a>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+      {/each}
+    </div>
   </section>
 </div>
