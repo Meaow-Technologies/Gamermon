@@ -807,6 +807,12 @@ export class GameRoomDO extends DurableObject<Env> {
         if (!this.pendingSeatInvite || this.pendingSeatInvite.spectatorId !== meta.userId) return;
         const invite = this.pendingSeatInvite;
         this.pendingSeatInvite = null;
+        if (invite.expiresAtMs <= now) {
+          ws.send(JSON.stringify({ type: "error", code: "invite_expired", message: "That seat invite expired." } satisfies ServerRoomMessage));
+          await this.persist();
+          this.broadcastState();
+          return;
+        }
         if (!action.accept) {
           await this.addSystemChat(`${meta.handle} declined the invite to join as a player.`);
           await this.persist();
