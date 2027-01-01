@@ -99,7 +99,9 @@ const SHARED_AUCTION_AND_ECONOMY_DEFAULTS = {
   pauseVoteTimerSeconds: 30,
   requireFullSetToBuild: false,
   rerollChargesEnabled: true,
-  rerollDecisionSeconds: 5,
+  // Includes ~3.5s for client 3D dice tumble + result hold (1.7–1.8s + 1.7s) so the
+  // reroll window stays visible for a full ~7s once it appears.
+  rerollDecisionSeconds: 10.5,
   sharedCashGiftAmount: 2000,
   setCompletionBonusEnabled: true,
 } as const;
