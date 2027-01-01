@@ -40,4 +40,3 @@ bun run typecheck && bun run test && bun run simulate && bun run deploy
 ```
 
 > **Note:** Local dev uses `.dev.vars` (`cp .dev.vars.example apps/server/.dev.vars`). Never commit `.dev.vars`.
-> Upgrading Wrangler to `4.x` (`bun add -D wrangler@latest`) is optional and clears the v3 update notice.
