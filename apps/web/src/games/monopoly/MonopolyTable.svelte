@@ -1745,7 +1745,7 @@
 {/if}
 
 <!-- MOBILE RIGHT-EDGE ARROW PULL TAB (tap OR swipe left to reveal Properties/Build/Mortgage/Trade drawer!) -->
-{#if !mobileToolsOpen}
+{#if !mobileToolsOpen && !mobileSpectatorsOpen}
   <button
     type="button"
     aria-label="Open properties, build, mortgage, and trade menu"

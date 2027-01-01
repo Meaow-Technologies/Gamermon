@@ -426,6 +426,7 @@
     seat: RoomState["seats"][number],
     color: string,
     glyph: string,
+    role?: "Host" | "Player" | "Spectator",
   ): Promise<void> {
     if (seat.isBot) return;
     previewOpen = true;
@@ -434,7 +435,7 @@
     previewData = null;
     previewColor = color;
     previewGlyph = glyph;
-    previewRole = seat.id === room?.hostId ? "Host" : "Player";
+    previewRole = role ?? (seat.id === room?.hostId ? "Host" : "Player");
     try {
       const res = await fetch(`/api/players/${encodeURIComponent(seat.id)}/preview`);
       if (!res.ok) {
@@ -886,6 +887,7 @@
                           },
                           "#64748b",
                           spec.name.slice(0, 1).toUpperCase(),
+                          "Spectator",
                         )}
                     >
                       <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px] font-bold">
