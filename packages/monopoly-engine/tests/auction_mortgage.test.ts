@@ -148,16 +148,18 @@ describe("economy-aware anonymous auctions", () => {
     // Below minimum increment rejected
     expect(placeAuctionBid(state, "p2", { increment: Math.max(1, firstInc - 10) }, 1100).ok).toBe(false);
 
-    // p2 opens at exact economy opening bid
+    // p2 opens at exact economy opening bid (minIncrement stays persistent)
     const b1 = placeAuctionBid(state, "p2", { amount: open }, 1100);
     expect(b1.ok).toBe(true);
     expect(b1.events[0]!.message).toContain(p2Mask);
     expect(b1.events[0]!.message).not.toContain("Bob");
+    expect(state.phase.minIncrement).toBe(firstInc);
 
-    // p3 raises by custom valid bid above minIncrement
+    // p3 raises by custom valid bid above minIncrement (still persistent!)
     const nextMin = state.phase.currentBid + state.phase.minIncrement;
     expect(placeAuctionBid(state, "p3", { amount: nextMin - 10 }, 1200).ok).toBe(false);
     expect(placeAuctionBid(state, "p3", { amount: nextMin + 150 }, 1200).ok).toBe(true);
+    expect(state.phase.minIncrement).toBe(firstInc);
     const winningBid = state.phase.currentBid;
 
     // p2 passes -> p3 wins and mask is revealed!

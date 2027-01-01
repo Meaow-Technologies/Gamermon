@@ -345,7 +345,7 @@ export interface AuctionState {
   passedPlayerIds: string[];
   /** Dynamic economy-scaled minimum increment required for the next bid. */
   minIncrement: number;
-  /** Number of bids placed so far in this auction (gently escalates minIncrement). */
+  /** Number of bids placed so far in this auction. */
   bidCount: number;
   /** Snapshotted composite 0..1 economy score when this auction opened. */
   economyIndex: number;

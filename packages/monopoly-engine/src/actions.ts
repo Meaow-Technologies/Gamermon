@@ -19,7 +19,6 @@ import {
 } from "./board.js";
 import {
   assignAuctionMasks,
-  computeAuctionMinIncrement,
   computeAuctionOpeningQuote,
   formatAuctionMood,
   getMaskForPlayer,
@@ -2221,12 +2220,7 @@ export function placeAuctionBid(
   auction.highestBidderId = player.id;
   auction.hasBid = true;
   auction.bidCount += 1;
-  auction.minIncrement = computeAuctionMinIncrement(
-    company.price,
-    targetAmount,
-    auction.economyIndex,
-    auction.bidCount,
-  );
+  // minIncrement stays fixed at the friendly economy-picked step for the entire auction.
 
   const bidderMask = getMaskForPlayer(auction, player.id);
   const events: GameEvent[] = [

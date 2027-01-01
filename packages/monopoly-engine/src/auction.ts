@@ -103,20 +103,34 @@ export function getMaskForPlayer(auction: AuctionState, playerId: string): strin
 }
 
 /**
- * Dynamically scales the minimum raise increment based on current bid price,
- * the live economy index, and bidding-war escalation (gentle bump every 3 bids).
+ * Clean human-friendly minimum bid step ladder chosen once when an auction opens
+ * and kept constant for the entire duration of that auction.
+ */
+const FRIENDLY_BID_STEPS: readonly number[] = [50, 100, 150, 200, 250, 300, 400, 500];
+
+/**
+ * Picks an easy, clean, persistent minimum raise increment from the property's
+ * base price and live economy index (chosen once per auction; never escalates mid-bidding).
  */
 export function computeAuctionMinIncrement(
   listedPrice: number,
-  currentBid: number,
+  _openingBid: number,
   economyIndex: number,
-  bidCount: number,
+  _bidCount = 0,
 ): number {
-  const baseRate = 0.06 + clamp(economyIndex, 0, 1) * 0.06; // 6% cold -> 12% hot
-  const warBoost = Math.min(0.08, Math.floor(Math.max(0, bidCount) / 3) * 0.02);
-  const raw = Math.max(50, currentBid * (baseRate + warBoost));
-  const cap = Math.max(100, listedPrice * 0.25);
-  return Math.max(50, roundTo50(Math.min(raw, cap)));
+  const rate = 0.04 + clamp(economyIndex, 0, 1) * 0.04; // 4% cold -> 8% hot
+  const raw = Math.max(50, listedPrice * rate);
+  const capped = Math.min(raw, 500);
+  let best = FRIENDLY_BID_STEPS[0]!;
+  let bestDiff = Math.abs(capped - best);
+  for (const step of FRIENDLY_BID_STEPS) {
+    const diff = Math.abs(capped - step);
+    if (diff < bestDiff) {
+      best = step;
+      bestDiff = diff;
+    }
+  }
+  return best;
 }
 
 /**
