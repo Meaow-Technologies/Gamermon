@@ -37,7 +37,7 @@
       </h1>
 
       <p class="max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-        Gamermon is a fast, zero-cosmetics party game hub hosted on Cloudflare for friends anywhere
+        Gamermon is a fast multiplayer party game hub hosted on Cloudflare for friends anywhere
         in the world. Start instantly with a guest nickname — or connect Discord to keep your unified
         Global XP.
       </p>
@@ -142,9 +142,9 @@
   <section class="grid gap-4 sm:grid-cols-3">
     <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">
       <div class="font-mono text-xs font-bold uppercase tracking-widest text-muted">01 / Fair play</div>
-      <h3 class="mt-2 font-display text-lg font-bold">Zero Cosmetics</h3>
+      <h3 class="mt-2 font-display text-lg font-bold">Pure Gameplay</h3>
       <p class="mt-1 text-sm text-muted">
-        No skins, loot boxes, cases, or shops. Pure gameplay, stats, achievements, and Global XP.
+        Straight into the action with real-time rooms, custom rules, stats, achievements, and Global XP.
       </p>
     </div>
     <div class="rounded-[var(--radius-card)] border-2 border-line bg-surface p-5">

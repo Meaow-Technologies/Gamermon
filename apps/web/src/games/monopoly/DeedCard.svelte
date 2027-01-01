@@ -11,11 +11,13 @@
     players,
     rules,
     viewerId,
+    isSpectator = false,
     canBuild = false,
     canSell = false,
     canMortgage = false,
     canUnmortgage = false,
     onAction,
+    onTradeProperty,
     onClose,
   }: {
     space: BoardSpace;
@@ -23,11 +25,13 @@
     players: PlayerState[];
     rules: RulesConfig;
     viewerId: string;
+    isSpectator?: boolean;
     canBuild?: boolean;
     canSell?: boolean;
     canMortgage?: boolean;
     canUnmortgage?: boolean;
     onAction?: (action: Record<string, unknown>) => void;
+    onTradeProperty?: (position: number, ownerId: string) => void;
     onClose: () => void;
   } = $props();
 
@@ -37,152 +41,167 @@
   );
   const owner = $derived(ownerIdx >= 0 ? players[ownerIdx] : null);
   const ownerToken = $derived(ownerIdx >= 0 ? getSeatToken(ownerIdx) : null);
+  const isYellowHeader = $derived(space.kind === "company" && space.group === "marketplaces");
 
   const sectorCap = $derived.by(() => {
     if (space.kind !== "company" || !property?.ownerId) return 0;
     return getMaxBuildLevel(properties, property.ownerId, space.group, rules);
   });
 
-  const levelBadges = $derived(
-    [1, 2, 3, 4, 5].map((lvl) => {
-      const built = (property?.buildingLevel ?? 0) >= lvl;
-      const locked = Boolean(owner && !rules.requireFullSetToBuild && lvl > sectorCap && !built);
-      return { lvl, built, locked, label: locked ? `🔒${lvl === 5 ? "C" : lvl}` : lvl === 5 ? "C" : String(lvl) };
-    }),
-  );
+  const rentRows = $derived.by(() => {
+    if (space.kind !== "company" || !space.rentTable) return [];
+    const base = space.rentTable[0];
+    return [
+      { idx: 0, label: "Base rent", rent: base, stars: 0, corp: false },
+      { idx: -1, label: "Full set, bare", rent: base * 2, stars: 0, corp: false },
+      { idx: 1, label: "1 branch", rent: space.rentTable[1], stars: 1, corp: false },
+      { idx: 2, label: "2 branches", rent: space.rentTable[2], stars: 2, corp: false },
+      { idx: 3, label: "3 branches", rent: space.rentTable[3], stars: 3, corp: false },
+      { idx: 4, label: "4 branches", rent: space.rentTable[4], stars: 4, corp: false },
+      { idx: 5, label: "Corporation", rent: space.rentTable[5], stars: 0, corp: true },
+    ];
+  });
 
-  const rentLabels = ["Base", "1 Branch", "2 Branches", "3 Branches", "4 Branches", "Corporation"];
+  const canShowTrade = $derived(
+    Boolean(!isSpectator && space.kind === "company" && property?.ownerId && onTradeProperty),
+  );
 </script>
 
-<div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+<!-- Compact, crisp, sector-glowing paper deed card (never covers the whole screen or chat!) -->
+<div
+  class="mx-auto flex max-h-full w-full max-w-[19.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+  style={space.kind === "company"
+    ? `box-shadow: 0 0 0 1px color-mix(in srgb, ${getSectorVar(space.group)} 55%, transparent), 0 0 28px -4px color-mix(in srgb, ${getSectorVar(space.group)} 48%, transparent), 0 18px 36px rgba(0,0,0,0.45);`
+    : "box-shadow: 0 0 24px -6px rgba(56,189,248,0.35), 0 18px 36px rgba(0,0,0,0.45);"}
+>
   {#if space.kind === "company"}
+    <!-- Colored Header -->
     <div
-      class="flex items-center justify-between gap-2 border-b-2 border-paper-ink px-4 py-2.5 text-white"
+      class="relative shrink-0 px-4 py-2.5 text-center {isYellowHeader ? 'text-slate-950' : 'text-white'}"
       style="background: {getSectorVar(space.group)}"
     >
-      <div class="min-w-0">
-        <div class="font-mono text-[10px] font-bold uppercase tracking-widest opacity-90">
-          {PROPERTY_GROUPS[space.group].name}
-        </div>
-        <h3 class="truncate font-display text-lg font-bold leading-tight">{space.name}</h3>
-      </div>
       <button
         type="button"
-        class="flex h-8 w-8 shrink-0 items-center justify-center rounded border-2 border-white/60 bg-black/25 text-xs font-bold text-white hover:bg-black/45"
+        class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border text-xs font-bold transition-colors {isYellowHeader
+          ? 'border-black/25 bg-black/10 hover:bg-black/20'
+          : 'border-white/40 bg-black/20 hover:bg-black/40'}"
         aria-label="Close deed"
         onclick={onClose}
       >
         ✕
       </button>
+      <div class="font-mono text-[9.5px] font-extrabold uppercase tracking-[0.16em] opacity-90">
+        {PROPERTY_GROUPS[space.group].name}
+      </div>
+      <h3 class="mt-0.5 truncate px-5 font-display text-xl font-black uppercase tracking-tight leading-tight">
+        {space.name}
+      </h3>
     </div>
 
-    <div class="flex-1 space-y-3 overflow-y-auto p-3.5 text-xs">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1.5 shadow-sm">
-            <CompanyEmblem {space} size={38} />
-          </div>
-          <div>
-            <div class="font-mono text-base font-extrabold tabular-nums">{fmtCash(space.price)}</div>
-            <div class="text-[10px] font-semibold opacity-75">{space.profile.sector}</div>
-            <div class="text-[9px] opacity-60">Est. {space.profile.founded} · {space.profile.headquarters}</div>
-          </div>
-        </div>
+    <!-- Crisp Bright White Logo Showcase -->
+    <div class="flex shrink-0 flex-col items-center justify-center gap-1 border-b border-paper-rule bg-white px-4 py-3">
+      <div class="flex h-12 w-32 items-center justify-center">
+        <CompanyEmblem {space} size={46} />
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold text-slate-500">
+        <span>Est. {space.profile.founded}</span>
+        <span>·</span>
+        <span>{space.profile.sector}</span>
+      </div>
+    </div>
 
-        {#if owner && ownerToken}
+    <!-- Scrollable compact rent & cost body -->
+    <div class="flex-1 space-y-2.5 overflow-y-auto px-4 py-3 text-[13px]">
+      {#if owner && ownerToken}
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-mono text-[10px] font-bold uppercase opacity-65">Owner</span>
           <span
-            class="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-paper-ink px-2 py-0.5 text-[11px] font-bold"
+            class="inline-flex items-center gap-1.5 rounded-full border border-paper-ink/25 px-2.5 py-0.5 text-[11px] font-bold shadow-sm"
             style="background: {ownerToken.color}; color: {ownerToken.ink};"
           >
             <span>{ownerToken.glyph}</span>
-            <span class="max-w-[7rem] truncate">{owner.name}</span>
+            <span class="max-w-[8rem] truncate">{owner.name}</span>
           </span>
-        {:else}
-          <span class="rounded border border-paper-rule px-2 py-0.5 font-mono text-[10px] font-bold uppercase opacity-75">
-            Unowned · Auction {fmtCash(Math.max(1, Math.round(space.price * rules.auctionOpeningPriceRatio)))}
-          </span>
-        {/if}
-      </div>
+        </div>
+      {/if}
 
       {#if property?.mortgaged}
-        <div class="rounded border-2 border-loss bg-loss/10 px-2.5 py-1.5 font-mono text-[11px] font-bold text-loss">
-          MORTGAGED · {property.mortgageRoundsLeft ?? 0} round(s) left before forced auction
+        <div class="rounded border border-loss bg-loss/10 px-2.5 py-1 text-center font-mono text-[11px] font-bold text-loss">
+          Mortgaged · {property.mortgageRoundsLeft ?? 0}r left
         </div>
       {/if}
 
-      <!-- Logic 1 level track -->
-      {#if space.buildCost !== null}
-        <div class="space-y-1">
-          <div class="flex items-center justify-between font-mono text-[10px] font-bold uppercase opacity-75">
-            <span>{rules.requireFullSetToBuild ? "Classic Full Set" : "Logic 1 Cap"}</span>
-            <span>Build {fmtCash(space.buildCost)}</span>
-          </div>
-          <div class="grid grid-cols-5 gap-1">
-            {#each levelBadges as b (b.lvl)}
-              <div
-                class="rounded border px-1 py-0.5 text-center font-mono text-[10px] font-bold {b.built
-                  ? 'border-gain bg-gain text-white'
-                  : b.locked
-                    ? 'border-paper-rule bg-paper-rule/30 opacity-55'
-                    : 'border-paper-ink/40 bg-white/60'}"
-              >
-                {b.label}
-              </div>
-            {/each}
-          </div>
+      <!-- Rent Ladder (bigger, super readable with stars!) -->
+      {#if space.rentTable}
+        <div class="space-y-1 font-mono tabular-nums">
+          {#each rentRows as row (row.label)}
+            <div
+              class="flex items-center justify-between rounded px-1.5 py-0.5 text-[12.5px] {property?.buildingLevel === row.idx && owner
+                ? 'bg-paper-ink font-extrabold text-paper'
+                : 'text-paper-ink/90'}"
+            >
+              <span class="flex items-center gap-1 font-sans text-[12.5px]">
+                {#if row.corp}
+                  <span class="text-sm leading-none text-amber-500">★</span>
+                  <span class="font-semibold">Corporation</span>
+                {:else if row.stars > 0}
+                  <span class="tracking-tighter text-emerald-600">{"★".repeat(row.stars)}</span>
+                {:else}
+                  <span>{row.label}</span>
+                {/if}
+              </span>
+              <span class="font-extrabold">{fmtCash(row.rent)}</span>
+            </div>
+          {/each}
+        </div>
+      {:else if space.group === "finance"}
+        <div class="space-y-1 font-mono text-[12.5px] tabular-nums">
+          <div class="flex justify-between"><span>1 Finance owned</span><span class="font-extrabold">$250</span></div>
+          <div class="flex justify-between"><span>2 Finance owned</span><span class="font-extrabold">$500</span></div>
+          <div class="flex justify-between"><span>3 Finance owned</span><span class="font-extrabold">$1,000</span></div>
+          <div class="flex justify-between"><span>4 Finance owned</span><span class="font-extrabold">$2,000</span></div>
+        </div>
+      {:else}
+        <div class="space-y-1 font-mono text-[12.5px]">
+          <div class="flex justify-between"><span>1 Industry owned</span><span class="font-extrabold">100× dice</span></div>
+          <div class="flex justify-between"><span>2 Industry owned</span><span class="font-extrabold">250× dice</span></div>
         </div>
       {/if}
 
-      <!-- Rent ladder -->
-      <div class="rounded border border-paper-rule bg-white/60 p-2">
-        {#if space.rentTable}
-          <div class="space-y-0.5 font-mono text-[11px] tabular-nums">
-            {#each space.rentTable as rent, idx}
-              <div
-                class="flex justify-between rounded px-1.5 py-0.5 {property?.buildingLevel === idx && owner
-                  ? 'bg-paper-ink font-bold text-paper'
-                  : ''}"
-              >
-                <span>{rentLabels[idx]}</span>
-                <span>{fmtCash(rent)}</span>
-              </div>
-            {/each}
-          </div>
-        {:else if space.group === "finance"}
-          <div class="space-y-0.5 font-mono text-[11px] tabular-nums">
-            <div class="flex justify-between"><span>1 Finance owned</span><span>$250</span></div>
-            <div class="flex justify-between"><span>2 Finance owned</span><span>$500</span></div>
-            <div class="flex justify-between"><span>3 Finance owned</span><span>$1,000</span></div>
-            <div class="flex justify-between"><span>4 Finance owned</span><span>$2,000</span></div>
-          </div>
-        {:else}
-          <div class="space-y-0.5 font-mono text-[11px]">
-            <div class="flex justify-between"><span>1 Industry</span><span>100× dice</span></div>
-            <div class="flex justify-between"><span>2 Industry</span><span>250× dice</span></div>
+      <!-- Costs summary -->
+      <div class="space-y-1 border-t border-paper-rule pt-2 font-mono text-[12px] tabular-nums">
+        <div class="flex justify-between"><span class="font-sans opacity-75">Property cost</span><span class="font-extrabold">{fmtCash(space.price)}</span></div>
+        <div class="flex justify-between"><span class="font-sans opacity-75">Mortgage value</span><span class="font-extrabold">{fmtCash(space.mortgageValue)}</span></div>
+        <div class="flex justify-between"><span class="font-sans opacity-75">Unmortgage cost</span><span class="font-extrabold">{fmtCash(getUnmortgageCost(space))}</span></div>
+        {#if space.buildCost !== null}
+          <div class="flex justify-between">
+            <span class="font-sans opacity-75">
+              Build cost
+              {#if owner && !rules.requireFullSetToBuild}
+                <span class="text-[10px] opacity-70">(cap {sectorCap === 5 ? "C" : `Lv ${sectorCap}`})</span>
+              {/if}
+            </span>
+            <span class="font-extrabold">{fmtCash(space.buildCost)}</span>
           </div>
         {/if}
       </div>
 
-      <div class="grid grid-cols-2 gap-x-4 gap-y-0.5 border-t border-paper-rule pt-2 font-mono text-[10px] tabular-nums opacity-80">
-        <span>Mortgage: {fmtCash(space.mortgageValue)}</span>
-        <span class="text-right">Unmortgage: {fmtCash(getUnmortgageCost(space))}</span>
-      </div>
-
+      <!-- Owner management actions -->
       {#if property?.ownerId === viewerId && onAction && (canBuild || canSell || canMortgage || canUnmortgage)}
         <div class="flex flex-wrap gap-1.5 border-t border-paper-rule pt-2.5">
           {#if canBuild}
             <button
               type="button"
-              class="min-h-9 flex-1 rounded border-2 border-paper-ink bg-gain px-2 text-xs font-bold text-white"
+              class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-2.5 text-xs font-bold text-white hover:opacity-90"
               onclick={() => onAction({ kind: "build", position: space.position })}
             >
-              Build ({fmtCash(space.buildCost ?? 0)})
+              Build {fmtCash(space.buildCost ?? 0)}
             </button>
           {/if}
           {#if canSell}
             <button
               type="button"
-              class="min-h-9 flex-1 rounded border-2 border-paper-ink bg-white px-2 text-xs font-bold"
+              class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold hover:bg-paper-rule/30"
               onclick={() => onAction({ kind: "sell", position: space.position })}
             >
               Sell
@@ -191,38 +210,52 @@
           {#if canMortgage}
             <button
               type="button"
-              class="min-h-9 flex-1 rounded border-2 border-paper-ink bg-amber-300 px-2 text-xs font-bold"
+              class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-2.5 text-xs font-bold hover:opacity-90"
               onclick={() => onAction({ kind: "mortgage", position: space.position })}
             >
-              Mortgage (+{fmtCash(space.mortgageValue)})
+              Mortgage +{fmtCash(space.mortgageValue)}
             </button>
           {/if}
           {#if canUnmortgage}
             <button
               type="button"
-              class="min-h-9 flex-1 rounded border-2 border-paper-ink bg-accent px-2 text-xs font-bold text-accent-ink"
+              class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-accent px-2.5 text-xs font-bold text-accent-ink hover:opacity-90"
               onclick={() => onAction({ kind: "unmortgage", position: space.position })}
             >
-              Unmortgage ({fmtCash(getUnmortgageCost(space))})
+              Redeem {fmtCash(getUnmortgageCost(space))}
             </button>
           {/if}
         </div>
       {/if}
+
+      <!-- Trade This Property CTA (works for both YOUR properties and OPPONENTS' properties!) -->
+      {#if canShowTrade && property?.ownerId}
+        <button
+          type="button"
+          class="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-3 text-xs font-bold text-paper transition-opacity hover:opacity-90"
+          onclick={() => onTradeProperty?.(space.position, property.ownerId!)}
+        >
+          ⇄ Trade this property
+        </button>
+      {/if}
     </div>
   {:else}
-    <div class="flex items-center justify-between border-b-2 border-paper-rule px-4 py-3">
-      <h3 class="font-display text-lg font-bold">{space.name}</h3>
+    <div class="relative flex items-center justify-center border-b-2 border-paper-rule px-4 py-3">
+      <h3 class="font-display text-lg font-extrabold">{space.name}</h3>
       <button
         type="button"
-        class="flex h-8 w-8 items-center justify-center rounded border-2 border-paper-rule text-xs font-bold hover:border-paper-ink"
+        class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-paper-rule text-xs font-bold hover:border-paper-ink"
+        aria-label="Close card"
         onclick={onClose}
       >
         ✕
       </button>
     </div>
-    <div class="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center">
-      <CompanyEmblem {space} size={56} />
-      <p class="max-w-xs text-sm opacity-80">
+    <div class="flex flex-col items-center justify-center gap-3 p-5 text-center">
+      <div class="flex h-16 w-16 items-center justify-center">
+        <CompanyEmblem {space} size={56} />
+      </div>
+      <p class="text-[13px] leading-relaxed opacity-85">
         {#if space.kind === "go"}
           Pass GO to collect {fmtCash(rules.goSalary)} salary (+{fmtCash(rules.goLandingBonus)} exact landing bonus) and earn a Reroll Charge while salary is active.
         {:else if space.kind === "casino"}

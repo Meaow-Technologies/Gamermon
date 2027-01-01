@@ -73,7 +73,7 @@
         <span>
           <strong class="text-foreground">Gamermon</strong> — Open source by Meaow Technologies (MIT)
         </span>
-        <span class="opacity-80">Zero cosmetics · Independent fan project</span>
+        <span class="opacity-80">Independent fan project · Open source</span>
       </div>
     </footer>
   {/if}

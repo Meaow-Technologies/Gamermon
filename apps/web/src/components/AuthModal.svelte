@@ -106,7 +106,7 @@
       </button>
 
       <p class="mt-3 text-center text-[11px] opacity-70">
-        Zero cosmetics · Guest stats seamlessly carry over if you link Discord later.
+        Guest stats seamlessly carry over if you link Discord later.
       </p>
     </div>
   </div>

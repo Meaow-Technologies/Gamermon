@@ -273,6 +273,19 @@
     mobileSheetOpen = true;
   }
 
+  function tradeFromDeed(position: number, ownerId: string): void {
+    if (ownerId === viewerId) {
+      offerProps = [position];
+      requestProps = [];
+    } else {
+      tradeTargetId = ownerId;
+      offerProps = [];
+      requestProps = [position];
+    }
+    overlay = { kind: "trade" };
+    mobileSheetOpen = true;
+  }
+
   function submitChat(e: SubmitEvent): void {
     e.preventDefault();
     const text = chatInput.trim();
@@ -635,28 +648,30 @@
             </div>
           {/if}
 
-          <!-- Main Stage: EXACTLY ONE framed paper card at a time -->
-          <div class="flex min-h-0 flex-1 items-center justify-center">
+          <!-- Main Stage: Compact glowing popup centered cleanly so top feed & bottom chat ALWAYS stay visible! -->
+          <div class="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-1">
             {#if overlay.kind === "deed"}
               {#key `deed-${overlay.position}`}
-                <div class="gm-card-enter h-full w-full">
+                <div class="gm-card-enter flex max-h-[96%] w-full items-center justify-center">
                   <DeedCard
                     space={getSpaceByPos(overlay.position)}
                     properties={gs.properties}
                     players={gs.players}
                     rules={gs.rules}
                     {viewerId}
+                    {isSpectator}
                     canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
                     canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
                     canMortgage={projected.eligibility.mortgageablePositions.includes(overlay.position)}
                     canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
                     {onAction}
+                    onTradeProperty={tradeFromDeed}
                     onClose={() => (overlay = { kind: "none" })}
                   />
                 </div>
               {/key}
             {:else if overlay.kind === "properties"}
-              <div class="gm-card-enter h-full w-full">
+              <div class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col">
                 <PropertiesPanel
                   {viewerId}
                   properties={gs.properties}
@@ -665,7 +680,7 @@
                 />
               </div>
             {:else if overlay.kind === "manage"}
-              <div class="gm-card-enter h-full w-full">
+              <div class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col">
                 <ManagePanel
                   initialTab={overlay.tab}
                   {viewerId}
@@ -680,7 +695,7 @@
                 />
               </div>
             {:else if overlay.kind === "trade"}
-              <div class="gm-card-enter h-full w-full">
+              <div class="gm-card-enter flex max-h-[92%] w-full max-w-md flex-col">
                 <TradePanel
                   {viewerId}
                   players={gs.players}
@@ -694,7 +709,7 @@
                 />
               </div>
             {:else if overlay.kind === "surrender"}
-              <div class="gm-card-enter flex h-full w-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
+              <div class="gm-card-enter flex w-full max-w-sm flex-col items-center justify-center gap-3 rounded-[6px] border-2 border-loss bg-paper p-5 text-center text-paper-ink shadow-2xl">
                 <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
                 <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
                 <div class="flex gap-2">
@@ -703,23 +718,28 @@
                 </div>
               </div>
             {:else if overlay.kind === "rules"}
-              <div class="gm-card-enter h-full w-full">
+              <div class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col">
                 <RulesPanel rules={gs.rules} onClose={() => (overlay = { kind: "none" })} />
               </div>
             {:else if overlay.kind === "log"}
-              <div class="gm-card-enter flex h-full w-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
-                <div class="flex items-center justify-between border-b-2 border-paper-rule px-3.5 py-2.5">
+              <div
+                class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+                style="box-shadow: 0 0 28px -8px rgba(56,189,248,0.28), 0 18px 36px rgba(0,0,0,0.42);"
+              >
+                <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
                   <h3 class="font-display text-lg font-bold">Game Log</h3>
-                  <button type="button" class="flex h-8 w-8 items-center justify-center rounded border-2 border-paper-rule text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>✕</button>
+                  <button type="button" class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25" onclick={() => (overlay = { kind: "none" })}>✕</button>
                 </div>
-                <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-xs">
+                <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-[13px]">
                   {#each visibleEvents.slice(-40).reverse() as ev (ev.seq)}
                     <div class="border-b border-paper-rule/50 pb-1">{ev.message}</div>
                   {/each}
                 </div>
               </div>
             {:else if overlay.kind === "sandbox" && room.isDevSandbox}
-              <div class="gm-card-enter flex h-full w-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-loss bg-paper text-paper-ink">
+              <div
+                class="gm-card-enter flex max-h-[90%] w-full max-w-md flex-col overflow-hidden rounded-[6px] border-2 border-loss bg-paper text-paper-ink shadow-2xl"
+              >
                 <div class="flex items-center justify-between border-b-2 border-paper-rule px-3 py-2">
                   <h3 class="font-display text-base font-bold text-loss">Sandbox God-Controls</h3>
                   <button type="button" class="h-7 w-7 rounded border border-paper-rule text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>✕</button>
@@ -976,25 +996,69 @@
     {#if gs.phase.kind === "game_over"}
       <button
         type="button"
-        class="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-3 text-xs font-bold text-paper-ink"
+        class="mt-1 min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-3 text-xs font-bold text-paper-ink"
         onclick={() => (winDismissed = false)}
       >
         Match Results
       </button>
     {/if}
+
+    <!-- Always-visible compact Live Chat & Events Feed (so chat stays visible even while any popup is open!) -->
+    <div class="mt-2 flex max-h-60 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
+      <div class="flex items-center justify-between border-b border-line bg-surface-2 px-2.5 py-1.5">
+        <span class="font-mono text-[10px] font-extrabold uppercase tracking-wider text-muted">
+          {overlay.kind !== "none" ? "Live Chat" : "Table Feed"}
+        </span>
+        <span class="h-1.5 w-1.5 rounded-full bg-gain" aria-hidden="true"></span>
+      </div>
+      <div class="flex-1 space-y-1.5 overflow-y-auto px-2.5 py-2 text-[11px] leading-snug">
+        {#if chat.length === 0 && visibleEvents.length === 0}
+          <div class="italic text-muted">Chat &amp; rolls appear here…</div>
+        {:else}
+          {#each chat.slice(-5) as msg (msg.id)}
+            <div class="break-words">
+              {#if !msg.system}<strong class="text-accent">{msg.senderName}:</strong> {/if}
+              <span class={msg.system ? "italic text-muted" : "text-foreground"}>{msg.text}</span>
+            </div>
+          {/each}
+          {#each visibleEvents.slice(-3) as ev (ev.seq)}
+            <div class="border-t border-line/60 pt-1 text-[10px] text-muted">{ev.message}</div>
+          {/each}
+        {/if}
+      </div>
+    </div>
   </aside>
 </div>
 
-<!-- MOBILE BOTTOM SHEET (flush above safe-area bottom dock) -->
+<!-- MOBILE BOTTOM SHEET (compact for deeds, flush above safe-area dock) -->
 {#if mobileSheetOpen && !motion.revealPending}
   <div
-    class="gm-backdrop-in fixed inset-0 z-40 flex items-end bg-black/55 p-2 pb-[calc(4.15rem+env(safe-area-inset-bottom))] lg:hidden"
+    class="gm-backdrop-in fixed inset-0 z-40 flex items-end justify-center bg-black/55 p-2 pb-[calc(4.25rem+env(safe-area-inset-bottom))] lg:hidden"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget) mobileSheetOpen = false;
     }}
   >
-    <div class="gm-sheet-up flex h-[66dvh] w-full flex-col overflow-hidden rounded-[var(--radius-card)] bg-paper shadow-2xl">
+    {#if overlay.kind === "deed"}
+      <div class="gm-sheet-up flex max-h-[82dvh] w-full justify-center">
+        <DeedCard
+          space={getSpaceByPos(overlay.position)}
+          properties={gs.properties}
+          players={gs.players}
+          rules={gs.rules}
+          {viewerId}
+          {isSpectator}
+          canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
+          canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
+          canMortgage={projected.eligibility.mortgageablePositions.includes(overlay.position)}
+          canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
+          {onAction}
+          onTradeProperty={tradeFromDeed}
+          onClose={() => (mobileSheetOpen = false)}
+        />
+      </div>
+    {:else}
+    <div class="gm-sheet-up flex h-[64dvh] w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl">
       <button
         type="button"
         aria-label="Close sheet"
@@ -1004,21 +1068,7 @@
         <span class="h-1.5 w-11 rounded-full bg-paper-ink/30"></span>
       </button>
       <div class="min-h-0 flex-1 overflow-y-auto">
-        {#if overlay.kind === "deed"}
-          <DeedCard
-            space={getSpaceByPos(overlay.position)}
-            properties={gs.properties}
-            players={gs.players}
-            rules={gs.rules}
-            {viewerId}
-            canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
-            canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
-            canMortgage={projected.eligibility.mortgageablePositions.includes(overlay.position)}
-            canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
-            {onAction}
-            onClose={() => (mobileSheetOpen = false)}
-          />
-        {:else if overlay.kind === "properties"}
+        {#if overlay.kind === "properties"}
           <PropertiesPanel
             {viewerId}
             properties={gs.properties}
@@ -1097,6 +1147,7 @@
         {/if}
       </div>
     </div>
+    {/if}
   </div>
 {/if}
 
@@ -1147,7 +1198,7 @@
   </button>
 </nav>
 
-<!-- Comprehensive Post-Match Win/Results Modal (Zero cosmetics!) -->
+<!-- Comprehensive Post-Match Win/Results Modal -->
 {#if gs.phase.kind === "game_over" && !winDismissed}
   <WinReportModal
     players={gs.players}

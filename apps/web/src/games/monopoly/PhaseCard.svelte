@@ -169,7 +169,10 @@
   );
 </script>
 
-<div class="retro-shadow mx-auto flex h-full w-full flex-col justify-center gap-3 overflow-y-auto rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-4 text-center text-paper-ink sm:p-6 lg:h-auto lg:max-h-full lg:max-w-md">
+<div
+  class="mx-auto flex h-full w-full flex-col justify-center gap-3 overflow-y-auto rounded-[6px] border-2 border-paper-ink bg-paper p-4 text-center text-paper-ink sm:p-6 lg:h-auto lg:max-h-full lg:max-w-[24rem]"
+  style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.22), 0 18px 36px rgba(0,0,0,0.42);"
+>
   {#key cardTransitionKey}
   <div class="gm-phase-content-in space-y-3">
   {#if gs.paused}

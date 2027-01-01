@@ -32,6 +32,23 @@
     center?: Snippet;
   } = $props();
 
+  // Horizontal wordmarks rotated vertically inside tall top/bottom cards so logos render ~2x bigger!
+  const ROTATE_ON_TB = new Set([
+    "walmart",
+    "visa",
+    "nike",
+    "zara",
+    "adidas",
+    "qatar-airways",
+    "ryanair",
+    "turkish-airlines",
+    "paypal",
+    "amazon",
+    "aliexpress",
+    "fedex",
+    "ebay",
+  ]);
+
   const highlightSet = $derived(new Set(highlightedPositions));
   const selectedSet = $derived(new Set(selectedPositions));
 
@@ -59,13 +76,20 @@
       const prop = space.kind === "company" ? properties[space.position] : undefined;
       const ownerIdx = prop?.ownerId ? (seatIndexById.get(prop.ownerId) ?? -1) : -1;
       const fx = tileFx[space.position];
+      const isTB = coords.edge === "top" || coords.edge === "bottom";
       const bandTextDark = space.kind === "company" && space.group === "marketplaces";
+      const rotateLogo = space.kind === "company" && isTB && ROTATE_ON_TB.has(space.id);
       return {
         space,
         coords,
         prop,
         fx,
         bandTextDark,
+        rotateLogo,
+        stars:
+          prop && prop.buildingLevel > 0 && prop.buildingLevel < 5
+            ? Array.from({ length: prop.buildingLevel }, (_, i) => i)
+            : [],
         fxClass:
           fx?.kind === "buy"
             ? "gm-tile-fx-buy"
@@ -90,19 +114,18 @@
     ? 'gm-board-shake'
     : ''}"
 >
-  <div class="grid aspect-square w-full grid-cols-[repeat(11,minmax(0,1fr))] grid-rows-[repeat(11,minmax(0,1fr))] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
+  <!-- Authentic Monopoly Proportions: 1.48fr tall/wide outer property cards around a 9x9 cavity -->
+  <div class="grid aspect-square w-full grid-cols-[1.48fr_repeat(9,minmax(0,1fr))_1.48fr] grid-rows-[1.48fr_repeat(9,minmax(0,1fr))_1.48fr] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
     {#each tiles as tile (tile.space.position)}
       <button
         type="button"
         style="grid-row: {tile.coords.row}; grid-column: {tile.coords.col}; {tile.ownerToken
-          ? `box-shadow: inset 0 0 0 2px ${tile.ownerToken.color}; background: color-mix(in srgb, ${tile.ownerToken.color} 10%, var(--tile-bg));`
+          ? `box-shadow: inset 0 0 0 2.5px ${tile.ownerToken.color}; background: color-mix(in srgb, ${tile.ownerToken.color} 11%, var(--tile-bg));`
           : ''}"
         class="group relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-[2px] border {tile.space.kind ===
-        'chance'
-          ? 'bg-slate-900/85 border-white/10'
-          : tile.space.kind === 'tax'
-            ? 'bg-slate-900/90 border-white/10'
-            : 'bg-[var(--tile-bg)] border-[var(--tile-border)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.tokensHere
+          'chance' || tile.space.kind === 'tax'
+          ? 'border-white/10 bg-[#121626]'
+          : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.tokensHere
           .length > 0
           ? 'z-10'
           : ''} {tile.isHighlighted
@@ -113,18 +136,18 @@
         title="{tile.space.name}{tile.space.kind === 'company' ? ` — ${fmtCash(tile.space.price)}` : ''}"
         onclick={() => onTileClick(tile.space.position)}
       >
-        <!-- Outer Color Band with Price Printed Inside (Clean spacious layout like reference!) -->
+        <!-- Outer Color Price Band (clean tab matching real Monopoly proportions) -->
         {#if tile.space.kind === "company"}
           <div
             class="absolute flex items-center justify-center font-mono font-extrabold leading-none tabular-nums {tile.bandTextDark
               ? 'text-slate-950'
               : 'text-white'} {tile.coords.edge === 'top'
-              ? 'inset-x-0 top-0 h-[25%] text-[6.5px] sm:text-[8.5px] lg:text-[9.5px]'
+              ? 'inset-x-0 top-0 h-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
               : tile.coords.edge === 'bottom'
-                ? 'inset-x-0 bottom-0 h-[25%] text-[6.5px] sm:text-[8.5px] lg:text-[9.5px]'
+                ? 'inset-x-0 bottom-0 h-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
                 : tile.coords.edge === 'left'
-                  ? 'inset-y-0 left-0 w-[25%] text-[6.5px] sm:text-[8.5px] lg:text-[9.5px]'
-                  : 'inset-y-0 right-0 w-[25%] text-[6.5px] sm:text-[8.5px] lg:text-[9.5px]'}"
+                  ? 'inset-y-0 left-0 w-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'
+                  : 'inset-y-0 right-0 w-[23%] text-[6px] sm:text-[8.5px] lg:text-[10px]'}"
             style="background: var(--sector-{tile.space.group});"
           >
             <span
@@ -136,72 +159,104 @@
             >
               {tile.prop?.mortgaged ? `M·${tile.prop.mortgageRoundsLeft ?? 0}r` : fmtCash(tile.space.price)}
             </span>
-            {#if tile.prop && tile.prop.buildingLevel === 5}
-              {#key tile.prop.buildingLevel}
-                <span class="gm-level-badge-pop absolute right-[1px] top-[1px] rounded-[2px] bg-black/70 px-[2.5px] text-[6px] font-black text-amber-300 sm:text-[8px]">C</span>
-              {/key}
-            {:else if tile.prop && tile.prop.buildingLevel > 0}
-              {#key tile.prop.buildingLevel}
-                <span class="gm-level-badge-pop absolute right-[1px] top-[1px] rounded-[2px] bg-black/65 px-[2.5px] text-[6px] font-black text-white sm:text-[8px]">{tile.prop.buildingLevel}</span>
-              {/key}
-            {/if}
           </div>
+
+          <!-- Perfectly Aligned Houses / Stars Strip hugging the inner edge of THIS tile's color band -->
+          {#if tile.prop && tile.prop.buildingLevel > 0}
+            {#key tile.prop.buildingLevel}
+              <div
+                class="gm-level-badge-pop pointer-events-none absolute z-10 flex items-center justify-center gap-[1px] {tile.coords.edge ===
+                'top'
+                  ? 'inset-x-0 top-[23%] -translate-y-1/2 flex-row'
+                  : tile.coords.edge === 'bottom'
+                    ? 'inset-x-0 bottom-[23%] translate-y-1/2 flex-row'
+                    : tile.coords.edge === 'left'
+                      ? 'inset-y-0 left-[23%] -translate-x-1/2 flex-col'
+                      : 'inset-y-0 right-[23%] translate-x-1/2 flex-col'}"
+              >
+                {#if tile.prop.buildingLevel === 5}
+                  <span
+                    class="flex h-3 w-3 items-center justify-center rounded-full border border-amber-900 bg-amber-400 text-[7px] font-black leading-none text-amber-950 shadow-sm sm:h-4 sm:w-4 sm:text-[9px]"
+                    title="Corporation (Lv 5)"
+                  >
+                    ★
+                  </span>
+                {:else}
+                  {#each tile.stars as s (s)}
+                    <span
+                      class="flex h-2.5 w-2.5 items-center justify-center rounded-[2px] border border-emerald-950 bg-emerald-500 text-[6px] font-black leading-none text-white shadow-sm sm:h-3 sm:w-3 sm:text-[7.5px]"
+                      title="Branch"
+                    >
+                      ★
+                    </span>
+                  {/each}
+                {/if}
+              </div>
+            {/key}
+          {/if}
         {/if}
 
-        <!-- Spacious Real-Life Company Logo Body -->
+        <!-- Large Crisp Real-Life Company Logo Body -->
         <div
-          class="flex h-full w-full flex-col items-center justify-center overflow-hidden p-[2px] sm:p-[4px] {tile.space.kind === 'company'
+          class="flex h-full w-full flex-col items-center justify-center overflow-hidden {tile.space.kind === 'company'
             ? tile.coords.edge === 'top'
-              ? 'pt-[28%]'
+              ? 'px-[2px] pb-[2px] pt-[27%] sm:px-[4px] sm:pb-[4px]'
               : tile.coords.edge === 'bottom'
-                ? 'pb-[28%]'
+                ? 'px-[2px] pb-[27%] pt-[2px] sm:px-[4px] sm:pt-[4px]'
                 : tile.coords.edge === 'left'
-                  ? 'pl-[28%]'
-                  : 'pr-[28%]'
-            : ''}"
+                  ? 'py-[2px] pl-[27%] pr-[2px] sm:py-[4px] sm:pr-[4px]'
+                  : 'py-[2px] pl-[2px] pr-[27%] sm:py-[4px] sm:pl-[4px]'
+            : 'p-[2px] sm:p-[4px]'}"
         >
           {#if tile.space.kind === "company"}
-            <div class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden p-[1px] sm:p-[2.5px]">
+            <div
+              class="flex min-h-0 min-w-0 items-center justify-center {tile.rotateLogo
+                ? 'h-[85%] w-[142%] -rotate-90 sm:p-[1px]'
+                : 'h-full w-full sm:p-[2px]'}"
+            >
               <CompanyEmblem space={tile.space} />
             </div>
           {:else if tile.space.kind === "tax"}
-            <div class="flex max-w-full flex-col items-center justify-center overflow-hidden text-center leading-none">
-              <span class="hidden text-[7px] font-extrabold uppercase tracking-tight text-white sm:block lg:text-[9px]">
+            <div class="flex max-w-full flex-col items-center justify-center overflow-hidden text-center leading-tight">
+              <span class="hidden text-[7px] font-extrabold uppercase tracking-tight text-white sm:block lg:text-[9.5px]">
                 {tile.space.position === 4 ? "Income" : "Luxury"}
               </span>
               <span class="text-[5.5px] font-extrabold uppercase text-white sm:hidden">
                 {tile.space.position === 4 ? "INC" : "LUX"}
               </span>
-              <span class="hidden text-[6px] font-bold uppercase text-white/85 sm:block sm:text-[7.5px]">Tax</span>
-              <span class="font-mono text-[5.5px] font-extrabold text-rose-400 tabular-nums sm:text-[7.5px] lg:text-[9px]">
+              <span class="hidden text-[6.5px] font-bold uppercase text-white/85 sm:block lg:text-[8px]">Tax</span>
+              <span class="font-mono text-[5.5px] font-extrabold text-rose-400 tabular-nums sm:text-[8px] lg:text-[9.5px]">
                 <span class="sm:hidden">{tile.space.position === 4 ? "$2k" : "$1k"}</span>
                 <span class="hidden sm:inline">{fmtCash(tile.space.amount)}</span>
               </span>
             </div>
           {:else if tile.space.kind === "chance"}
-            <CompanyEmblem space={tile.space} size={28} />
+            <CompanyEmblem space={tile.space} size={34} />
           {:else}
-            <div class="flex h-full w-full items-center justify-center p-[2px]">
-              <CompanyEmblem space={tile.space} size={46} />
+            <div class="flex h-full w-full items-center justify-center p-[2px] sm:p-[4px]">
+              <CompanyEmblem space={tile.space} size={58} />
             </div>
           {/if}
         </div>
 
-        <!-- Owner seat dot (opposite the color band edge when owned) -->
+        <!-- Subtle owner corner pip (only when owned, tucked cleanly opposite the color band) -->
         {#if tile.ownerToken}
           <span
-            class="absolute flex h-2.5 w-2.5 items-center justify-center rounded-full border border-white text-[5.5px] font-bold leading-none shadow-sm sm:h-3.5 sm:w-3.5 sm:text-[7.5px] {tile.coords.edge === 'left'
-              ? 'bottom-[1px] right-[1px]'
-              : 'bottom-[1px] left-[1px]'}"
-            style="background: {tile.ownerToken.color}; color: {tile.ownerToken.ink};"
-          >
-            {tile.ownerToken.glyph}
-          </span>
+            class="absolute z-10 h-2.5 w-2.5 rounded-full border border-white shadow-sm sm:h-3 sm:w-3 {tile.coords.edge === 'top'
+              ? 'bottom-[2px] right-[2px]'
+              : tile.coords.edge === 'bottom'
+                ? 'right-[2px] top-[2px]'
+                : tile.coords.edge === 'left'
+                  ? 'bottom-[2px] right-[2px]'
+                  : 'bottom-[2px] left-[2px]'}"
+            style="background: {tile.ownerToken.color};"
+            aria-hidden="true"
+          ></span>
         {/if}
 
-        <!-- Mortgage pill (mobile visible) -->
+        <!-- Mortgage pill -->
         {#if tile.prop?.mortgaged}
-          <span class="absolute right-[1px] top-[1px] rounded-[2px] bg-loss px-[2px] font-mono text-[6px] font-bold leading-none text-white sm:text-[7px]">
+          <span class="absolute left-[2px] top-[2px] z-10 rounded-[2px] bg-loss px-[3px] font-mono text-[6px] font-black leading-none text-white sm:text-[7.5px]">
             M
           </span>
         {/if}
@@ -228,7 +283,7 @@
           <div class="pointer-events-none absolute inset-0 z-20 flex flex-wrap items-center justify-center gap-[2px]">
             {#each tile.tokensHere as item (`${item.player.id}-${item.hopId}`)}
               <span
-                class="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[2px] border-white text-[7px] font-black leading-none shadow-md sm:h-5 sm:w-5 sm:text-[10px] {item.hopId >
+                class="flex h-3.5 w-3.5 items-center justify-center rounded-full border-[2px] border-white text-[7px] font-black leading-none shadow-lg sm:h-5 sm:w-5 sm:text-[10px] {item.hopId >
                 0
                   ? item.slam
                     ? 'gm-token-slam'

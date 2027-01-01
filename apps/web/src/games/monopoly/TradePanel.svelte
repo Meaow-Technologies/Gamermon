@@ -90,12 +90,15 @@
   );
 </script>
 
-<div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
-  <div class="flex items-center justify-between border-b-2 border-paper-rule px-3.5 py-2.5">
+<div
+  class="flex max-h-full w-full flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
+  style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.3), 0 18px 36px rgba(0,0,0,0.42);"
+>
+  <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
     <h3 class="font-display text-lg font-bold leading-tight">⇄ Trade</h3>
     <button
       type="button"
-      class="flex h-8 w-8 items-center justify-center rounded border-2 border-paper-rule text-xs font-bold hover:border-paper-ink"
+      class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25"
       onclick={onClose}
     >
       ✕
@@ -119,7 +122,7 @@
     </button>
   </div>
 
-  <div class="flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+  <div class="flex-1 space-y-3 overflow-y-auto p-3 text-[13px]">
     {#if tab === "build"}
       {#if opponents.length === 0}
         <p class="py-6 text-center opacity-75">No active opponents to trade with.</p>
