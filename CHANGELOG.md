@@ -10,7 +10,7 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 - **Durable Objects & Server:** Serialized cold-start loads, guarded transient `version.json` flaps & player-paused live updates, fixed `team2v2` winning teammates recorded as losses, blocked stale seat-swap host theft & ghost ended-room sockets, claimed match rows atomically before incrementing stats/XP, validated room invites, wrapped cookie decoding safely, and guarded bots during pause votes / alarm spins.
 - **Monopoly Engine:** Fixed `executeBankruptcy` wiping another player's active debt / `queuedAuctions`, excluded `2v2` teammates from `pay_each_player`/`collect_from_each` and bot blocking/bidding, preserved Speed Die `M1` bonus moves after Surprise Auction, threaded CSPRNG RNG into all auction mask shuffles, finalized `sealed_auction` on surrender, and fixed Logic 1 mortgaged-count consistency & bot trade valuation.
 - **Frontend & UI:** Fixed mobile **Spectators** header ejecting seated players, overlapping dice throws dropping FX/stranding tokens, `skipReveal()` token snapping, mobile paused action bar, `logout()` clearing `activeRoom`, `TradePanel` bankrupt targets / phantom properties / float cash, incoming trade auto-open on reload/urgent phases, `DeedCard` full-set bare highlighting, `WinReportModal` custom seat colors, bankrupt Surrender guard, and Mystery deck count copy (`24`/`25`).
-- Commits: `bcf20f7`
+- Commits: `bcf20f7`, `d308896`, `0acc086`
 
 ## [0.1.13] — 2027-01-02
 ### Lobby Self-Switching, Dropdown Fix & Lobby Cleanup

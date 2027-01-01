@@ -29,7 +29,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
       "Monopoly Engine: prevented executeBankruptcy from wiping another player's active debt/queued auctions, excluded 2v2 teammates from pay_each/collect_from_each & bot blocking/bidding, preserved Speed Die M1 moves after Surprise Auction, threaded CSPRNG RNG into all auction mask shuffles, handled surrender during sealed auctions, and fixed Logic 1 mortgaged-count consistency & bot trade valuation.",
       "Frontend & UI: fixed mobile Spectators header ejecting seated players, overlapping dice throws dropping FX/stranding tokens, skipReveal token snapping, mobile paused action bar, logout clearing active room, TradePanel bankrupt targets / phantom properties / float cash, reload trade hijacking, DeedCard full-set bare highlight, WinReportModal custom seat colors, bankrupt Surrender menu guard, and stale Mystery deck count copy.",
     ],
-    commits: ["bcf20f7"],
+    commits: ["bcf20f7", "d308896", "0acc086"],
   },
   {
     version: "0.1.13",
