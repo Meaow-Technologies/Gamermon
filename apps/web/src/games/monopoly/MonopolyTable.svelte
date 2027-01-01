@@ -282,15 +282,26 @@
         senderName: string;
         senderColor: string;
         senderInk: string;
+        senderAvatarUrl: string | null;
+        senderGlyph: string;
         text: string;
         system: boolean;
       };
 
   const seatById = $derived.by(() => {
-    const map = new Map<string, { name: string; color: string; ink: string }>();
+    const map = new Map<
+      string,
+      { name: string; color: string; ink: string; avatarUrl: string | null; glyph: string }
+    >();
     gs.players.forEach((p, idx) => {
       const tok = getSeatToken(seatColorIndexById[p.id] ?? idx);
-      map.set(p.id, { name: p.name, color: tok.color, ink: tok.ink });
+      map.set(p.id, {
+        name: p.name,
+        color: tok.color,
+        ink: tok.ink,
+        avatarUrl: seatAvatarById[p.id] ?? null,
+        glyph: tok.glyph,
+      });
     });
     return map;
   });
@@ -333,6 +344,8 @@
         senderName: msg.senderName,
         senderColor: seat?.color ?? "#38bdf8",
         senderInk: seat?.ink ?? "#0f172a",
+        senderAvatarUrl: seat?.avatarUrl ?? null,
+        senderGlyph: seat?.glyph ?? msg.senderName.slice(0, 1).toUpperCase(),
         text: msg.text,
         system: Boolean(msg.system),
       });
@@ -863,20 +876,25 @@
             <!-- Scrollable unified chronological events + chat feed filling the ENTIRE cavity -->
             <div
               bind:this={feedEl}
-              class="h-full space-y-1.5 overflow-y-auto px-3.5 pb-4 pt-2.5 pr-24 text-[12.5px] leading-snug text-slate-300"
+              class="h-full space-y-2 overflow-y-auto px-3.5 pb-4 pt-3 pr-24 text-[14.5px] leading-[1.45] text-slate-200"
             >
               {#if unifiedFeed.length === 0}
-                <div class="flex h-full items-start justify-center pt-1 text-[12px] text-white/40">
+                <div class="flex h-full items-start justify-center pt-2 text-[14px] text-white/45">
                   {chatOnly ? "No chat messages yet — say hi below!" : "Game events & chat will appear here"}
                 </div>
               {:else}
                 {#each unifiedFeed as item (item.key)}
                   {#if item.kind === "event"}
-                    <div class="flex flex-wrap items-baseline gap-x-1.5 break-words">
+                    <div
+                      class="flex flex-wrap items-center gap-x-2 gap-y-0.5 break-words rounded-[5px] px-2 py-1"
+                      style={item.playerName
+                        ? `background: color-mix(in srgb, ${item.playerColor} 8%, transparent);`
+                        : ""}
+                    >
                       {#if item.playerName}
                         <span
-                          class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[11px] font-extrabold leading-tight shadow-sm"
-                          style="background: color-mix(in srgb, {item.playerColor} 28%, #1e2436); color: color-mix(in srgb, {item.playerColor} 80%, white); border: 1px solid color-mix(in srgb, {item.playerColor} 45%, transparent);"
+                          class="inline-flex shrink-0 items-center rounded-[5px] px-2 py-0.5 text-[13px] font-extrabold leading-tight shadow-sm"
+                          style="background: color-mix(in srgb, {item.playerColor} 26%, #181d2b); color: color-mix(in srgb, {item.playerColor} 78%, white); border: 1px solid color-mix(in srgb, {item.playerColor} 42%, transparent);"
                         >
                           {item.playerName}
                         </span>
@@ -885,27 +903,44 @@
                         class={item.eventType === "set_bonus_awarded" || item.eventType === "chance_drawn"
                           ? "font-semibold text-amber-200"
                           : item.eventType === "property_bought" || item.eventType === "auction_won"
-                            ? "text-slate-200"
+                            ? "text-slate-100"
                             : item.playerName
-                              ? "text-slate-300"
+                              ? "text-slate-200"
                               : "text-slate-400"}
                       >
                         {item.rest.trimStart()}
                       </span>
                     </div>
                   {:else if item.system}
-                    <div class="rounded bg-white/5 px-2 py-0.5 text-[11.5px] italic text-slate-400">
+                    <div class="rounded-[5px] bg-white/[0.06] px-2.5 py-1 text-[13px] italic text-slate-300">
                       {item.text}
                     </div>
                   {:else}
-                    <div class="flex flex-wrap items-baseline gap-x-1.5 rounded-[5px] border border-white/10 bg-white/[0.06] px-2 py-1 text-white">
+                    <div
+                      class="flex items-start gap-2 rounded-[6px] border border-white/10 border-l-[3px] px-2.5 py-1.5 text-white shadow-sm"
+                      style="border-left-color: {item.senderColor}; background: color-mix(in srgb, {item.senderColor} 11%, rgba(255,255,255,0.05));"
+                    >
                       <span
-                        class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[11px] font-extrabold leading-tight"
+                        class="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/40 text-[11px] font-bold shadow-sm"
                         style="background: {item.senderColor}; color: {item.senderInk};"
+                        aria-hidden="true"
                       >
-                        {item.senderName}
+                        {#if item.senderAvatarUrl}
+                          <img src={item.senderAvatarUrl} alt="" class="h-full w-full object-cover" />
+                        {:else}
+                          {item.senderGlyph}
+                        {/if}
                       </span>
-                      <span class="min-w-0 break-words text-[12.5px] text-white/95">{item.text}</span>
+                      <div class="min-w-0 flex-1 break-words">
+                        <span
+                          class="mr-1.5 inline-flex shrink-0 items-center rounded-[5px] px-2 py-[1px] align-baseline text-[13px] font-extrabold leading-tight"
+                          style="background: color-mix(in srgb, {item.senderColor} 32%, #181d2b); color: color-mix(in srgb, {item.senderColor} 82%, white); border: 1px solid color-mix(in srgb, {item.senderColor} 50%, transparent);"
+                        >
+                          {item.senderName}
+                        </span>
+                        <span class="mr-1 font-bold text-white/60">:</span>
+                        <span class="text-[14.5px] font-medium text-white/95">{item.text}</span>
+                      </div>
                     </div>
                   {/if}
                 {/each}
@@ -1107,11 +1142,11 @@
               maxlength="300"
               placeholder="Type a message..."
               bind:value={chatInput}
-              class="min-h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-white/20 bg-[#141824] px-3 text-[12.5px] text-white placeholder:text-white/45 focus-visible:border-accent focus-visible:outline-none"
+              class="min-h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-white/20 bg-[#141824] px-3 text-sm text-white placeholder:text-white/45 focus-visible:border-accent focus-visible:outline-none"
             />
             <button
               type="submit"
-              class="min-h-9 shrink-0 rounded-[var(--radius-control)] border border-white/20 bg-paper px-4 text-xs font-bold text-paper-ink transition-opacity hover:opacity-90"
+              class="min-h-10 shrink-0 rounded-[var(--radius-control)] border border-white/20 bg-paper px-4 text-sm font-bold text-paper-ink transition-opacity hover:opacity-90"
             >
               Send
             </button>
@@ -1182,20 +1217,25 @@
 
     <div
       bind:this={mobileFeedEl}
-      class="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-2.5 pb-2 pt-2 pr-20 text-[12px] leading-snug"
+      class="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 pb-2 pt-2 pr-20 text-[13.5px] leading-[1.4]"
     >
       {#if unifiedFeed.length === 0}
-        <div class="flex h-full items-center justify-center text-[11.5px] text-muted">
+        <div class="flex h-full items-center justify-center text-[13px] text-muted">
           {chatOnly ? "No chat messages yet — say hi below!" : "Game events & chat will appear here"}
         </div>
       {:else}
         {#each unifiedFeed as item (item.key)}
           {#if item.kind === "event"}
-            <div class="flex flex-wrap items-baseline gap-x-1.5 break-words">
+            <div
+              class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words rounded-[5px] px-1.5 py-0.5"
+              style={item.playerName
+                ? `background: color-mix(in srgb, ${item.playerColor} 8%, transparent);`
+                : ""}
+            >
               {#if item.playerName}
                 <span
-                  class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
-                  style="background: color-mix(in srgb, {item.playerColor} 24%, transparent); color: {item.playerColor}; border: 1px solid color-mix(in srgb, {item.playerColor} 40%, transparent);"
+                  class="inline-flex shrink-0 items-center rounded-[4px] px-1.5 py-[1px] text-[12px] font-extrabold leading-tight"
+                  style="background: color-mix(in srgb, {item.playerColor} 22%, transparent); color: {item.playerColor}; border: 1px solid color-mix(in srgb, {item.playerColor} 40%, transparent);"
                 >
                   {item.playerName}
                 </span>
@@ -1204,25 +1244,42 @@
                 class={item.eventType === "set_bonus_awarded" || item.eventType === "chance_drawn"
                   ? "font-semibold text-amber-500"
                   : item.playerName
-                    ? "text-foreground/90"
+                    ? "text-foreground/95"
                     : "text-muted"}
               >
                 {item.rest.trimStart()}
               </span>
             </div>
           {:else if item.system}
-            <div class="rounded bg-surface-2 px-2 py-0.5 text-[11px] italic text-muted">
+            <div class="rounded-[5px] bg-surface-2 px-2 py-1 text-[12px] italic text-muted">
               {item.text}
             </div>
           {:else}
-            <div class="flex flex-wrap items-baseline gap-x-1.5 rounded-[5px] border border-line bg-surface-2/80 px-2 py-1 text-foreground">
+            <div
+              class="flex items-start gap-2 rounded-[6px] border border-line border-l-[3px] px-2 py-1.5 text-foreground"
+              style="border-left-color: {item.senderColor}; background: color-mix(in srgb, {item.senderColor} 10%, var(--color-surface-2, rgba(128,128,128,0.08)));"
+            >
               <span
-                class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
+                class="mt-[1px] flex h-5.5 w-5.5 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong text-[10px] font-bold"
                 style="background: {item.senderColor}; color: {item.senderInk};"
+                aria-hidden="true"
               >
-                {item.senderName}
+                {#if item.senderAvatarUrl}
+                  <img src={item.senderAvatarUrl} alt="" class="h-full w-full object-cover" />
+                {:else}
+                  {item.senderGlyph}
+                {/if}
               </span>
-              <span class="min-w-0 break-words">{item.text}</span>
+              <div class="min-w-0 flex-1 break-words">
+                <span
+                  class="mr-1 inline-flex shrink-0 items-center rounded-[4px] px-1.5 py-[1px] text-[12px] font-extrabold leading-tight"
+                  style="background: {item.senderColor}; color: {item.senderInk};"
+                >
+                  {item.senderName}
+                </span>
+                <span class="mr-1 font-bold text-muted">:</span>
+                <span class="text-[13.5px] font-medium">{item.text}</span>
+              </div>
             </div>
           {/if}
         {/each}
@@ -1236,7 +1293,7 @@
         maxlength="300"
         placeholder="Type a message..."
         bind:value={chatInput}
-        class="min-h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 text-xs text-foreground placeholder:text-muted focus-visible:border-accent focus-visible:outline-none"
+        class="min-h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border border-line-strong bg-surface px-3 text-[13.5px] text-foreground placeholder:text-muted focus-visible:border-accent focus-visible:outline-none"
       />
       <button
         type="submit"
@@ -1453,44 +1510,66 @@
                 <button type="button" class="h-8 w-8 rounded border border-white/25 text-xs font-bold text-white" onclick={closeOverlay}>✕</button>
               </div>
             </div>
-            <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-xs leading-snug">
+            <div class="flex-1 space-y-2 overflow-y-auto p-3 text-[13.5px] leading-[1.4]">
               {#if unifiedFeed.length === 0}
                 <div class="text-white/45">No messages yet.</div>
               {:else}
                 {#each unifiedFeed as item (item.key)}
                   {#if item.kind === "event"}
-                    <div class="flex flex-wrap items-baseline gap-x-1.5 break-words">
+                    <div
+                      class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 break-words rounded-[5px] px-1.5 py-0.5"
+                      style={item.playerName
+                        ? `background: color-mix(in srgb, ${item.playerColor} 8%, transparent);`
+                        : ""}
+                    >
                       {#if item.playerName}
                         <span
-                          class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
-                          style="background: color-mix(in srgb, {item.playerColor} 28%, #1e2436); color: color-mix(in srgb, {item.playerColor} 80%, white); border: 1px solid color-mix(in srgb, {item.playerColor} 45%, transparent);"
+                          class="inline-flex shrink-0 items-center rounded-[5px] px-2 py-[1px] text-[12px] font-extrabold leading-tight"
+                          style="background: color-mix(in srgb, {item.playerColor} 26%, #181d2b); color: color-mix(in srgb, {item.playerColor} 78%, white); border: 1px solid color-mix(in srgb, {item.playerColor} 42%, transparent);"
                         >
                           {item.playerName}
                         </span>
                       {/if}
-                      <span class={item.eventType === "set_bonus_awarded" || item.eventType === "chance_drawn" ? "font-semibold text-amber-200" : "text-slate-300"}>
+                      <span class={item.eventType === "set_bonus_awarded" || item.eventType === "chance_drawn" ? "font-semibold text-amber-200" : "text-slate-200"}>
                         {item.rest.trimStart()}
                       </span>
                     </div>
                   {:else if item.system}
-                    <div class="rounded bg-white/5 px-2 py-0.5 text-[11px] italic text-slate-400">{item.text}</div>
+                    <div class="rounded-[5px] bg-white/[0.06] px-2 py-1 text-[12.5px] italic text-slate-300">{item.text}</div>
                   {:else}
-                    <div class="flex flex-wrap items-baseline gap-x-1.5 rounded border border-white/10 bg-white/[0.06] px-2 py-1 text-white">
+                    <div
+                      class="flex items-start gap-2 rounded-[6px] border border-white/10 border-l-[3px] px-2.5 py-1.5 text-white"
+                      style="border-left-color: {item.senderColor}; background: color-mix(in srgb, {item.senderColor} 11%, rgba(255,255,255,0.05));"
+                    >
                       <span
-                        class="inline-flex shrink-0 items-center rounded px-1.5 py-[1px] text-[10.5px] font-extrabold leading-tight"
+                        class="mt-[1px] flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/40 text-[11px] font-bold"
                         style="background: {item.senderColor}; color: {item.senderInk};"
+                        aria-hidden="true"
                       >
-                        {item.senderName}
+                        {#if item.senderAvatarUrl}
+                          <img src={item.senderAvatarUrl} alt="" class="h-full w-full object-cover" />
+                        {:else}
+                          {item.senderGlyph}
+                        {/if}
                       </span>
-                      <span class="min-w-0 break-words">{item.text}</span>
+                      <div class="min-w-0 flex-1 break-words">
+                        <span
+                          class="mr-1.5 inline-flex shrink-0 items-center rounded-[5px] px-2 py-[1px] text-[12.5px] font-extrabold leading-tight"
+                          style="background: color-mix(in srgb, {item.senderColor} 32%, #181d2b); color: color-mix(in srgb, {item.senderColor} 82%, white); border: 1px solid color-mix(in srgb, {item.senderColor} 50%, transparent);"
+                        >
+                          {item.senderName}
+                        </span>
+                        <span class="mr-1 font-bold text-white/60">:</span>
+                        <span class="text-[13.5px] font-medium text-white/95">{item.text}</span>
+                      </div>
                     </div>
                   {/if}
                 {/each}
               {/if}
             </div>
             <form class="flex gap-2 border-t border-white/15 bg-[#0b0e16] p-2.5" onsubmit={submitChat}>
-              <input type="text" maxlength="300" placeholder="Type a message..." bind:value={chatInput} class="min-h-10 flex-1 rounded border border-white/20 bg-[#141824] px-2.5 text-xs text-white placeholder:text-white/45" />
-              <button type="submit" class="min-h-10 rounded border border-white/20 bg-paper px-3 text-xs font-bold text-paper-ink">Send</button>
+              <input type="text" maxlength="300" placeholder="Type a message..." bind:value={chatInput} class="min-h-10 flex-1 rounded border border-white/20 bg-[#141824] px-3 text-sm text-white placeholder:text-white/45" />
+              <button type="submit" class="min-h-10 rounded border border-white/20 bg-paper px-3.5 text-sm font-bold text-paper-ink">Send</button>
             </form>
           </div>
         {:else}
