@@ -92,8 +92,28 @@
   let overlay = $state<CenterOverlay>({ kind: "none" });
   let mobileSheetOpen = $state(false);
   let mobileToolsOpen = $state(false);
+  let mobileSpectatorsOpen = $state(false);
   let settingsOpen = $state(false);
   let drawerTouchStartX = 0;
+  let specTouchStartX = 0;
+
+  function onSpecEdgeTouchStart(e: TouchEvent): void {
+    specTouchStartX = e.touches[0]?.clientX ?? 0;
+  }
+
+  function onSpecEdgeTouchEnd(e: TouchEvent): void {
+    const endX = e.changedTouches[0]?.clientX ?? specTouchStartX;
+    if (endX - specTouchStartX > 28) mobileSpectatorsOpen = true;
+  }
+
+  function onSpecPanelTouchStart(e: TouchEvent): void {
+    specTouchStartX = e.touches[0]?.clientX ?? 0;
+  }
+
+  function onSpecPanelTouchEnd(e: TouchEvent): void {
+    const endX = e.changedTouches[0]?.clientX ?? specTouchStartX;
+    if (specTouchStartX - endX > 36) mobileSpectatorsOpen = false;
+  }
 
   function onDrawerEdgeTouchStart(e: TouchEvent): void {
     drawerTouchStartX = e.touches[0]?.clientX ?? 0;
@@ -1658,6 +1678,69 @@
       </div>
     </div>
     {/if}
+  </div>
+{/if}
+
+<!-- MOBILE LEFT-EDGE SPECTATORS PULL TAB (hidden off-screen until tap or swipe right!) -->
+{#if !mobileSpectatorsOpen && !mobileToolsOpen}
+  <button
+    type="button"
+    aria-label="Open spectators list"
+    class="fixed bottom-[8.75rem] left-0 z-30 flex h-14 w-7 flex-col items-center justify-center gap-0.5 rounded-r-[10px] border-2 border-l-0 border-line-strong bg-surface/98 text-foreground shadow-lg transition-transform active:scale-95 lg:hidden"
+    onclick={() => (mobileSpectatorsOpen = true)}
+    ontouchstart={onSpecEdgeTouchStart}
+    ontouchend={onSpecEdgeTouchEnd}
+  >
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+    {#if (room.spectators?.length ?? room.spectatorCount) > 0}
+      <span class="font-mono text-[8px] font-black leading-none text-accent">{room.spectators?.length ?? room.spectatorCount}</span>
+    {/if}
+  </button>
+{/if}
+
+{#if mobileSpectatorsOpen}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-50 flex justify-start bg-black/50 lg:hidden"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) mobileSpectatorsOpen = false;
+    }}
+    ontouchstart={onSpecPanelTouchStart}
+    ontouchend={onSpecPanelTouchEnd}
+  >
+    <div class="gm-card-enter flex h-full w-64 max-w-[78vw] flex-col border-r-2 border-line-strong bg-surface p-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-line pb-2.5">
+        <div class="font-mono text-xs font-extrabold uppercase tracking-wider text-muted">
+          Spectators ({room.spectators?.length ?? room.spectatorCount})
+        </div>
+        <button type="button" class="flex h-8 w-8 items-center justify-center rounded border border-line-strong text-xs font-bold" onclick={() => (mobileSpectatorsOpen = false)}>
+          ✕
+        </button>
+      </div>
+      <div class="mt-3 flex-1 space-y-2 overflow-y-auto">
+        {#if !room.spectators || room.spectators.length === 0}
+          <div class="text-xs text-muted">No spectators watching right now.</div>
+        {:else}
+          {#each room.spectators as spec (spec.id)}
+            <div class="flex items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/70 px-2.5 py-2 text-xs font-bold">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px]">
+                {#if spec.avatarUrl}
+                  <img src={spec.avatarUrl} alt={spec.name} class="h-full w-full object-cover" />
+                {:else}
+                  {spec.name.slice(0, 1).toUpperCase()}
+                {/if}
+              </span>
+              <span class="truncate">{spec.name}</span>
+              {#if spec.id === viewerId}
+                <span class="ml-auto font-mono text-[9px] uppercase text-muted">You</span>
+              {/if}
+            </div>
+          {/each}
+        {/if}
+      </div>
+    </div>
   </div>
 {/if}
 

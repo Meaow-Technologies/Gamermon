@@ -78,6 +78,7 @@
   let copied = $state(false);
   let chatInput = $state("");
   let lobbyChatEl = $state<HTMLDivElement | null>(null);
+  let mobileSpectatorsOpen = $state(false);
   let botDiff = $state<"easy" | "normal" | "hard">("normal");
   let clientSeq = 1;
   let clockOffsetMs = $state(0);
@@ -839,46 +840,76 @@
             </form>
           </div>
 
-          <!-- Separate Spectators List -->
+          <!-- Separate Spectators List (collapsed by default on mobile to save space; open on desktop) -->
           <div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
-            <div class="flex items-center justify-between border-b border-line bg-surface-2/80 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
+            <button
+              type="button"
+              class="flex w-full items-center justify-between border-b border-line bg-surface-2/80 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted lg:pointer-events-none"
+              onclick={() => (mobileSpectatorsOpen = !mobileSpectatorsOpen)}
+            >
               <span>Spectators</span>
-              <span class="text-foreground">{room.spectators?.length ?? room.spectatorCount}</span>
-            </div>
-            <div class="max-h-40 space-y-1.5 overflow-y-auto px-3.5 py-2.5">
+              <span class="flex items-center gap-1.5 text-foreground">
+                <span>{room.spectators?.length ?? room.spectatorCount}</span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  class="transition-transform lg:hidden {mobileSpectatorsOpen ? 'rotate-180' : ''}"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </button>
+            <div class="max-h-44 space-y-1.5 overflow-y-auto px-3.5 py-2.5 {mobileSpectatorsOpen ? 'block' : 'hidden'} lg:block">
               {#if !room.spectators || room.spectators.length === 0}
                 <div class="text-xs text-muted">No spectators watching right now.</div>
               {:else}
                 {#each room.spectators as spec (spec.id)}
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 px-2.5 py-1.5 text-left text-xs font-bold transition-colors hover:border-line-strong hover:bg-surface-2"
-                    onclick={() =>
-                      openPlayerPreview(
-                        {
-                          id: spec.id,
-                          name: spec.name,
-                          isBot: false,
-                          botDifficulty: null,
-                          connected: true,
-                          avatarUrl: spec.avatarUrl,
-                        },
-                        "#64748b",
-                        spec.name.slice(0, 1).toUpperCase(),
-                      )}
-                  >
-                    <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px] font-bold">
-                      {#if spec.avatarUrl}
-                        <img src={spec.avatarUrl} alt={spec.name} class="h-full w-full object-cover" />
-                      {:else}
-                        {spec.name.slice(0, 1).toUpperCase()}
+                  <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 px-2.5 py-1.5">
+                    <button
+                      type="button"
+                      class="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold transition-opacity hover:opacity-85"
+                      onclick={() =>
+                        openPlayerPreview(
+                          {
+                            id: spec.id,
+                            name: spec.name,
+                            isBot: false,
+                            botDifficulty: null,
+                            connected: true,
+                            avatarUrl: spec.avatarUrl,
+                          },
+                          "#64748b",
+                          spec.name.slice(0, 1).toUpperCase(),
+                        )}
+                    >
+                      <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px] font-bold">
+                        {#if spec.avatarUrl}
+                          <img src={spec.avatarUrl} alt={spec.name} class="h-full w-full object-cover" />
+                        {:else}
+                          {spec.name.slice(0, 1).toUpperCase()}
+                        {/if}
+                      </span>
+                      <span class="truncate">{spec.name}</span>
+                      {#if spec.id === viewerId}
+                        <span class="ml-1 rounded bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-muted">You</span>
                       {/if}
-                    </span>
-                    <span class="truncate">{spec.name}</span>
-                    {#if spec.id === viewerId}
-                      <span class="ml-auto rounded bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-muted">You</span>
+                    </button>
+                    {#if isHost && room.status === "lobby" && room.seats.length < room.maxPlayers}
+                      <button
+                        type="button"
+                        class="min-h-7 shrink-0 rounded-[var(--radius-control)] border border-gain/70 bg-gain/10 px-2 font-mono text-[10px] font-bold text-gain hover:bg-gain/20"
+                        title="Invite spectator to take an open seat"
+                        onclick={() => sendLobby({ kind: "invite_spectator", spectatorId: spec.id })}
+                      >
+                        Seat
+                      </button>
                     {/if}
-                  </button>
+                  </div>
                 {/each}
               {/if}
             </div>
@@ -1287,6 +1318,37 @@
       </div>
       <div class="font-mono text-xs font-bold tabular-nums opacity-70">
         {startingView.pctLabel}%
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- SPECTATOR-ONLY CONSENT POPUP (when host invites this spectator into an open seat) -->
+{#if room?.seatInvite && room.seatInvite.spectatorId === viewerId && room.status === "lobby"}
+  <div class="gm-backdrop-in fixed inset-0 z-[58] flex items-center justify-center bg-black/65 p-4">
+    <div class="gm-card-enter retro-shadow w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
+      <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-gain">
+        Seat Invitation
+      </div>
+      <h2 class="font-display text-2xl font-bold leading-tight">Join as a Player?</h2>
+      <p class="text-xs leading-relaxed opacity-85">
+        <strong>{room.seatInvite.invitedByName}</strong> wants to move you from Spectators into an open player seat in room <strong>#{room.code}</strong>.
+      </p>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button
+          type="button"
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white"
+          onclick={() => sendLobby({ kind: "respond_seat_invite", accept: true })}
+        >
+          Accept &amp; Play
+        </button>
+        <button
+          type="button"
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white text-sm font-bold hover:border-paper-ink"
+          onclick={() => sendLobby({ kind: "respond_seat_invite", accept: false })}
+        >
+          Stay Watching
+        </button>
       </div>
     </div>
   </div>

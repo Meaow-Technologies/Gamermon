@@ -159,6 +159,8 @@ export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("remove_bot"), seatId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("kick_player"), seatId: z.string().min(1).max(64) }),
   z.object({ kind: z.literal("ban_player"), seatId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("invite_spectator"), spectatorId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("respond_seat_invite"), accept: z.boolean() }),
   z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
   z.object({ kind: z.literal("start_game") }),
@@ -215,6 +217,12 @@ export interface RoomSeat {
   colorIndex?: number;
 }
 
+export interface RoomSeatInvite {
+  spectatorId: string;
+  invitedByName: string;
+  expiresAtMs: number;
+}
+
 export interface RoomSpectator {
   id: string;
   name: string;
@@ -247,6 +255,8 @@ export interface RoomState {
   seats: RoomSeat[];
   spectatorCount: number;
   spectators?: RoomSpectator[];
+  /** Delivered exclusively to the invited spectator socket for consent confirmation. */
+  seatInvite?: RoomSeatInvite | null;
   createdAtMs: number;
 }
 

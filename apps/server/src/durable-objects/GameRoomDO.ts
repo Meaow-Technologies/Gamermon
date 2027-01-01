@@ -61,6 +61,7 @@ export class GameRoomDO extends DurableObject<Env> {
   private matchReport: MatchEndReport | null = null;
   private bannedIds: string[] = [];
   private originalHostId: string | null = null;
+  private pendingSeatInvite: { spectatorId: string; spectatorName: string; invitedByName: string; expiresAtMs: number } | null = null;
 
   /**
    * Builds a fresh unbiased CSPRNG mixed with a SHA-256 digest of live server-observed
@@ -118,6 +119,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchReport = (await this.ctx.storage.get<MatchEndReport | null>("matchReport")) ?? null;
     this.bannedIds = (await this.ctx.storage.get<string[]>("bannedIds")) ?? [];
     this.originalHostId = (await this.ctx.storage.get<string | null>("originalHostId")) ?? this.room?.hostId ?? null;
+    this.pendingSeatInvite = (await this.ctx.storage.get<typeof this.pendingSeatInvite>("pendingSeatInvite")) ?? null;
     this.loaded = true;
   }
 
@@ -137,6 +139,7 @@ export class GameRoomDO extends DurableObject<Env> {
       matchReport: this.matchReport,
       bannedIds: this.bannedIds,
       originalHostId: this.originalHostId,
+      pendingSeatInvite: this.pendingSeatInvite,
     });
   }
 
@@ -343,6 +346,24 @@ export class GameRoomDO extends DurableObject<Env> {
     return this.room.seats.filter((s) => !s.isBot).every((s) => readySet.has(s.id));
   }
 
+  private projectRoomForViewer(viewerId: string): RoomState {
+    const base = this.room!;
+    const invite =
+      this.pendingSeatInvite &&
+      this.pendingSeatInvite.spectatorId === viewerId &&
+      this.pendingSeatInvite.expiresAtMs > Date.now()
+        ? {
+            spectatorId: this.pendingSeatInvite.spectatorId,
+            invitedByName: this.pendingSeatInvite.invitedByName,
+            expiresAtMs: this.pendingSeatInvite.expiresAtMs,
+          }
+        : null;
+    return {
+      ...base,
+      seatInvite: invite,
+    };
+  }
+
   private buildSnapshotFor(viewerId: string, isSpectator: boolean, nowMs = Date.now()): ServerRoomMessage {
     const safeEvents = this.gameState
       ? this.eventLog
@@ -353,7 +374,7 @@ export class GameRoomDO extends DurableObject<Env> {
       type: "snapshot",
       serverSeq: this.serverSeq,
       serverTimeMs: nowMs,
-      room: this.room!,
+      room: this.projectRoomForViewer(viewerId),
       viewerId,
       isSpectator,
       view: this.gameState ? monopolyAdapter.projectView(this.gameState, viewerId, nowMs) : null,
@@ -404,7 +425,7 @@ export class GameRoomDO extends DurableObject<Env> {
             serverSeq: this.serverSeq,
             serverTimeMs: now,
             events: safeEvents,
-            room: this.room,
+            room: this.projectRoomForViewer(meta.userId),
             view,
             matchReport: this.matchReport,
           }
@@ -773,6 +794,50 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
 
+      if (action.kind === "respond_seat_invite" && this.room.status === "lobby") {
+        if (!this.pendingSeatInvite || this.pendingSeatInvite.spectatorId !== meta.userId) return;
+        const invite = this.pendingSeatInvite;
+        this.pendingSeatInvite = null;
+        if (!action.accept) {
+          await this.addSystemChat(`${meta.handle} declined the invite to join as a player.`);
+          await this.persist();
+          this.broadcastState();
+          return;
+        }
+        if (this.bannedIds.includes(meta.userId)) return;
+        const alreadySeated = this.room.seats.some((s) => s.id === meta.userId);
+        if (!alreadySeated) {
+          if (this.room.seats.length >= this.room.maxPlayers) {
+            ws.send(JSON.stringify({ type: "error", code: "room_full", message: "No open seats left." } satisfies ServerRoomMessage));
+            await this.persist();
+            this.broadcastState();
+            return;
+          }
+          this.room.seats.push({
+            id: meta.userId,
+            name: meta.handle,
+            isBot: false,
+            botDifficulty: null,
+            connected: true,
+            avatarUrl: meta.avatarUrl,
+            colorIndex: this.pickFreeColorIndex(),
+          });
+        }
+        // Promote every connected socket belonging to this spectator
+        for (const sock of this.ctx.getWebSockets()) {
+          const m = sock.deserializeAttachment() as SocketMeta | null;
+          if (m?.userId === meta.userId) {
+            m.isSpectator = false;
+            sock.serializeAttachment(m);
+          }
+        }
+        await this.addSystemChat(`${invite.spectatorName} moved from Spectators into a player seat!`);
+        await this.persist();
+        await this.syncDirectory();
+        this.broadcastState();
+        return;
+      }
+
       if (meta.userId !== this.room.hostId && !meta.isDevAuthorized) {
         ws.send(JSON.stringify({ type: "error", code: "not_host", message: "Only the room host can do that." } satisfies ServerRoomMessage));
         return;
@@ -831,6 +896,32 @@ export class GameRoomDO extends DurableObject<Env> {
         }
         await this.persist();
         await this.syncDirectory();
+        this.broadcastState();
+        return;
+      }
+
+      if (action.kind === "invite_spectator" && this.room.status === "lobby") {
+        if (this.room.seats.length >= this.room.maxPlayers) {
+          ws.send(JSON.stringify({ type: "error", code: "room_full", message: "All player seats are full. Raise max seats or remove a bot first." } satisfies ServerRoomMessage));
+          return;
+        }
+        const specSocket = this.ctx.getWebSockets().find((sock) => {
+          const m = sock.deserializeAttachment() as SocketMeta | null;
+          return m?.userId === action.spectatorId && m.isSpectator;
+        });
+        const specMeta = specSocket?.deserializeAttachment() as SocketMeta | null;
+        if (!specMeta) {
+          ws.send(JSON.stringify({ type: "error", code: "not_found", message: "Spectator is no longer connected." } satisfies ServerRoomMessage));
+          return;
+        }
+        this.pendingSeatInvite = {
+          spectatorId: specMeta.userId,
+          spectatorName: specMeta.handle,
+          invitedByName: meta.handle,
+          expiresAtMs: now + 30_000,
+        };
+        await this.addSystemChat(`${meta.handle} invited spectator ${specMeta.handle} to take a seat.`);
+        await this.persist();
         this.broadcastState();
         return;
       }
