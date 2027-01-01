@@ -120,8 +120,12 @@
   let invitedIds = $state<Record<string, boolean>>({});
   let inviteError = $state<string | null>(null);
 
-  // Kicked / Banned / Idle-closed notice
-  let removedNotice = $state<{ kind: "kicked" | "banned" | "ready_timeout" | "idle_closed"; message: string } | null>(null);
+  // Kicked / Banned / Idle-closed / Host-closed notice
+  let removedNotice = $state<{
+    kind: "kicked" | "banned" | "ready_timeout" | "idle_closed" | "room_closed";
+    message: string;
+  } | null>(null);
+  let confirmCloseOpen = $state(false);
   let reconnectKey = $state(0);
 
   // Player Profile Preview popup (delegated to shared PlayerPreviewModal)
@@ -296,27 +300,37 @@
       path: `/ws/room/${code.toUpperCase()}`,
       onStatus: (s) => (wsStatus = s),
       onClose: (event) => {
-        if (event.code === 4001 || event.code === 4002 || event.code === 4003 || event.code === 4004) {
+        if (
+          event.code === 4001 ||
+          event.code === 4002 ||
+          event.code === 4003 ||
+          event.code === 4004 ||
+          event.code === 4005
+        ) {
           clearActiveRoom();
           if (!removedNotice) {
             removedNotice = {
               kind:
-                event.code === 4004
-                  ? "idle_closed"
-                  : event.code === 4002
-                    ? "banned"
-                    : event.code === 4003
-                      ? "ready_timeout"
-                      : "kicked",
+                event.code === 4005
+                  ? "room_closed"
+                  : event.code === 4004
+                    ? "idle_closed"
+                    : event.code === 4002
+                      ? "banned"
+                      : event.code === 4003
+                        ? "ready_timeout"
+                        : "kicked",
               message:
                 event.reason ||
-                (event.code === 4004
-                  ? "This room was closed after 15 minutes of inactivity."
-                  : event.code === 4002
-                    ? "You were banned from this room."
-                    : event.code === 4003
-                      ? "You were kicked for not readying up in time."
-                      : "You were kicked from this room."),
+                (event.code === 4005
+                  ? "This room was closed by the host."
+                  : event.code === 4004
+                    ? "This room was closed after 15 minutes of inactivity."
+                    : event.code === 4002
+                      ? "You were banned from this room."
+                      : event.code === 4003
+                        ? "You were kicked for not readying up in time."
+                        : "You were kicked from this room."),
             };
           }
           return false;
@@ -350,7 +364,8 @@
             msg.code === "kicked" ||
             msg.code === "banned" ||
             msg.code === "ready_timeout" ||
-            msg.code === "idle_closed"
+            msg.code === "idle_closed" ||
+            msg.code === "room_closed"
           ) {
             clearActiveRoom();
             removedNotice = { kind: msg.code, message: msg.message };
@@ -522,18 +537,20 @@
   <div class="mx-auto max-w-md px-4 py-16">
     <div class="retro-shadow space-y-4 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-6 text-center text-paper-ink">
       <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-loss">
-        {removedNotice.kind === "idle_closed"
-          ? "Room Closed (Idle)"
-          : removedNotice.kind === "banned"
-            ? "Banned from Room"
-            : removedNotice.kind === "ready_timeout"
-              ? "Not Ready in Time"
-              : "Kicked from Room"}
+        {removedNotice.kind === "room_closed"
+          ? "Room Closed by Host"
+          : removedNotice.kind === "idle_closed"
+            ? "Room Closed (Idle)"
+            : removedNotice.kind === "banned"
+              ? "Banned from Room"
+              : removedNotice.kind === "ready_timeout"
+                ? "Not Ready in Time"
+                : "Kicked from Room"}
       </div>
       <h1 class="font-display text-2xl font-bold">#{code.toUpperCase()}</h1>
       <p class="text-sm opacity-85">{removedNotice.message}</p>
       <div class="flex flex-wrap justify-center gap-2 pt-1">
-        {#if removedNotice.kind !== "banned" && removedNotice.kind !== "idle_closed"}
+        {#if removedNotice.kind !== "banned" && removedNotice.kind !== "idle_closed" && removedNotice.kind !== "room_closed"}
           <button
             type="button"
             class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-4 text-xs font-bold text-white"
@@ -868,6 +885,13 @@
                     >
                       ↻ Change setup
                     </button>
+                    <button
+                      type="button"
+                      class="min-h-10 rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 px-3.5 text-xs font-bold text-loss hover:bg-loss/20"
+                      onclick={() => (confirmCloseOpen = true)}
+                    >
+                      Close Room
+                    </button>
                   {/if}
                   <button
                     type="button"
@@ -1111,6 +1135,44 @@
         <span class="opacity-80">Independent project · Open source</span>
       </div>
     </footer>
+  </div>
+{/if}
+
+<!-- CLOSE / DISBAND ROOM CONFIRMATION MODAL -->
+{#if confirmCloseOpen && room && isHost}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) confirmCloseOpen = false;
+    }}
+  >
+    <div class="gm-card-enter retro-shadow w-full max-w-sm space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
+      <div class="font-mono text-[10px] font-extrabold uppercase tracking-widest text-loss">Host Control</div>
+      <h2 class="font-display text-xl font-bold leading-tight">Close Room #{room.code}?</h2>
+      <p class="text-xs leading-relaxed text-paper-ink/75">
+        This disbands the room immediately, removes it from the lobby list, and disconnects all players and spectators.
+      </p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="min-h-10 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-4 text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
+          onclick={() => (confirmCloseOpen = false)}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="min-h-10 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white hover:opacity-90"
+          onclick={() => {
+            confirmCloseOpen = false;
+            sendLobby({ kind: "close_room" });
+          }}
+        >
+          Disband Room
+        </button>
+      </div>
+    </div>
   </div>
 {/if}
 

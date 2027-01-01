@@ -171,6 +171,7 @@ export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("ready_confirm") }),
   z.object({ kind: z.literal("cancel_ready_check") }),
   z.object({ kind: z.literal("leave_room") }),
+  z.object({ kind: z.literal("close_room") }),
   z.object({ kind: z.literal("rematch") }),
 ]);
 

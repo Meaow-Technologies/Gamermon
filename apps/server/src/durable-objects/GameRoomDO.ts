@@ -929,6 +929,49 @@ export class GameRoomDO extends DurableObject<Env> {
         return;
       }
 
+      if (action.kind === "close_room") {
+        if (meta.userId !== this.room.hostId) {
+          ws.send(
+            JSON.stringify({
+              type: "error",
+              code: "forbidden",
+              message: "Only the host can close the room.",
+            } satisfies ServerRoomMessage),
+          );
+          return;
+        }
+        const activeUserIds = [
+          ...new Set(
+            this.ctx
+              .getWebSockets()
+              .map((sock) => (sock.deserializeAttachment() as SocketMeta | null)?.userId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        this.room.status = "ended";
+        this.room.seats = [];
+        this.room.readyCheck = null;
+        this.room.startingUntilMs = null;
+        this.room.updatingUntilMs = null;
+        this.room.idleCloseAtMs = null;
+        this.pendingSeatInvite = null;
+        this.idleWarned = false;
+        await this.addSystemChat("Room was closed by the host.");
+        await this.persist();
+        await this.syncDirectory();
+        await this.ctx.storage.deleteAlarm();
+        this.broadcastState();
+        for (const uid of activeUserIds) {
+          this.disconnectUserSockets(
+            uid,
+            4005,
+            "This room was closed by the host.",
+            "room_closed",
+          );
+        }
+        return;
+      }
+
       if (action.kind === "ready_confirm" && this.room.status === "lobby" && this.room.readyCheck) {
         const isSeated = this.room.seats.some((s) => s.id === meta.userId && !s.isBot);
         if (!isSeated) return;

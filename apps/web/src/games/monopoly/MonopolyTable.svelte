@@ -100,6 +100,7 @@
   let mobileToolsOpen = $state(false);
   let mobileSpectatorsOpen = $state(false);
   let settingsOpen = $state(false);
+  let confirmCloseRoomArmed = $state(false);
   let playerMenuTarget = $state<{
     id: string;
     name: string;
@@ -678,7 +679,10 @@
     type="button"
     aria-label="Game menu and settings"
     class="retro-shadow flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border-2 border-line-strong bg-surface/98 text-foreground transition-colors hover:bg-surface-2"
-    onclick={() => (settingsOpen = !settingsOpen)}
+    onclick={() => {
+      settingsOpen = !settingsOpen;
+      confirmCloseRoomArmed = false;
+    }}
   >
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="3" />
@@ -779,6 +783,24 @@
         </button>
       {/if}
 
+      {#if isHost}
+        <button
+          type="button"
+          class="min-h-9 w-full rounded border-2 border-loss font-bold transition-colors {confirmCloseRoomArmed ? 'bg-loss text-white' : 'bg-loss/10 text-loss hover:bg-loss/20'}"
+          onclick={() => {
+            if (!confirmCloseRoomArmed) {
+              confirmCloseRoomArmed = true;
+              return;
+            }
+            confirmCloseRoomArmed = false;
+            settingsOpen = false;
+            onLobbyAction({ kind: "close_room" });
+          }}
+        >
+          {confirmCloseRoomArmed ? "Confirm Disband Room" : "Close / Disband Room"}
+        </button>
+      {/if}
+
       <div class="grid grid-cols-2 gap-1.5 border-t border-paper-rule pt-2">
         <button type="button" class="min-h-9 rounded border border-paper-rule bg-white/70 font-bold" onclick={() => navigate("/games/monopoly")}>
           ← Lobby
@@ -852,7 +874,10 @@
       type="button"
       aria-label="Game menu and settings"
       class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line-strong bg-surface text-foreground active:scale-95"
-      onclick={() => (settingsOpen = !settingsOpen)}
+      onclick={() => {
+      settingsOpen = !settingsOpen;
+      confirmCloseRoomArmed = false;
+    }}
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="3" />
