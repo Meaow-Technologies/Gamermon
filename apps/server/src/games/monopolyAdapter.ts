@@ -15,6 +15,7 @@ import {
   endTurn,
   getActiveElapsedMs,
   getActivePlayers,
+  getCompany,
   getCurrentPlayer,
   getMortgageableProperties,
   getNetWorth,
@@ -24,11 +25,13 @@ import {
   handleTimeout,
   isSalaryActive,
   mortgageProperty,
+  ownsFullGroup,
   passAuction,
   payDebt,
   payJailFine,
   placeAuctionBid,
   playCasino,
+  PROPERTY_GROUPS,
   proposeTrade,
   redactAuctionState,
   redactSealedAuctionState,
@@ -101,7 +104,20 @@ function getSellablePositions(state: GameState, playerId: string): number[] {
     (state.phase.kind === "pre_roll" || state.phase.kind === "jail_turn" || state.phase.kind === "post_roll");
   if (!allowedInDebt && !allowedOwnTurn) return [];
   return Object.values(state.properties)
-    .filter((p) => p.ownerId === playerId && p.buildingLevel > 0)
+    .filter((p) => {
+      if (p.ownerId !== playerId || p.buildingLevel <= 0) return false;
+      const space = getCompany(p.position);
+      if (space.buildCost === null) return false;
+      const fullOwned = ownsFullGroup(state.properties, playerId, space.group);
+      if (state.rules.buildEvenly && (state.rules.requireFullSetToBuild || fullOwned)) {
+        const groupLevels = PROPERTY_GROUPS[space.group].positions
+          .filter((pos) => state.properties[pos]?.ownerId === playerId)
+          .map((pos) => state.properties[pos]!.buildingLevel);
+        const maxLevel = Math.max(...groupLevels);
+        if (p.buildingLevel < maxLevel) return false;
+      }
+      return true;
+    })
     .map((p) => p.position)
     .sort((a, b) => a - b);
 }

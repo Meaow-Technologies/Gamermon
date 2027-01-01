@@ -295,7 +295,7 @@
   const shouldShowPhaseCard = $derived.by(() => {
     if (gs.paused) return true;
     const ph = gs.phase;
-    if (ph.kind === "game_over" || ph.kind === "auction" || ph.kind === "sealed_auction") return true;
+    if (ph.kind === "game_over" || ph.kind === "auction" || ph.kind === "sealed_auction" || ph.kind === "debt") return true;
     if (isSpectator) return false;
     switch (ph.kind) {
       case "reroll_decision":
@@ -305,12 +305,21 @@
       case "speed_bus_choice":
       case "speed_triple_choice":
         return ph.playerId === viewerId;
-      case "debt":
-        return ph.debtorId === viewerId;
       default:
         return projected.currentPlayerId === viewerId;
     }
   });
+
+  const myDebtInfo = $derived(
+    !isSpectator && gs.phase.kind === "debt" && gs.phase.debtorId === viewerId
+      ? {
+          amountOwed: gs.phase.amountOwed,
+          cash: me?.cash ?? 0,
+          reason: gs.phase.reason,
+          leftMs: gs.phase.deadlineMs ? Math.max(0, gs.phase.deadlineMs - nowMs) : 0,
+        }
+      : null,
+  );
 
   // Auto-open the Trade window directly to the recipient whenever a new incoming offer arrives!
   $effect(() => {
@@ -1214,6 +1223,7 @@
                       sellablePositions={projected.eligibility.sellablePositions}
                       mortgageablePositions={projected.eligibility.mortgageablePositions}
                       unmortgageablePositions={projected.eligibility.unmortgageablePositions}
+                      debt={myDebtInfo}
                       {onAction}
                       onClose={closeOverlay}
                     />
@@ -1671,6 +1681,7 @@
             sellablePositions={projected.eligibility.sellablePositions}
             mortgageablePositions={projected.eligibility.mortgageablePositions}
             unmortgageablePositions={projected.eligibility.unmortgageablePositions}
+            debt={myDebtInfo}
             {onAction}
             onClose={closeOverlay}
           />
@@ -2048,8 +2059,10 @@
             ? "⚡ Keep or Reroll!"
             : !isSpectator && gs.phase.kind === "mystery_choice" && gs.phase.playerId === viewerId
               ? "? Pick Mystery Target"
-              : !isSpectator && gs.phase.kind === "debt" && gs.phase.debtorId === viewerId
-                ? "Resolve Debt"
+              : gs.phase.kind === "debt"
+                ? !isSpectator && gs.phase.debtorId === viewerId
+                  ? "Resolve Debt"
+                  : `${gs.players.find((p) => p.id === (gs.phase.kind === "debt" ? gs.phase.debtorId : ""))?.name ?? "Player"} is in debt…`
                 : isMyTurn
                   ? "Turn Options"
                   : `${gs.players[gs.currentPlayerIndex]?.name ?? "Opponent"}'s turn…`}

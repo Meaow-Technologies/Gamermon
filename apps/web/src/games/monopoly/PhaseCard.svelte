@@ -778,6 +778,18 @@
       <div class="font-mono text-[10px] font-extrabold uppercase tracking-widest text-loss">
         Debt Due · {fmtClock(debtView.leftMs)}
       </div>
+      <!-- Animated crying sticker during debt crisis (visible to everyone!) -->
+      <div class="relative mx-auto w-32 overflow-hidden rounded-[8px] border-2 border-loss bg-[#120b0c] shadow-md sm:w-36">
+        <div class="aspect-[4/3] w-full overflow-hidden">
+          <img
+            src="/memes/bankrupt-sob.jpg"
+            alt="Crying over debt"
+            class="gm-debt-sob h-full w-full object-cover object-center"
+          />
+        </div>
+        <span class="gm-debt-tear pointer-events-none absolute left-3 top-1 text-base" aria-hidden="true">💧</span>
+        <span class="gm-debt-tear gm-debt-tear-2 pointer-events-none absolute right-3 top-1 text-base" aria-hidden="true">💧</span>
+      </div>
       <h3 class="font-display text-2xl font-bold tabular-nums">{fmtCash(debtView.phase.amountOwed)}</h3>
       <p class="text-xs opacity-80">{debtView.phase.reason}</p>
       {#if debtView.isDebtor}
@@ -785,10 +797,14 @@
           <button type="button" disabled={debtView.debtorCash < debtView.phase.amountOwed} class="min-h-11 rounded border-2 border-paper-ink bg-gain px-4 text-sm font-bold text-white disabled:opacity-40" onclick={() => onAction({ kind: "pay_debt" })}>
             Pay Debt
           </button>
-          <button type="button" class="min-h-11 rounded border-2 border-paper-ink bg-amber-300 px-3 text-xs font-bold" onclick={() => onOpenManage("sell")}>
+          <button type="button" class="min-h-11 rounded border-2 border-paper-ink bg-black px-3.5 text-xs font-bold text-white" onclick={() => onOpenManage("sell")}>
             Sell / Mortgage
           </button>
         </div>
+      {:else}
+        <p class="font-mono text-[11px] font-bold text-loss">
+          {gs.players.find((p) => p.id === debtView.phase.debtorId)?.name ?? "Player"} is scrambling to raise cash…
+        </p>
       {/if}
     </div>
   {:else}
@@ -860,5 +876,26 @@
     box-shadow: inset 0 0 0 2px #a855f7, 0 0 14px rgba(192, 132, 252, 0.6);
     animation: gmGlowPulse 1.6s ease-in-out infinite;
     will-change: opacity;
+  }
+  @keyframes gmDebtSob {
+    0%, 100% { transform: scale(1) rotate(0deg); }
+    25% { transform: scale(1.03) rotate(-1.5deg); }
+    75% { transform: scale(1.02) rotate(1.5deg); }
+  }
+  .gm-debt-sob {
+    animation: gmDebtSob 0.85s ease-in-out infinite;
+    will-change: transform;
+  }
+  @keyframes gmDebtTear {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.7); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(0, 56px, 0) scale(1); }
+  }
+  .gm-debt-tear {
+    animation: gmDebtTear 1.1s ease-in infinite;
+    will-change: transform, opacity;
+  }
+  .gm-debt-tear-2 {
+    animation-delay: 0.45s;
   }
 </style>
