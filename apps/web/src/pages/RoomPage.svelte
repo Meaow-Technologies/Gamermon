@@ -77,6 +77,7 @@
   let errorMsg = $state<string | null>(null);
   let copied = $state(false);
   let chatInput = $state("");
+  let lobbyChatEl = $state<HTMLDivElement | null>(null);
   let botDiff = $state<"easy" | "normal" | "hard">("normal");
   let clientSeq = 1;
   let clockOffsetMs = $state(0);
@@ -137,6 +138,16 @@
   let previewGlyph = $state("?");
   let previewRole = $state("");
   let friendBusy = $state(false);
+
+  // Auto-scroll waiting room chat so new messages push older ones up cleanly
+  $effect(() => {
+    const count = chat.length;
+    if (count >= 0 && lobbyChatEl) {
+      queueMicrotask(() => {
+        if (lobbyChatEl) lobbyChatEl.scrollTop = lobbyChatEl.scrollHeight;
+      });
+    }
+  });
 
   // Live ticker for 20s Ready Check & 3.4s Starting Game loading bar
   let lobbyNowMs = $state(Date.now());
@@ -793,11 +804,11 @@
 
         <!-- ROOM CHAT -->
         <aside class="lg:col-span-4">
-          <div class="flex h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface lg:h-full lg:min-h-[24rem]">
-            <div class="border-b border-line bg-surface-2/80 px-4 py-2.5 font-display text-base font-bold">
+          <div class="flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface lg:h-[30rem] lg:max-h-[30rem]">
+            <div class="shrink-0 border-b border-line bg-surface-2/80 px-4 py-2.5 font-display text-base font-bold">
               Room Chat
             </div>
-            <div class="flex-1 space-y-2 overflow-y-auto px-3.5 py-3 text-xs">
+            <div bind:this={lobbyChatEl} class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3.5 py-3 text-xs">
               {#if chat.length === 0}
                 <div class="text-muted">Say hi while waiting for players…</div>
               {:else}
@@ -811,7 +822,7 @@
                 {/each}
               {/if}
             </div>
-            <form class="flex gap-2 border-t border-line p-2.5" onsubmit={sendChat}>
+            <form class="flex shrink-0 gap-2 border-t border-line p-2.5" onsubmit={sendChat}>
               <input
                 type="text"
                 maxlength="300"
