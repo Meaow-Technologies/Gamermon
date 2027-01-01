@@ -114,8 +114,8 @@
     ? 'gm-board-shake'
     : ''}"
 >
-  <!-- Authentic Monopoly Proportions: 1.48fr tall/wide outer property cards around a 9x9 cavity -->
-  <div class="grid aspect-square w-full grid-cols-[1.48fr_repeat(9,minmax(0,1fr))_1.48fr] grid-rows-[1.48fr_repeat(9,minmax(0,1fr))_1.48fr] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
+  <!-- Slightly deeper outer property ring (1.62fr) gives bigger price strips & crystal-clear mobile legibility! -->
+  <div class="grid aspect-square w-full grid-cols-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] grid-rows-[1.62fr_repeat(9,minmax(0,1fr))_1.62fr] gap-[1.5px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[1.5px] sm:gap-[2px] sm:p-[2px]">
     {#each tiles as tile (tile.space.position)}
       <button
         type="button"
@@ -136,19 +136,19 @@
         title="{tile.space.name}{tile.space.kind === 'company' ? ` — ${fmtCash(tile.space.price)}` : ''}"
         onclick={() => onTileClick(tile.space.position)}
       >
-        <!-- Outer Color Price Band (clean tab matching real Monopoly proportions) -->
+        <!-- Outer Color Price Band (bigger 27% glossy tab with shining crisp price/rent text!) -->
         {#if tile.space.kind === "company"}
           <div
-            class="absolute flex items-center justify-center font-mono font-black leading-none tabular-nums {tile.bandTextDark
-              ? 'text-slate-950'
-              : 'text-white'} {tile.coords.edge === 'top'
-              ? 'inset-x-0 top-0 h-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
+            class="gm-band-gloss absolute flex items-center justify-center font-mono font-black leading-none tabular-nums {tile.bandTextDark
+              ? 'gm-band-shine-dark text-slate-950'
+              : 'gm-band-shine text-white'} {tile.coords.edge === 'top'
+              ? 'inset-x-0 top-0 h-[27%] text-[6.25px] tracking-[-0.025em] sm:text-[9px] lg:text-[10.5px]'
               : tile.coords.edge === 'bottom'
-                ? 'inset-x-0 bottom-0 h-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
+                ? 'inset-x-0 bottom-0 h-[27%] text-[6.25px] tracking-[-0.025em] sm:text-[9px] lg:text-[10.5px]'
                 : tile.coords.edge === 'left'
-                  ? 'inset-y-0 left-0 w-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'
-                  : 'inset-y-0 right-0 w-[23%] text-[5.5px] tracking-tight sm:text-[8px] lg:text-[10px]'}"
-            style="background: var(--sector-{tile.space.group});"
+                  ? 'inset-y-0 left-0 w-[27%] text-[6.25px] tracking-[-0.025em] sm:text-[9px] lg:text-[10.5px]'
+                  : 'inset-y-0 right-0 w-[27%] text-[6.25px] tracking-[-0.025em] sm:text-[9px] lg:text-[10.5px]'}"
+            style="background-color: var(--sector-{tile.space.group});"
           >
             <span
               class="whitespace-nowrap {tile.coords.edge === 'left'
@@ -167,12 +167,12 @@
               <div
                 class="gm-level-badge-pop pointer-events-none absolute z-10 flex items-center justify-center gap-[1px] {tile.coords.edge ===
                 'top'
-                  ? 'inset-x-0 top-[23%] -translate-y-1/2 flex-row'
+                  ? 'inset-x-0 top-[27%] -translate-y-1/2 flex-row'
                   : tile.coords.edge === 'bottom'
-                    ? 'inset-x-0 bottom-[23%] translate-y-1/2 flex-row'
+                    ? 'inset-x-0 bottom-[27%] translate-y-1/2 flex-row'
                     : tile.coords.edge === 'left'
-                      ? 'inset-y-0 left-[23%] -translate-x-1/2 flex-col'
-                      : 'inset-y-0 right-[23%] translate-x-1/2 flex-col'}"
+                      ? 'inset-y-0 left-[27%] -translate-x-1/2 flex-col'
+                      : 'inset-y-0 right-[27%] translate-x-1/2 flex-col'}"
               >
                 {#if tile.prop.buildingLevel === 5}
                   <span
@@ -200,18 +200,18 @@
         <div
           class="absolute flex items-center justify-center overflow-hidden {tile.space.kind === 'company'
             ? tile.coords.edge === 'top'
-              ? 'inset-x-0 bottom-0 top-[23%] p-[3px] sm:p-[5px]'
+              ? 'inset-x-0 bottom-0 top-[27%] p-[2.5px] sm:p-[4px]'
               : tile.coords.edge === 'bottom'
-                ? 'inset-x-0 bottom-[23%] top-0 p-[3px] sm:p-[5px]'
+                ? 'inset-x-0 bottom-[27%] top-0 p-[2.5px] sm:p-[4px]'
                 : tile.coords.edge === 'left'
-                  ? 'inset-y-0 left-[23%] right-0 p-[3px] sm:p-[5px]'
-                  : 'inset-y-0 left-0 right-[23%] p-[3px] sm:p-[5px]'
+                  ? 'inset-y-0 left-[27%] right-0 p-[2.5px] sm:p-[4px]'
+                  : 'inset-y-0 left-0 right-[27%] p-[2.5px] sm:p-[4px]'
             : 'inset-0 p-[2px] sm:p-[4px]'}"
         >
           {#if tile.space.kind === "company"}
             <div
               class="flex min-h-0 min-w-0 items-center justify-center overflow-hidden {tile.rotateLogo
-                ? 'h-[72%] w-[94%] -rotate-90'
+                ? 'h-[68%] w-[90%] -rotate-90'
                 : 'h-full w-full'}"
             >
               <CompanyEmblem space={tile.space} />
