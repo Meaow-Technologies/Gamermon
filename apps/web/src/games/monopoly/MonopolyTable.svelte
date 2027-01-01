@@ -565,6 +565,32 @@
     mobileSheetOpen = false;
   }
 
+  // Click anywhere outside desktop in-table popups (Deed, Properties, Build/Sell, Mortgage, Rules, Log, Surrender, Sandbox)
+  // or press Escape to close them cleanly. Board tiles & right-rail buttons manage their own toggle/switch.
+  $effect(() => {
+    const hasOpenPopup = overlay.kind !== "none" && overlay.kind !== "trade";
+    if (!hasOpenPopup) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      if (settingsOpen || playerMenuTarget || previewTarget) return;
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-gm-popup]") || target.closest("[data-gm-keep-popup]")) return;
+      closeOverlay();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (settingsOpen || playerMenuTarget || previewTarget) return;
+      closeOverlay();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  });
+
   function openOverlay(next: CenterOverlay): void {
     const same = overlay.kind === next.kind && next.kind !== "deed" && next.kind !== "manage";
     if (same && mobileSheetOpen) {
@@ -1200,7 +1226,10 @@
             <!-- Edge-Anchored DeedCard (opens RIGHT NEXT to the clicked property tile!) -->
             {#if overlay.kind === "deed"}
               {#key `deed-${overlay.position}`}
-                <div class="gm-card-enter pointer-events-auto absolute z-30 flex max-h-[calc(100%-0.75rem)] w-[17.25rem] max-w-[calc(100%-0.75rem)] {deedAnchorClass}">
+                <div
+                  data-gm-popup="true"
+                  class="gm-card-enter pointer-events-auto absolute z-30 flex max-h-[calc(100%-0.75rem)] w-[17.25rem] max-w-[calc(100%-0.75rem)] {deedAnchorClass}"
+                >
                   <DeedCard
                     space={getSpaceByPos(overlay.position)}
                     properties={gs.properties}
@@ -1223,7 +1252,7 @@
               <!-- Compact Centered Utility Popups (leave unified feed visible around them!) -->
               <div class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-2.5">
                 {#if overlay.kind === "properties"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
+                  <div data-gm-popup="true" class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <PropertiesPanel
                       {viewerId}
                       properties={gs.properties}
@@ -1232,7 +1261,7 @@
                     />
                   </div>
                 {:else if overlay.kind === "manage"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
+                  <div data-gm-popup="true" class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <ManagePanel
                       initialTab={overlay.tab}
                       {viewerId}
@@ -1248,7 +1277,7 @@
                     />
                   </div>
                 {:else if overlay.kind === "surrender"}
-                  <div class="gm-card-enter pointer-events-auto flex w-full max-w-sm flex-col items-center justify-center gap-3 rounded-[6px] border-2 border-loss bg-paper p-5 text-center text-paper-ink shadow-2xl">
+                  <div data-gm-popup="true" class="gm-card-enter pointer-events-auto flex w-full max-w-sm flex-col items-center justify-center gap-3 rounded-[6px] border-2 border-loss bg-paper p-5 text-center text-paper-ink shadow-2xl">
                     <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
                     <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
                     <div class="flex gap-2">
@@ -1257,11 +1286,12 @@
                     </div>
                   </div>
                 {:else if overlay.kind === "rules"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
+                  <div data-gm-popup="true" class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28rem] flex-col">
                     <RulesPanel rules={gs.rules} onClose={closeOverlay} />
                   </div>
                 {:else if overlay.kind === "log"}
                   <div
+                    data-gm-popup="true"
                     class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
                     style="box-shadow: 0 0 28px -8px rgba(56,189,248,0.28), 0 18px 36px rgba(0,0,0,0.42);"
                   >
@@ -1277,6 +1307,7 @@
                   </div>
                 {:else if overlay.kind === "sandbox" && room.isDevSandbox}
                   <div
+                    data-gm-popup="true"
                     class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[27.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-loss bg-paper text-paper-ink shadow-2xl"
                   >
                     <div class="flex items-center justify-between border-b-2 border-paper-rule px-3 py-2">
@@ -1519,7 +1550,7 @@
   </div>
 
   <!-- RIGHT ACTION RAIL (Desktop): Equal width with left rail for dead-center board! -->
-  <aside class="hidden w-52 shrink-0 flex-col gap-2 lg:flex xl:w-56">
+  <aside data-gm-keep-popup="true" class="hidden w-52 shrink-0 flex-col gap-2 lg:flex xl:w-56">
     <button
       type="button"
       class="flex min-h-12 w-full items-center justify-between rounded-[var(--radius-control)] border-2 px-3.5 text-sm font-bold transition-colors {overlay.kind === 'properties'

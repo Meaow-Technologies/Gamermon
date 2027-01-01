@@ -71,7 +71,13 @@
   );
 </script>
 
-<div class="gm-backdrop-in fixed inset-0 z-[60] flex items-end justify-center bg-black/78 p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4">
+<div
+  class="gm-backdrop-in fixed inset-0 z-[60] flex items-end justify-center bg-black/78 p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
+  role="presentation"
+  onclick={(e) => {
+    if (onClose && e.target === e.currentTarget) onClose();
+  }}
+>
   <div class="gm-card-enter retro-shadow flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
     <!-- Celebratory Header -->
     <div class="relative shrink-0 border-b-2 border-paper-ink px-5 py-4 text-center {didIWin ? 'bg-amber-300' : 'bg-paper-rule/45'}">

@@ -188,6 +188,7 @@
     {#each tiles as tile (tile.space.position)}
       <button
         type="button"
+        data-gm-keep-popup="true"
         style="grid-row: {tile.coords.row}; grid-column: {tile.coords.col}; {tile.ownerToken
           ? `box-shadow: inset 0 0 0 2.5px ${tile.ownerToken.color}; background: color-mix(in srgb, ${tile.ownerToken.color} 11%, var(--tile-bg));`
           : ''}"
