@@ -490,3 +490,60 @@ export function applyMonopolySandboxCommand(
     }
   }
 }
+
+const TARGET_REROLL_DECISION_SECONDS = 10.5;
+
+/**
+ * Idempotent live-state migrations applied when a Durable Object wakes up after a deploy.
+ * Add any future backwards-compatible rule/shape updates here so ongoing games pick them
+ * up seamlessly without resetting progress.
+ */
+export function migrateMonopolyLiveState(
+  state: GameState,
+  nowMs: number,
+): { changed: boolean; notes: string[] } {
+  const notes: string[] = [];
+  let changed = false;
+
+  // Bump old 5s/6s rerollDecisionSeconds to 10.5s (~7s visible after 3.4–3.5s dice reveal).
+  if (state.rules.rerollDecisionSeconds < TARGET_REROLL_DECISION_SECONDS) {
+    const prevSec = state.rules.rerollDecisionSeconds;
+    const extraMs = Math.round((TARGET_REROLL_DECISION_SECONDS - prevSec) * 1000);
+    state.rules.rerollDecisionSeconds = TARGET_REROLL_DECISION_SECONDS;
+    if (state.phase.kind === "reroll_decision" && state.phase.deadlineMs > nowMs - 2000) {
+      state.phase.deadlineMs += extraMs;
+    }
+    notes.push("reroll timer upgraded to ~7s");
+    changed = true;
+  }
+
+  return { changed, notes };
+}
+
+/** Shifts active match clocks forward so nobody loses time during a brief live-update pause. */
+export function shiftMonopolyTimers(state: GameState, deltaMs: number): void {
+  if (deltaMs <= 0 || state.phase.kind === "game_over") return;
+  if (state.paused) return;
+
+  state.clockStartedAtMs += deltaMs;
+  if (state.turnTimerSuspendedAtMs === null) {
+    state.turnStartedAtMs += deltaMs;
+  } else {
+    state.turnTimerSuspendedAtMs += deltaMs;
+  }
+
+  if (state.pauseVote) {
+    state.pauseVote.startedAtMs += deltaMs;
+    state.pauseVote.deadlineMs += deltaMs;
+  }
+
+  if (
+    state.phase.kind === "auction" ||
+    state.phase.kind === "sealed_auction" ||
+    state.phase.kind === "debt"
+  ) {
+    if (state.phase.deadlineMs !== null) state.phase.deadlineMs += deltaMs;
+  } else if (state.phase.kind === "reroll_decision") {
+    state.phase.deadlineMs += deltaMs;
+  }
+}

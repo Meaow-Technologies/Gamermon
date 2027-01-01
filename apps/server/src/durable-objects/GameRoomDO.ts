@@ -11,7 +11,12 @@ import {
   type ServerRoomMessage,
 } from "@gamermon/shared";
 import type { Env } from "../index.js";
-import { applyMonopolySandboxCommand, monopolyAdapter } from "../games/monopolyAdapter.js";
+import {
+  applyMonopolySandboxCommand,
+  migrateMonopolyLiveState,
+  monopolyAdapter,
+  shiftMonopolyTimers,
+} from "../games/monopolyAdapter.js";
 import type { MonopolyMatchDelta } from "../stats/achievements.js";
 import { buildMatchXpBreakdown, finalizeMonopolyMatchWithReport } from "../stats/store.js";
 
@@ -19,6 +24,26 @@ const MAX_CHAT_HISTORY = 80;
 const MAX_EVENT_HISTORY = 80;
 const IDLE_CLOSE_MS = 15 * 60 * 1000; // 15 minutes
 const IDLE_WARN_BEFORE_MS = 3 * 60 * 1000; // Warn when 3 minutes remain
+const LIVE_UPDATE_PAUSE_MS = 5000; // Brief pause on deploy so ongoing games sync cleanly
+
+/** Module-level cache (resets automatically on every new Worker isolate / deploy). */
+let cachedAssetBuildId: string | null = null;
+
+async function readAssetBuildId(assets: Fetcher): Promise<string | null> {
+  if (cachedAssetBuildId) return cachedAssetBuildId;
+  try {
+    const res = await assets.fetch("https://assets.local/version.json");
+    if (!res.ok) return null;
+    const data = (await res.json()) as { buildId?: unknown };
+    if (typeof data.buildId === "string" && data.buildId.trim() !== "") {
+      cachedAssetBuildId = data.buildId.trim();
+      return cachedAssetBuildId;
+    }
+  } catch {
+    // Missing in local dev without static dist — safely fall back to version metadata / "dev".
+  }
+  return null;
+}
 
 interface SocketMeta {
   userId: string;
@@ -65,6 +90,8 @@ export class GameRoomDO extends DurableObject<Env> {
   private originalHostId: string | null = null;
   private lastActivityMs = 0;
   private idleWarned = false;
+  private deployVersion = "";
+  private clientBuildId = "dev";
   private pendingSeatInvite: {
     spectatorId: string;
     spectatorName: string;
@@ -114,6 +141,20 @@ export class GameRoomDO extends DurableObject<Env> {
     };
   }
 
+  private async refreshDeployMeta(): Promise<{ deployKey: string; clientBuildId: string; isRealDeploy: boolean }> {
+    const assetBuildId = await readAssetBuildId(this.env.ASSETS);
+    const cfVersionId = this.env.CF_VERSION_METADATA?.id?.trim() ?? "";
+    const clientBuildId = assetBuildId || cfVersionId || "dev";
+    const isRealDeploy = Boolean(cfVersionId) || Boolean(assetBuildId && assetBuildId !== "dev");
+    const deployKey = isRealDeploy ? `${cfVersionId}:${assetBuildId ?? ""}` : "dev";
+    this.clientBuildId = clientBuildId;
+    return { deployKey, clientBuildId, isRealDeploy };
+  }
+
+  private isUpdating(nowMs: number): boolean {
+    return Boolean(this.room?.updatingUntilMs && nowMs < this.room.updatingUntilMs);
+  }
+
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
     this.room = (await this.ctx.storage.get<RoomState>("room")) ?? null;
@@ -133,8 +174,72 @@ export class GameRoomDO extends DurableObject<Env> {
     this.lastActivityMs =
       (await this.ctx.storage.get<number>("lastActivityMs")) ?? this.room?.createdAtMs ?? Date.now();
     this.idleWarned = (await this.ctx.storage.get<boolean>("idleWarned")) ?? false;
+    this.deployVersion = (await this.ctx.storage.get<string>("deployVersion")) ?? "";
     this.pendingSeatInvite = (await this.ctx.storage.get<typeof this.pendingSeatInvite>("pendingSeatInvite")) ?? null;
+
+    const { deployKey, isRealDeploy } = await this.refreshDeployMeta();
     this.loaded = true;
+
+    if (!this.room || this.room.status === "ended") return;
+
+    const now = Date.now();
+    let needsPersist = false;
+    let shouldBroadcast = false;
+
+    // 1. Run idempotent live-state migrations on active games so ongoing matches adopt fixes seamlessly.
+    const migration =
+      this.room.status === "playing" && this.gameState
+        ? migrateMonopolyLiveState(this.gameState, now)
+        : { changed: false, notes: [] as string[] };
+    if (migration.changed) needsPersist = true;
+
+    // 2. Detect a newly deployed Worker or frontend bundle and safely sync active games with a 5s pause.
+    const versionChanged = isRealDeploy && this.deployVersion !== "" && this.deployVersion !== deployKey;
+    const shouldPauseForUpdate =
+      this.room.status === "playing" &&
+      this.gameState !== null &&
+      !this.isUpdating(now) &&
+      (migration.changed || versionChanged);
+
+    if (shouldPauseForUpdate) {
+      this.room.updatingUntilMs = now + LIVE_UPDATE_PAUSE_MS;
+      shiftMonopolyTimers(this.gameState!, LIVE_UPDATE_PAUSE_MS);
+      this.lastActivityMs += LIVE_UPDATE_PAUSE_MS;
+      if (this.room.idleCloseAtMs) {
+        this.room.idleCloseAtMs += LIVE_UPDATE_PAUSE_MS;
+      }
+      const noteText =
+        migration.notes.length > 0 ? ` (${migration.notes.join(", ")})` : "";
+      this.chat = [
+        ...this.chat.slice(-(MAX_CHAT_HISTORY - 1)),
+        {
+          id: crypto.randomUUID(),
+          senderId: "system",
+          senderName: "System",
+          text: `Live update applied${noteText} — game paused for 5 seconds so everyone syncs safely.`,
+          timestampMs: now,
+          system: true,
+        },
+      ];
+      needsPersist = true;
+      shouldBroadcast = true;
+    } else if (versionChanged) {
+      // Lobbies don't freeze — just push the new buildId so waiting browsers refresh silently.
+      shouldBroadcast = true;
+    }
+
+    if (this.deployVersion !== deployKey && (isRealDeploy || migration.changed)) {
+      this.deployVersion = deployKey;
+      needsPersist = true;
+    }
+
+    if (needsPersist) {
+      await this.persist();
+      await this.scheduleNextAlarm(now);
+    }
+    if (shouldBroadcast) {
+      this.broadcastState();
+    }
   }
 
   private async persist(): Promise<void> {
@@ -155,6 +260,7 @@ export class GameRoomDO extends DurableObject<Env> {
       originalHostId: this.originalHostId,
       lastActivityMs: this.lastActivityMs,
       idleWarned: this.idleWarned,
+      deployVersion: this.deployVersion,
       pendingSeatInvite: this.pendingSeatInvite,
     });
   }
@@ -320,6 +426,11 @@ export class GameRoomDO extends DurableObject<Env> {
       await this.ctx.storage.deleteAlarm();
       return;
     }
+    // During a 5-second live-update pause, wake exactly when the pause finishes so no game timers fire early.
+    if (this.room.updatingUntilMs && this.room.updatingUntilMs > nowMs) {
+      await this.ctx.storage.setAlarm(Math.max(nowMs + 150, this.room.updatingUntilMs));
+      return;
+    }
     const candidates: number[] = [];
 
     // Idle warning (12m) or idle close (15m) alarm
@@ -409,6 +520,7 @@ export class GameRoomDO extends DurableObject<Env> {
       events: safeEvents,
       chat: this.chat.slice(-MAX_CHAT_HISTORY),
       matchReport: this.matchReport,
+      buildId: this.clientBuildId,
     };
   }
 
@@ -456,6 +568,7 @@ export class GameRoomDO extends DurableObject<Env> {
             room: this.projectRoomForViewer(meta.userId),
             view,
             matchReport: this.matchReport,
+            buildId: this.clientBuildId,
           }
         : this.buildSnapshotFor(meta.userId, meta.isSpectator, now);
       try {
@@ -578,6 +691,8 @@ export class GameRoomDO extends DurableObject<Env> {
       this.fastTimers = Boolean(payload.fastTimers);
       this.originalHostId = payload.hostId;
       this.bannedIds = [];
+      const { deployKey } = await this.refreshDeployMeta();
+      this.deployVersion = deployKey;
       this.room = {
         code: payload.code,
         gameId: cfg.gameId,
@@ -598,6 +713,7 @@ export class GameRoomDO extends DurableObject<Env> {
         spectatorCount: 0,
         spectators: [],
         idleCloseAtMs: null,
+        updatingUntilMs: null,
         createdAtMs: Date.now(),
       };
       this.touchActivity(this.room.createdAtMs);
@@ -1203,6 +1319,10 @@ export class GameRoomDO extends DurableObject<Env> {
         ws.send(JSON.stringify({ type: "error", code: "forbidden", message: "Not available." } satisfies ServerRoomMessage));
         return;
       }
+      if (this.isUpdating(now)) {
+        ws.send(JSON.stringify({ type: "error", code: "live_updating", message: "Applying live update — resuming in a moment…" } satisfies ServerRoomMessage));
+        return;
+      }
       const rng = await this.createTableEntropyRng(now, meta.userId);
       const outcome = applyMonopolySandboxCommand(this.gameState, env.command, now, rng);
       if (!outcome.ok) {
@@ -1229,6 +1349,10 @@ export class GameRoomDO extends DurableObject<Env> {
       }
       if (!this.gameState || this.room.status !== "playing") {
         ws.send(JSON.stringify({ type: "error", code: "not_playing", message: "Game is not active." } satisfies ServerRoomMessage));
+        return;
+      }
+      if (this.isUpdating(now)) {
+        ws.send(JSON.stringify({ type: "error", code: "live_updating", message: "Applying live update — resuming in a moment…" } satisfies ServerRoomMessage));
         return;
       }
       if (now - meta.lastActionAtMs < 100) return;
@@ -1275,6 +1399,20 @@ export class GameRoomDO extends DurableObject<Env> {
     await this.ensureLoaded();
     if (!this.room) return;
     const now = Date.now();
+
+    // -1. 5-second live-update pause completion -> resume game cleanly for everyone.
+    if (this.room.updatingUntilMs) {
+      if (now < this.room.updatingUntilMs) {
+        await this.scheduleNextAlarm(now);
+        return;
+      }
+      this.room.updatingUntilMs = null;
+      await this.addSystemChat("Live update complete — game resumed!");
+      await this.persist();
+      await this.scheduleNextAlarm(now);
+      this.broadcastState();
+      return;
+    }
 
     // 0. 15-minute idle room auto-close & 3-minute warning
     if (this.room.status !== "ended") {

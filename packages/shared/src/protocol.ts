@@ -266,6 +266,8 @@ export interface RoomState {
   seatInvite?: RoomSeatInvite | null;
   /** Set during the final 3-minute idle warning window; room auto-closes at this timestamp. */
   idleCloseAtMs?: number | null;
+  /** Set during a 5-second live-update pause after a deploy rolls out to an active game. */
+  updatingUntilMs?: number | null;
   createdAtMs: number;
 }
 
@@ -357,6 +359,8 @@ export type ServerRoomMessage =
       events?: unknown[];
       chat: ChatMessage[];
       matchReport?: MatchEndReport | null;
+      /** Current deployed frontend build ID so open tabs auto-refresh cleanly on updates. */
+      buildId?: string;
     }
   | {
       type: "events";
@@ -366,6 +370,7 @@ export type ServerRoomMessage =
       room: RoomState;
       view: unknown;
       matchReport?: MatchEndReport | null;
+      buildId?: string;
     }
   | { type: "chat_message"; message: ChatMessage }
   | { type: "error"; code: string; message: string }

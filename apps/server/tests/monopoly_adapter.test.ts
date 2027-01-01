@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createSeededRng } from "@gamermon/monopoly-engine";
-import { applyMonopolySandboxCommand, monopolyAdapter } from "../src/games/monopolyAdapter.js";
+import {
+  applyMonopolySandboxCommand,
+  migrateMonopolyLiveState,
+  monopolyAdapter,
+  shiftMonopolyTimers,
+} from "../src/games/monopolyAdapter.js";
 
 describe("monopolyAdapter", () => {
   it("strips hidden decks/diceBag from projected views while exposing viewer eligibility", () => {
@@ -121,5 +126,57 @@ describe("monopolyAdapter", () => {
     expect(team.rules.teamMode).toBe(true);
     expect(team.rules.rentTaxMode).toBe("harsh");
     expect(team.players.every((p) => p.team === 0 || p.team === 1)).toBe(true);
+  });
+
+  it("migrates ongoing games idempotently and shifts timers during live-update pause", () => {
+    const rng = createSeededRng(7);
+    const state = monopolyAdapter.createInitialState(
+      "MIG123",
+      [
+        { id: "p1", name: "Alice", isBot: false },
+        { id: "p2", name: "Bob", isBot: false },
+      ],
+      {
+        mode: "classic",
+        rerollChargesEnabled: true,
+        rentTaxMode: "soft",
+        requireFullSetToBuild: false,
+        setCompletionBonusEnabled: true,
+      },
+      10_000,
+      rng,
+    );
+
+    // Simulate an older persisted game created with rerollDecisionSeconds = 5
+    state.rules.rerollDecisionSeconds = 5;
+    state.phase = {
+      kind: "reroll_decision",
+      playerId: "p1",
+      roll: { die1: 3, die2: 4, total: 7, isDoubles: false, isTriple: false, speedDie: null },
+      isJailRoll: false,
+      deadlineMs: 15_000,
+    };
+
+    const first = migrateMonopolyLiveState(state, 12_000);
+    expect(first.changed).toBe(true);
+    expect(state.rules.rerollDecisionSeconds).toBe(10.5);
+    expect(state.phase.deadlineMs).toBe(20_500);
+
+    // Re-running migration must be a no-op
+    const second = migrateMonopolyLiveState(state, 12_500);
+    expect(second.changed).toBe(false);
+    expect(state.phase.deadlineMs).toBe(20_500);
+
+    // Shifting active timers by 5s preserves remaining turn & reroll clocks
+    shiftMonopolyTimers(state, 5000);
+    expect(state.turnStartedAtMs).toBe(15_000);
+    expect(state.clockStartedAtMs).toBe(15_000);
+    expect(state.phase.deadlineMs).toBe(25_500);
+
+    // Paused games are not shifted
+    state.paused = true;
+    shiftMonopolyTimers(state, 5000);
+    expect(state.turnStartedAtMs).toBe(15_000);
+    expect(state.phase.deadlineMs).toBe(25_500);
   });
 });

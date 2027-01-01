@@ -20,6 +20,7 @@ export interface Env {
   DB: D1Database;
   LOBBY_DIRECTORY: DurableObjectNamespace<LobbyDirectoryDO>;
   GAME_ROOM: DurableObjectNamespace<GameRoomDO>;
+  CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
   APP_ORIGIN?: string;
   SESSION_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
@@ -61,6 +62,7 @@ app.get("/api/health", (c) =>
     platform: "Gamermon",
     games: GAME_REGISTRY.map((g) => ({ id: g.id, status: g.status })),
     discordConfigured: isDiscordConfigured(c.env),
+    versionId: c.env.CF_VERSION_METADATA?.id ?? "dev",
   }),
 );
 

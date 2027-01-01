@@ -134,10 +134,10 @@
     }
   });
 
-  // Live ticker for 20s Ready Check, 3.4s Starting Game loading bar, and 3m Idle Warning countdown
+  // Live ticker for 20s Ready Check, 3.4s Starting Game loading bar, 5s live-update pause, and 3m Idle Warning countdown
   let lobbyNowMs = $state(Date.now());
   $effect(() => {
-    const fast = Boolean(room?.readyCheck || room?.startingUntilMs);
+    const fast = Boolean(room?.readyCheck || room?.startingUntilMs || room?.updatingUntilMs);
     const warn = Boolean(room?.idleCloseAtMs);
     if (!fast && !warn) return;
     lobbyNowMs = Date.now() + clockOffsetMs;
@@ -146,6 +146,27 @@
     }, fast ? 100 : 1000);
     return () => clearInterval(id);
   });
+
+  const liveUpdateSecondsLeft = $derived.by(() => {
+    const until = room?.updatingUntilMs;
+    if (!until) return 0;
+    return Math.max(0, Math.ceil((until - lobbyNowMs) / 1000));
+  });
+
+  function maybeAutoReloadForBuild(serverBuildId?: string): void {
+    if (typeof window === "undefined" || !serverBuildId) return;
+    const currentBuild = typeof __APP_BUILD_ID__ === "string" ? __APP_BUILD_ID__ : "dev";
+    if (currentBuild === "dev" || serverBuildId === "dev" || currentBuild === serverBuildId) return;
+    try {
+      const key = "gm_reloaded_build";
+      if (sessionStorage.getItem(key) === serverBuildId) return;
+      sessionStorage.setItem(key, serverBuildId);
+    } catch {
+      // If sessionStorage is blocked, avoid risking a reload loop.
+      return;
+    }
+    window.location.reload();
+  }
 
   const idleCountdownLabel = $derived.by(() => {
     const closeAt = room?.idleCloseAtMs;
@@ -279,6 +300,7 @@
       onMessage: (msg) => {
         if (socket) clockOffsetMs = socket.clockOffsetMs;
         if (msg.type === "snapshot") {
+          maybeAutoReloadForBuild(msg.buildId);
           room = msg.room;
           setActiveRoom(msg.room.code, msg.room.status);
           viewerId = msg.viewerId;
@@ -289,6 +311,7 @@
           chat = msg.chat;
           errorMsg = null;
         } else if (msg.type === "events") {
+          maybeAutoReloadForBuild(msg.buildId);
           room = msg.room;
           setActiveRoom(msg.room.code, msg.room.status);
           view = (msg.view as ProjectedView | null) ?? null;
@@ -507,6 +530,22 @@
     </div>
   </div>
 {:else if room && (room.status === "playing" || room.status === "ended") && view}
+  {#if liveUpdateSecondsLeft > 0}
+    <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4">
+      <div class="retro-shadow w-full max-w-sm space-y-2 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
+        <div class="font-mono text-[10px] font-extrabold uppercase tracking-widest text-amber-700">
+          Applying Live Update
+        </div>
+        <h2 class="font-display text-xl font-bold">Syncing Game…</h2>
+        <p class="text-xs opacity-80">
+          New update deployed — timers are frozen for a moment so everyone stays in sync.
+        </p>
+        <div class="font-mono text-2xl font-black tabular-nums text-paper-ink">
+          {liveUpdateSecondsLeft}s
+        </div>
+      </div>
+    </div>
+  {/if}
   <MonopolyTable
     {room}
     projected={view}
