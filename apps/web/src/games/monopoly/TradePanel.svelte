@@ -72,6 +72,15 @@
 
   const me = $derived(players.find((p) => p.id === viewerId));
   const them = $derived(opponents.find((p) => p.id === targetId));
+  const isTeammateTrade = $derived(
+    Boolean(me && them && me.team !== null && them.team !== null && me.team === them.team),
+  );
+  const balanceEnforced = $derived(rules.enforceTradeBalance && !isTeammateTrade);
+  const offerCashNum = $derived(Math.max(0, Number(offerCash) || 0));
+  const requestCashNum = $derived(Math.max(0, Number(requestCash) || 0));
+  const isTradeEmpty = $derived(
+    offerCashNum === 0 && requestCashNum === 0 && offerProps.length === 0 && requestProps.length === 0,
+  );
 
   function groupCompanies(ownerId: string | undefined): Array<{ groupId: PropertyGroupId; name: string; items: CompanySpace[] }> {
     if (!ownerId) return [];
@@ -145,6 +154,9 @@
       { cash: Math.max(0, Number(requestCash) || 0), properties: requestProps },
       properties,
     ),
+  );
+  const canSubmitTrade = $derived(
+    !isTradeEmpty && (!balanceEnforced || balance.valid),
   );
 
   function toggleOffer(pos: number): void {
@@ -413,10 +425,16 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/75 px-3 py-2">
-          <span class="font-mono text-xs font-bold {balance.valid ? 'text-gain' : 'text-loss'}">
-            {balance.valid ? "✓ Fair trade" : balance.reason ?? "Unbalanced (>50% diff)"}
+          <span class="font-mono text-xs font-bold {canSubmitTrade ? 'text-gain' : 'text-loss'}">
+            {#if isTeammateTrade}
+              {isTradeEmpty ? "Add cash or properties to gift/swap." : "✓ Teammate trade (no balance limit, mortgaged OK)"}
+            {:else if !rules.enforceTradeBalance}
+              {isTradeEmpty ? "Add cash or properties to propose a trade." : "✓ Custom rules: any fair or unfair trade allowed"}
+            {:else}
+              {balance.valid ? "✓ Fair trade" : balance.reason ?? "Unbalanced (>50% diff)"}
+            {/if}
           </span>
-          {#if balance.offerValue !== balance.requestValue}
+          {#if balanceEnforced && balance.offerValue !== balance.requestValue}
             <button
               type="button"
               class="min-h-8 rounded border-2 border-paper-ink bg-paper px-3 text-xs font-bold hover:bg-paper-rule/40"
@@ -429,7 +447,7 @@
 
         <button
           type="button"
-          disabled={!balance.valid}
+          disabled={!canSubmitTrade}
           class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink text-sm font-bold text-paper disabled:opacity-40"
           onclick={submitTrade}
         >

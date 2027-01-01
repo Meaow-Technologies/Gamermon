@@ -1214,6 +1214,15 @@ export class GameRoomDO extends DurableObject<Env> {
             message: outcome.error ?? "Action not allowed.",
           } satisfies ServerRoomMessage),
         );
+        // Some rejections (e.g. acceptTrade on a stale/expired offer) mutate state by cancelling
+        // the pending trade — persist and broadcast those cleanup events so no ghost state lingers.
+        if (outcome.events.length > 0) {
+          this.serverSeq += 1;
+          this.recordMatchEvents(outcome.events);
+          await this.persist();
+          await this.scheduleNextAlarm(now);
+          this.broadcastState(outcome.events);
+        }
         return;
       }
 

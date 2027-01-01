@@ -3130,6 +3130,8 @@ export function declineTrade(
   tradeId: string,
   nowMs = Date.now(),
 ): ActionResult {
+  const blocked = ensureNotPausedOrOver(state);
+  if (blocked) return fail(blocked);
   const idx = state.pendingTrades.findIndex((t) => t.id === tradeId);
   if (idx === -1) return fail("Trade offer not found.");
   const trade = state.pendingTrades[idx]!;
@@ -3155,6 +3157,8 @@ export function cancelTrade(
   tradeId: string,
   nowMs = Date.now(),
 ): ActionResult {
+  const blocked = ensureNotPausedOrOver(state);
+  if (blocked) return fail(blocked);
   const idx = state.pendingTrades.findIndex((t) => t.id === tradeId);
   if (idx === -1) return fail("Trade offer not found.");
   const trade = state.pendingTrades[idx]!;
