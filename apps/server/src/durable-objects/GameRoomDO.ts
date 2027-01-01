@@ -329,6 +329,15 @@ export class GameRoomDO extends DurableObject<Env> {
     this.broadcastChat(msg);
   }
 
+  private pickFreeColorIndex(): number {
+    if (!this.room) return 0;
+    const used = new Set(this.room.seats.map((s) => s.colorIndex ?? -1));
+    for (let i = 0; i < 5; i++) {
+      if (!used.has(i)) return i;
+    }
+    return this.room.seats.length % 5;
+  }
+
   private addBotSeat(difficulty: "easy" | "normal" | "hard"): string | null {
     if (!this.room || this.room.seats.length >= this.room.maxPlayers) return null;
     const names = ["Astor", "Vega", "Milo", "Sora", "Koda", "Nova"];
@@ -341,6 +350,7 @@ export class GameRoomDO extends DurableObject<Env> {
       botDifficulty: difficulty,
       connected: true,
       avatarUrl: null,
+      colorIndex: this.pickFreeColorIndex(),
     };
     this.room.seats.push(seat);
     return seat.id;
@@ -425,6 +435,7 @@ export class GameRoomDO extends DurableObject<Env> {
           botDifficulty: null,
           connected: false,
           avatarUrl: payload.hostAvatarUrl,
+          colorIndex: 0,
         });
       }
 
@@ -468,6 +479,7 @@ export class GameRoomDO extends DurableObject<Env> {
             botDifficulty: null,
             connected: true,
             avatarUrl,
+            colorIndex: this.pickFreeColorIndex(),
           };
           this.room.seats.push(seat);
           await this.addSystemChat(`${handle} joined the room.`);
@@ -580,6 +592,23 @@ export class GameRoomDO extends DurableObject<Env> {
           await this.syncDirectory();
           this.broadcastState();
         }
+        return;
+      }
+
+      if (action.kind === "pick_color" && this.room.status === "lobby") {
+        const mySeat = this.room.seats.find((s) => s.id === meta.userId);
+        if (!mySeat) return;
+        const desired = action.colorIndex;
+        const holder = this.room.seats.find((s) => s.id !== meta.userId && s.colorIndex === desired);
+        if (holder && !holder.isBot) {
+          ws.send(JSON.stringify({ type: "error", code: "color_taken", message: "That colour is already taken by another player." } satisfies ServerRoomMessage));
+          return;
+        }
+        const prev = mySeat.colorIndex ?? this.pickFreeColorIndex();
+        mySeat.colorIndex = desired;
+        if (holder && holder.isBot) holder.colorIndex = prev;
+        await this.persist();
+        this.broadcastState();
         return;
       }
 

@@ -11,6 +11,7 @@
     players,
     rules,
     viewerId,
+    seatColorIndexById = {},
     isSpectator = false,
     canBuild = false,
     canSell = false,
@@ -25,6 +26,7 @@
     players: PlayerState[];
     rules: RulesConfig;
     viewerId: string;
+    seatColorIndexById?: Record<string, number>;
     isSpectator?: boolean;
     canBuild?: boolean;
     canSell?: boolean;
@@ -40,7 +42,7 @@
     property?.ownerId ? players.findIndex((p) => p.id === property.ownerId) : -1,
   );
   const owner = $derived(ownerIdx >= 0 ? players[ownerIdx] : null);
-  const ownerToken = $derived(ownerIdx >= 0 ? getSeatToken(ownerIdx) : null);
+  const ownerToken = $derived(ownerIdx >= 0 ? getSeatToken(seatColorIndexById[owner!.id] ?? ownerIdx) : null);
   const isYellowHeader = $derived(space.kind === "company" && space.group === "marketplaces");
 
   const sectorCap = $derived.by(() => {

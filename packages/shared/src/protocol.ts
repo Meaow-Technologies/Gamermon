@@ -145,6 +145,7 @@ export const SandboxCommandSchema = z.discriminatedUnion("cmd", [
 export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("add_bot"), difficulty: BotDifficultySchema.default("normal") }),
   z.object({ kind: z.literal("remove_bot"), seatId: z.string().min(1).max(64) }),
+  z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
   z.object({ kind: z.literal("start_game") }),
   z.object({ kind: z.literal("leave_room") }),
@@ -194,6 +195,8 @@ export interface RoomSeat {
   botDifficulty: "easy" | "normal" | "hard" | null;
   connected: boolean;
   avatarUrl: string | null;
+  /** Chosen player token color slot (0..4). */
+  colorIndex?: number;
 }
 
 export interface RoomState {

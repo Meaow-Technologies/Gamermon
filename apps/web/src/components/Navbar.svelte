@@ -106,6 +106,20 @@
         Leaderboard
       </a>
 
+      <a
+        href="/friends"
+        class="flex h-10 items-center rounded-[var(--radius-control)] border-2 px-3 text-sm font-bold transition-colors {router.path ===
+        '/friends'
+          ? 'border-line-strong bg-surface-2'
+          : 'border-transparent hover:border-line hover:bg-surface-2'}"
+        onclick={(e) => {
+          e.preventDefault();
+          go("/friends");
+        }}
+      >
+        Friends
+      </a>
+
       <button
         type="button"
         class="flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border-2 border-line text-foreground transition-colors hover:border-line-strong hover:bg-surface-2"
@@ -216,26 +230,33 @@
         {/each}
       </div>
 
-      <div class="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-4">
+      <div class="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-4">
         <button
           type="button"
-          class="min-h-11 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-3 text-sm font-bold"
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-2 text-xs font-bold"
           onclick={() => go("/leaderboard")}
         >
-          Leaderboard
+          Ranks
+        </button>
+        <button
+          type="button"
+          class="min-h-11 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-2 text-xs font-bold"
+          onclick={() => go("/friends")}
+        >
+          Friends
         </button>
         {#if auth.user}
           <button
             type="button"
-            class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-3 text-sm font-bold text-accent-ink"
+            class="min-h-11 truncate rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-2 text-xs font-bold text-accent-ink"
             onclick={() => go("/profile")}
           >
-            {auth.user.handle} · Lv {auth.user.level}
+            {auth.user.handle}
           </button>
         {:else}
           <button
             type="button"
-            class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-3 text-sm font-bold text-accent-ink"
+            class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-2 text-xs font-bold text-accent-ink"
             onclick={() => {
               mobileMenuOpen = false;
               openAuthModal();

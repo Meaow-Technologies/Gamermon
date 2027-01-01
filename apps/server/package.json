@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude tests/stats_sqlite.test.ts && bun test tests/stats_sqlite.test.ts",
+    "test": "vitest run --exclude 'tests/*_sqlite.test.ts' && bun test tests/stats_sqlite.test.ts tests/friends_sqlite.test.ts",
     "build": "wrangler deploy --dry-run --outdir dist",
     "deploy": "wrangler deploy"
   },

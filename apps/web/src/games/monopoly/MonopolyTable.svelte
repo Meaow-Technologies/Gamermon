@@ -175,9 +175,17 @@
   const motion = new MonopolyMotion();
   $effect(() => () => motion.destroy());
 
+  const seatColorIndexById = $derived.by(() => {
+    const out: Record<string, number> = {};
+    room.seats.forEach((s, idx) => {
+      out[s.id] = s.colorIndex ?? idx;
+    });
+    return out;
+  });
+
   function seatColorFor(playerId: string): string {
     const idx = gs.players.findIndex((p) => p.id === playerId);
-    return getSeatToken(idx >= 0 ? idx : 0).color;
+    return getSeatToken(seatColorIndexById[playerId] ?? (idx >= 0 ? idx : 0)).color;
   }
 
   $effect(() => {
@@ -213,7 +221,7 @@
       const isActive = p.id === projected.currentPlayerId && !p.bankrupt && gs.phase.kind !== "game_over";
       return {
         p,
-        tok: getSeatToken(idx),
+        tok: getSeatToken(seatColorIndexById[p.id] ?? idx),
         isActive,
         propCount: propCountsByOwner.get(p.id) ?? 0,
         timerLeft: isActive && projected.turnDeadlineMs ? Math.max(0, projected.turnDeadlineMs - nowMs) : null,
@@ -275,7 +283,7 @@
   const seatById = $derived.by(() => {
     const map = new Map<string, { name: string; color: string; ink: string }>();
     gs.players.forEach((p, idx) => {
-      const tok = getSeatToken(idx);
+      const tok = getSeatToken(seatColorIndexById[p.id] ?? idx);
       map.set(p.id, { name: p.name, color: tok.color, ink: tok.ink });
     });
     return map;
@@ -735,6 +743,7 @@
       players={gs.players}
       properties={gs.properties}
       currentPlayerId={projected.currentPlayerId}
+      {seatColorIndexById}
       {highlightedPositions}
       selectedPositions={[...offerProps, ...requestProps]}
       visualPositions={motion.visualPositions}
@@ -947,6 +956,7 @@
                     players={gs.players}
                     rules={gs.rules}
                     {viewerId}
+                    {seatColorIndexById}
                     {isSpectator}
                     canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
                     canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
@@ -1314,6 +1324,7 @@
           players={gs.players}
           rules={gs.rules}
           {viewerId}
+          {seatColorIndexById}
           {isSpectator}
           canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
           canSell={projected.eligibility.sellablePositions.includes(overlay.position)}

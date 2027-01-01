@@ -10,6 +10,7 @@
     players,
     properties,
     currentPlayerId,
+    seatColorIndexById = {},
     highlightedPositions = [],
     selectedPositions = [],
     visualPositions = {},
@@ -22,6 +23,7 @@
     players: PlayerState[];
     properties: Record<number, PropertyState>;
     currentPlayerId: string;
+    seatColorIndexById?: Record<string, number>;
     highlightedPositions?: number[];
     selectedPositions?: number[];
     visualPositions?: Record<string, number>;
@@ -64,7 +66,8 @@
       const pos = visualPositions[p.id] ?? p.position;
       const hop = hopTicks[p.id];
       const list = map.get(pos) ?? [];
-      list.push({ player: p, tok: getSeatToken(idx), hopId: hop?.id ?? 0, slam: hop?.slam ?? false });
+      const tok = getSeatToken(seatColorIndexById[p.id] ?? idx);
+      list.push({ player: p, tok, hopId: hop?.id ?? 0, slam: hop?.slam ?? false });
       map.set(pos, list);
     });
     return map;
@@ -100,7 +103,7 @@
                 : fx?.kind === "demolish"
                   ? "gm-tile-fx-demolish"
                   : "",
-        ownerToken: ownerIdx >= 0 ? getSeatToken(ownerIdx) : null,
+        ownerToken: ownerIdx >= 0 ? getSeatToken(seatColorIndexById[prop!.ownerId!] ?? ownerIdx) : null,
         tokensHere: tokensByPos.get(space.position) ?? [],
         isHighlighted: highlightSet.has(space.position),
         isSelected: selectedSet.has(space.position),

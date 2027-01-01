@@ -6,6 +6,7 @@
   import { applyPreferences } from "./lib/preferences.svelte.js";
   import { initRouter, router } from "./lib/router.svelte.js";
   import DevSandboxPage from "./pages/DevSandboxPage.svelte";
+  import FriendsPage from "./pages/FriendsPage.svelte";
   import HomePage from "./pages/HomePage.svelte";
   import InDevPage from "./pages/InDevPage.svelte";
   import LeaderboardPage from "./pages/LeaderboardPage.svelte";
@@ -58,6 +59,8 @@
       <InDevPage game={matchedGame} />
     {:else if router.path === "/leaderboard"}
       <LeaderboardPage />
+    {:else if router.path === "/friends"}
+      <FriendsPage />
     {:else if router.path === "/profile"}
       <ProfilePage />
     {:else if router.path === "/dev"}

@@ -8,6 +8,7 @@ import {
 } from "./auth/routes.js";
 import { getSessionUserById } from "./auth/store.js";
 import { isDevAuthorized } from "./dev/auth.js";
+import { friendRoutes } from "./friends/routes.js";
 import { GameRoomDO } from "./durable-objects/GameRoomDO.js";
 import { LobbyDirectoryDO } from "./durable-objects/LobbyDirectoryDO.js";
 import { getFullPlayerProfile, getLeaderboardEntries } from "./stats/store.js";
@@ -48,7 +49,7 @@ app.use("*", async (c, next) => {
     c.header("Referrer-Policy", "strict-origin-when-cross-origin");
     c.header("X-Frame-Options", "DENY");
     const p = new URL(c.req.url).pathname;
-    if (p.startsWith("/api/auth") || p.startsWith("/api/profile") || p.startsWith("/api/dev")) {
+    if (p.startsWith("/api/auth") || p.startsWith("/api/profile") || p.startsWith("/api/friends") || p.startsWith("/api/dev")) {
       c.header("Cache-Control", "no-store");
     }
   }
@@ -64,6 +65,7 @@ app.get("/api/health", (c) =>
 );
 
 app.route("/api/auth", authRoutes);
+app.route("/api/friends", friendRoutes);
 
 // Live unified cross-game profile (requires session)
 app.get("/api/profile", async (c) => {
