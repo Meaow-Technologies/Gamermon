@@ -37,12 +37,19 @@ export const CustomRulesInputSchema = z
     buildEvenly: z.boolean().optional(),
     oneBuildPerGroupPerTurn: z.boolean().optional(),
     speedDieEnabled: z.boolean().optional(),
+    speedDieJoinRound: z.number().int().min(1).max(21).optional(),
+    auctionOwnMortgage: z.boolean().optional(),
+    auctionExcludeDecliner: z.boolean().optional(),
+    auctionAllowCustomBid: z.boolean().optional(),
+    fieldDestructionCard: z.boolean().optional(),
     requireFullSetToBuild: z.boolean().optional(),
     rerollChargesEnabled: z.boolean().optional(),
     rentTaxMode: RentTaxModeSchema.optional(),
     setCompletionBonusEnabled: z.boolean().optional(),
   })
   .strict();
+
+export type CustomRulesInput = z.infer<typeof CustomRulesInputSchema>;
 
 export const CreateRoomSchema = z.object({
   gameId: GameIdSchema.default("monopoly"),
@@ -212,6 +219,7 @@ export interface RoomState {
   rentTaxMode: "soft" | "off" | "harsh";
   requireFullSetToBuild: boolean;
   setCompletionBonusEnabled: boolean;
+  customRules?: CustomRulesInput;
   seats: RoomSeat[];
   spectatorCount: number;
   createdAtMs: number;

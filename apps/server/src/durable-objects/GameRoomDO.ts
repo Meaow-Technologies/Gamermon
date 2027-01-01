@@ -429,7 +429,13 @@ export class GameRoomDO extends DurableObject<Env> {
         rentTaxMode: this.room.rentTaxMode,
         requireFullSetToBuild: this.room.requireFullSetToBuild,
         setCompletionBonusEnabled: this.room.setCompletionBonusEnabled,
-        customRules: this.fastTimers ? { turnTimerSeconds: 30 } : undefined,
+        customRules:
+          this.room.customRules || this.fastTimers
+            ? {
+                ...(this.room.customRules ?? {}),
+                ...(this.fastTimers ? { turnTimerSeconds: 30 } : {}),
+              }
+            : undefined,
       },
       nowMs,
       rng,
@@ -473,6 +479,7 @@ export class GameRoomDO extends DurableObject<Env> {
         rentTaxMode: cfg.rentTaxMode,
         requireFullSetToBuild: cfg.requireFullSetToBuild,
         setCompletionBonusEnabled: cfg.setCompletionBonusEnabled,
+        ...(cfg.customRules ? { customRules: cfg.customRules } : {}),
         seats: [],
         spectatorCount: 0,
         createdAtMs: Date.now(),
@@ -713,6 +720,11 @@ export class GameRoomDO extends DurableObject<Env> {
         if (typeof c.requireFullSetToBuild === "boolean") this.room.requireFullSetToBuild = c.requireFullSetToBuild;
         if (typeof c.setCompletionBonusEnabled === "boolean") {
           this.room.setCompletionBonusEnabled = c.setCompletionBonusEnabled;
+        }
+        if (targetMode === "custom" && c.customRules) {
+          this.room.customRules = c.customRules;
+        } else if (targetMode !== "custom") {
+          delete this.room.customRules;
         }
         await this.persist();
         await this.syncDirectory();

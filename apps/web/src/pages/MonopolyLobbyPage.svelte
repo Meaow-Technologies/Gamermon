@@ -2,9 +2,11 @@
   import {
     RoomCodeSchema,
     type ChatMessage,
+    type CustomRulesInput,
     type RoomSummary,
     type ServerLobbyMessage,
   } from "@gamermon/shared";
+  import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
@@ -30,6 +32,32 @@
   let rentTaxMode = $state<"soft" | "off" | "harsh">("soft");
   let requireFullSetToBuild = $state(false);
   let setCompletionBonusEnabled = $state(true);
+  let advancedOpen = $state(false);
+  let customRules = $state<CustomRulesInput>({
+    baseMode: "classic",
+    startingCash: 15000,
+    turnTimerSeconds: 75,
+    salaryStopMinutes: 46,
+    mortgageDurationRounds: 7,
+    buildingSellBackRatio: 1,
+    buildEvenly: true,
+    oneBuildPerGroupPerTurn: true,
+    speedDieEnabled: false,
+    speedDieJoinRound: 8,
+    auctionOwnMortgage: false,
+    auctionExcludeDecliner: true,
+    auctionAllowCustomBid: true,
+    fieldDestructionCard: false,
+  });
+
+  const advancedSummary = $derived(
+    [
+      rerollChargesEnabled ? "Reroll On" : "Reroll Off",
+      setCompletionBonusEnabled ? "Set +1" : "No Set Bonus",
+      !requireFullSetToBuild ? "Logic 1" : "Full Set",
+      rentTaxMode === "off" ? "Tax Off" : rentTaxMode === "harsh" ? "Tax Harsh" : "Tax Soft",
+    ].join(" · "),
+  );
 
   let socket: ManagedSocket<ServerLobbyMessage> | null = null;
 
@@ -92,6 +120,7 @@
           rentTaxMode,
           requireFullSetToBuild,
           setCompletionBonusEnabled,
+          ...(mode === "custom" ? { customRules } : {}),
         }),
       });
       const data = (await res.json().catch(() => null)) as
@@ -255,39 +284,74 @@
             </div>
           </div>
 
-          <!-- Rule toggles -->
-          <div class="grid gap-3 sm:grid-cols-2">
-            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
-              <span>Reroll Charges (⚡ max 1)</span>
-              <input type="checkbox" bind:checked={rerollChargesEnabled} class="h-4 w-4 accent-paper-ink" />
-            </label>
-            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
-              <span>+1 Level Set Bonus</span>
-              <input type="checkbox" bind:checked={setCompletionBonusEnabled} class="h-4 w-4 accent-paper-ink" />
-            </label>
-            <label class="flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
-              <span>Logic 1 (No Set Needed)</span>
-              <input
-                type="checkbox"
-                checked={!requireFullSetToBuild}
-                onchange={(e) => (requireFullSetToBuild = !(e.currentTarget as HTMLInputElement).checked)}
-                class="h-4 w-4 accent-paper-ink"
-              />
-            </label>
-            <div class="flex min-h-12 items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule px-3 py-2 text-xs font-bold">
-              <span>Rent Tax</span>
-              <CustomSelect
-                label="Rent Tax"
-                align="right"
-                compact
-                bind:value={rentTaxMode}
-                options={[
-                  { value: "soft", label: "Soft (15%→50%)", sub: "Gentle ramp after 60m Classic / 45m Speed" },
-                  { value: "off", label: "Off (0%)", sub: "No rent tax — pure player-to-player payouts" },
-                  { value: "harsh", label: "Harsh (50%→99%)", sub: "Fast late-game cash sink" },
-                ]}
-              />
-            </div>
+          <!-- Full Custom Rules Builder (visible when Custom mode is selected) -->
+          {#if mode === "custom"}
+            <CustomRulesFields bind:rules={customRules} />
+          {/if}
+
+          <!-- Collapsed Advanced Settings (keeps New Game clean by default) -->
+          <div class="rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/40">
+            <button
+              type="button"
+              aria-expanded={advancedOpen}
+              class="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-bold hover:bg-white/60"
+              onclick={() => (advancedOpen = !advancedOpen)}
+            >
+              <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="font-mono text-[11px] font-extrabold uppercase tracking-wider">Advanced settings</span>
+                <span class="truncate font-mono text-[10px] font-normal opacity-65">{advancedSummary}</span>
+              </span>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="shrink-0 transition-transform {advancedOpen ? 'rotate-180' : ''}"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+
+            {#if advancedOpen}
+              <div class="grid gap-3 border-t border-paper-rule p-3 sm:grid-cols-2">
+                <label class="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/80 px-3 py-2 text-xs font-bold">
+                  <span>Reroll Charges (⚡ max 1)</span>
+                  <input type="checkbox" bind:checked={rerollChargesEnabled} class="h-4 w-4 accent-paper-ink" />
+                </label>
+                <label class="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/80 px-3 py-2 text-xs font-bold">
+                  <span>+1 Level Set Bonus</span>
+                  <input type="checkbox" bind:checked={setCompletionBonusEnabled} class="h-4 w-4 accent-paper-ink" />
+                </label>
+                <label class="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/80 px-3 py-2 text-xs font-bold">
+                  <span>Logic 1 (No Set Needed)</span>
+                  <input
+                    type="checkbox"
+                    checked={!requireFullSetToBuild}
+                    onchange={(e) => (requireFullSetToBuild = !(e.currentTarget as HTMLInputElement).checked)}
+                    class="h-4 w-4 accent-paper-ink"
+                  />
+                </label>
+                <div class="flex min-h-11 items-center justify-between gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/80 px-3 py-2 text-xs font-bold">
+                  <span>Rent Tax</span>
+                  <CustomSelect
+                    label="Rent Tax"
+                    align="right"
+                    compact
+                    bind:value={rentTaxMode}
+                    options={[
+                      { value: "soft", label: "Soft (15%→50%)", sub: "Gentle ramp after 60m Classic / 45m Speed" },
+                      { value: "off", label: "Off (0%)", sub: "No rent tax — pure player-to-player payouts" },
+                      { value: "harsh", label: "Harsh (50%→99%)", sub: "Fast late-game cash sink" },
+                    ]}
+                  />
+                </div>
+              </div>
+            {/if}
           </div>
 
           <!-- Max players + CTA -->

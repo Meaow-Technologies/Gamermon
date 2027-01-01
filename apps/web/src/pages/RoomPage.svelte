@@ -1,6 +1,13 @@
 <script lang="ts">
   import type { GameEvent, GameState, PublicAuctionView } from "@gamermon/monopoly-engine";
-  import type { ChatMessage, MatchEndReport, RoomState, ServerRoomMessage } from "@gamermon/shared";
+  import type {
+    ChatMessage,
+    CustomRulesInput,
+    MatchEndReport,
+    RoomState,
+    ServerRoomMessage,
+  } from "@gamermon/shared";
+  import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
   import { SEAT_TOKENS, getSeatToken } from "../games/monopoly/art/tokens.js";
@@ -55,6 +62,32 @@
   let setupReroll = $state(true);
   let setupSetBonus = $state(true);
   let setupLogic1 = $state(true);
+  let setupAdvancedOpen = $state(false);
+  let setupCustomRules = $state<CustomRulesInput>({
+    baseMode: "classic",
+    startingCash: 15000,
+    turnTimerSeconds: 75,
+    salaryStopMinutes: 46,
+    mortgageDurationRounds: 7,
+    buildingSellBackRatio: 1,
+    buildEvenly: true,
+    oneBuildPerGroupPerTurn: true,
+    speedDieEnabled: false,
+    speedDieJoinRound: 8,
+    auctionOwnMortgage: false,
+    auctionExcludeDecliner: true,
+    auctionAllowCustomBid: true,
+    fieldDestructionCard: false,
+  });
+
+  const setupAdvancedSummary = $derived(
+    [
+      setupReroll ? "Reroll On" : "Reroll Off",
+      setupSetBonus ? "Set +1" : "No Set Bonus",
+      setupLogic1 ? "Logic 1" : "Full Set",
+      setupRentTax === "off" ? "Tax Off" : setupRentTax === "harsh" ? "Tax Harsh" : "Tax Soft",
+    ].join(" · "),
+  );
 
   // Invite Friends modal
   let inviteOpen = $state(false);
@@ -184,6 +217,24 @@
     setupReroll = room.rerollChargesEnabled;
     setupSetBonus = room.setCompletionBonusEnabled;
     setupLogic1 = !room.requireFullSetToBuild;
+    setupAdvancedOpen = false;
+    setupCustomRules = {
+      baseMode: "classic",
+      startingCash: 15000,
+      turnTimerSeconds: 75,
+      salaryStopMinutes: 46,
+      mortgageDurationRounds: 7,
+      buildingSellBackRatio: 1,
+      buildEvenly: true,
+      oneBuildPerGroupPerTurn: true,
+      speedDieEnabled: false,
+      speedDieJoinRound: 8,
+      auctionOwnMortgage: false,
+      auctionExcludeDecliner: true,
+      auctionAllowCustomBid: true,
+      fieldDestructionCard: false,
+      ...(room.customRules ?? {}),
+    };
     setupOpen = true;
   }
 
@@ -197,6 +248,7 @@
         rerollChargesEnabled: setupReroll,
         setCompletionBonusEnabled: setupSetBonus,
         requireFullSetToBuild: !setupLogic1,
+        ...(setupMode === "custom" ? { customRules: setupCustomRules } : {}),
       },
     });
     setupOpen = false;
@@ -549,7 +601,7 @@
       if (e.target === e.currentTarget) setupOpen = false;
     }}
   >
-    <div class="gm-card-enter retro-shadow w-full max-w-md space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+    <div class="gm-card-enter retro-shadow max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
       <div class="flex items-center justify-between border-b border-paper-rule pb-2.5">
         <h2 class="font-display text-xl font-bold">Change Room Setup</h2>
         <button type="button" class="flex h-8 w-8 items-center justify-center rounded border border-paper-rule text-xs font-bold" onclick={() => (setupOpen = false)}>✕</button>
@@ -590,33 +642,69 @@
           </div>
         {/if}
 
-        <div class="flex items-center justify-between gap-2">
-          <span>Rent Tax</span>
-          <CustomSelect
-            label="Rent Tax"
-            align="right"
-            compact
-            bind:value={setupRentTax}
-            options={[
-              { value: "soft", label: "Soft (15%→50%)" },
-              { value: "off", label: "Off (0%)" },
-              { value: "harsh", label: "Harsh (50%→99%)" },
-            ]}
-          />
-        </div>
+        {#if setupMode === "custom"}
+          <CustomRulesFields bind:rules={setupCustomRules} compact />
+        {/if}
 
-        <label class="flex min-h-10 items-center justify-between rounded border border-paper-rule bg-white/70 px-3">
-          <span>Reroll Charges (⚡ max 1)</span>
-          <input type="checkbox" bind:checked={setupReroll} class="h-4 w-4 accent-paper-ink" />
-        </label>
-        <label class="flex min-h-10 items-center justify-between rounded border border-paper-rule bg-white/70 px-3">
-          <span>+1 Level Set Bonus</span>
-          <input type="checkbox" bind:checked={setupSetBonus} class="h-4 w-4 accent-paper-ink" />
-        </label>
-        <label class="flex min-h-10 items-center justify-between rounded border border-paper-rule bg-white/70 px-3">
-          <span>Logic 1 (No Set Needed)</span>
-          <input type="checkbox" bind:checked={setupLogic1} class="h-4 w-4 accent-paper-ink" />
-        </label>
+        <div class="rounded-[var(--radius-control)] border border-paper-rule bg-white/45">
+          <button
+            type="button"
+            aria-expanded={setupAdvancedOpen}
+            class="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-bold hover:bg-white/60"
+            onclick={() => (setupAdvancedOpen = !setupAdvancedOpen)}
+          >
+            <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-mono text-[10.5px] font-extrabold uppercase tracking-wider">Advanced settings</span>
+              <span class="truncate font-mono text-[9.5px] font-normal opacity-65">{setupAdvancedSummary}</span>
+            </span>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="shrink-0 transition-transform {setupAdvancedOpen ? 'rotate-180' : ''}"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {#if setupAdvancedOpen}
+            <div class="space-y-2 border-t border-paper-rule p-2.5">
+              <div class="flex items-center justify-between gap-2 px-0.5">
+                <span>Rent Tax</span>
+                <CustomSelect
+                  label="Rent Tax"
+                  align="right"
+                  compact
+                  bind:value={setupRentTax}
+                  options={[
+                    { value: "soft", label: "Soft (15%→50%)" },
+                    { value: "off", label: "Off (0%)" },
+                    { value: "harsh", label: "Harsh (50%→99%)" },
+                  ]}
+                />
+              </div>
+
+              <label class="flex min-h-9 items-center justify-between rounded border border-paper-rule bg-white/80 px-2.5">
+                <span>Reroll Charges (⚡ max 1)</span>
+                <input type="checkbox" bind:checked={setupReroll} class="h-4 w-4 accent-paper-ink" />
+              </label>
+              <label class="flex min-h-9 items-center justify-between rounded border border-paper-rule bg-white/80 px-2.5">
+                <span>+1 Level Set Bonus</span>
+                <input type="checkbox" bind:checked={setupSetBonus} class="h-4 w-4 accent-paper-ink" />
+              </label>
+              <label class="flex min-h-9 items-center justify-between rounded border border-paper-rule bg-white/80 px-2.5">
+                <span>Logic 1 (No Set Needed)</span>
+                <input type="checkbox" bind:checked={setupLogic1} class="h-4 w-4 accent-paper-ink" />
+              </label>
+            </div>
+          {/if}
+        </div>
       </div>
 
       <div class="flex justify-end gap-2 border-t border-paper-rule pt-3">
