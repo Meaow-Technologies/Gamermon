@@ -215,6 +215,12 @@ export interface RoomSeat {
   colorIndex?: number;
 }
 
+export interface RoomSpectator {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
 export interface RoomReadyCheck {
   startedAtMs: number;
   deadlineMs: number;
@@ -240,6 +246,7 @@ export interface RoomState {
   startingUntilMs?: number | null;
   seats: RoomSeat[];
   spectatorCount: number;
+  spectators?: RoomSpectator[];
   createdAtMs: number;
 }
 

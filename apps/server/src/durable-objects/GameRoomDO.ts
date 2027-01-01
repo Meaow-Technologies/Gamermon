@@ -366,15 +366,26 @@ export class GameRoomDO extends DurableObject<Env> {
   private broadcastState(events?: unknown[]): void {
     if (!this.room) return;
     const now = Date.now();
-    this.room.spectatorCount = 0;
+    const spectatorMap = new Map<string, { id: string; name: string; avatarUrl: string | null }>();
     const connectedSeatIds = new Set<string>();
     const sockets = this.ctx.getWebSockets();
     for (const ws of sockets) {
       const meta = ws.deserializeAttachment() as SocketMeta | null;
       if (!meta) continue;
-      if (meta.isSpectator) this.room.spectatorCount += 1;
-      else connectedSeatIds.add(meta.userId);
+      if (meta.isSpectator) {
+        if (!spectatorMap.has(meta.userId)) {
+          spectatorMap.set(meta.userId, {
+            id: meta.userId,
+            name: meta.handle,
+            avatarUrl: meta.avatarUrl,
+          });
+        }
+      } else {
+        connectedSeatIds.add(meta.userId);
+      }
     }
+    this.room.spectators = [...spectatorMap.values()];
+    this.room.spectatorCount = this.room.spectators.length;
     for (const seat of this.room.seats) {
       seat.connected = seat.isBot || connectedSeatIds.has(seat.id);
     }
@@ -536,6 +547,7 @@ export class GameRoomDO extends DurableObject<Env> {
         startingUntilMs: null,
         seats: [],
         spectatorCount: 0,
+        spectators: [],
         createdAtMs: Date.now(),
       };
 

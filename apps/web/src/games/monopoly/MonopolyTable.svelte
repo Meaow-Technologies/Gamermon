@@ -538,6 +538,28 @@
         {/if}
       </div>
 
+      <!-- Mobile & desktop quick Spectators list inside Settings menu -->
+      <div class="rounded border border-paper-rule bg-white/60 px-2.5 py-1.5">
+        <div class="flex items-center justify-between font-mono text-[10px] font-extrabold uppercase tracking-wider opacity-75">
+          <span>Spectators</span>
+          <span>{room.spectators?.length ?? room.spectatorCount}</span>
+        </div>
+        {#if room.spectators && room.spectators.length > 0}
+          <div class="mt-1.5 flex max-h-24 flex-wrap gap-1 overflow-y-auto">
+            {#each room.spectators as spec (spec.id)}
+              <span class="inline-flex items-center gap-1 rounded border border-paper-rule bg-white px-1.5 py-0.5 text-[10.5px] font-bold">
+                {#if spec.avatarUrl}
+                  <img src={spec.avatarUrl} alt="" class="h-3.5 w-3.5 rounded-full object-cover" />
+                {/if}
+                <span class="max-w-[6.5rem] truncate">{spec.name}</span>
+              </span>
+            {/each}
+          </div>
+        {:else}
+          <div class="mt-0.5 text-[10.5px] opacity-60">None watching right now</div>
+        {/if}
+      </div>
+
       <button type="button" class="min-h-9 w-full rounded border-2 border-paper-ink bg-white font-bold hover:bg-paper-rule/30" onclick={copyRoomInvite}>
         {copiedInvite ? "Copied Invite Link!" : "Copy Invite Link"}
       </button>
@@ -765,6 +787,35 @@
           Rent tax: {Math.round(rentTaxRate * 100)}%
         {/if}
       </div>
+    </div>
+
+    <!-- Desktop Separate Spectators List -->
+    <div class="hidden rounded-[var(--radius-control)] border-2 border-line bg-surface px-3 py-2 lg:block">
+      <div class="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+        <span>Spectators</span>
+        <span class="text-foreground">{room.spectators?.length ?? room.spectatorCount}</span>
+      </div>
+      {#if !room.spectators || room.spectators.length === 0}
+        <div class="mt-1 text-[11px] text-muted">None watching</div>
+      {:else}
+        <div class="mt-1.5 max-h-28 space-y-1 overflow-y-auto">
+          {#each room.spectators as spec (spec.id)}
+            <div class="flex items-center gap-1.5 rounded bg-surface-2/70 px-1.5 py-1 text-[11px] font-bold">
+              <span class="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[8.5px]">
+                {#if spec.avatarUrl}
+                  <img src={spec.avatarUrl} alt="" class="h-full w-full object-cover" />
+                {:else}
+                  {spec.name.slice(0, 1).toUpperCase()}
+                {/if}
+              </span>
+              <span class="truncate">{spec.name}</span>
+              {#if spec.id === viewerId}
+                <span class="ml-auto font-mono text-[8.5px] uppercase text-muted">You</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
     </div>
   </aside>
 

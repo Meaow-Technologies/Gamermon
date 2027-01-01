@@ -802,8 +802,8 @@
           </div>
         </section>
 
-        <!-- ROOM CHAT -->
-        <aside class="lg:col-span-4">
+        <!-- ROOM CHAT + SPECTATORS -->
+        <aside class="space-y-4 lg:col-span-4">
           <div class="flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface lg:h-[30rem] lg:max-h-[30rem]">
             <div class="shrink-0 border-b border-line bg-surface-2/80 px-4 py-2.5 font-display text-base font-bold">
               Room Chat
@@ -837,6 +837,51 @@
                 Send
               </button>
             </form>
+          </div>
+
+          <!-- Separate Spectators List -->
+          <div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
+            <div class="flex items-center justify-between border-b border-line bg-surface-2/80 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
+              <span>Spectators</span>
+              <span class="text-foreground">{room.spectators?.length ?? room.spectatorCount}</span>
+            </div>
+            <div class="max-h-40 space-y-1.5 overflow-y-auto px-3.5 py-2.5">
+              {#if !room.spectators || room.spectators.length === 0}
+                <div class="text-xs text-muted">No spectators watching right now.</div>
+              {:else}
+                {#each room.spectators as spec (spec.id)}
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 px-2.5 py-1.5 text-left text-xs font-bold transition-colors hover:border-line-strong hover:bg-surface-2"
+                    onclick={() =>
+                      openPlayerPreview(
+                        {
+                          id: spec.id,
+                          name: spec.name,
+                          isBot: false,
+                          botDifficulty: null,
+                          connected: true,
+                          avatarUrl: spec.avatarUrl,
+                        },
+                        "#64748b",
+                        spec.name.slice(0, 1).toUpperCase(),
+                      )}
+                  >
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px] font-bold">
+                      {#if spec.avatarUrl}
+                        <img src={spec.avatarUrl} alt={spec.name} class="h-full w-full object-cover" />
+                      {:else}
+                        {spec.name.slice(0, 1).toUpperCase()}
+                      {/if}
+                    </span>
+                    <span class="truncate">{spec.name}</span>
+                    {#if spec.id === viewerId}
+                      <span class="ml-auto rounded bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-muted">You</span>
+                    {/if}
+                  </button>
+                {/each}
+              {/if}
+            </div>
           </div>
         </aside>
       </div>
