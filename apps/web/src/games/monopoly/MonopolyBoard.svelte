@@ -4,6 +4,7 @@
   import { BOARD_SPACES, fmtCash, getGridCoords, SHORT_NAMES } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import { getSeatToken } from "./art/tokens.js";
+  import type { TileFx } from "./motion.svelte.js";
 
   let {
     players,
@@ -11,6 +12,10 @@
     currentPlayerId,
     highlightedPositions = [],
     selectedPositions = [],
+    visualPositions = {},
+    hopTicks = {},
+    tileFx = {},
+    shaking = false,
     onTileClick,
     center,
   }: {
@@ -19,6 +24,10 @@
     currentPlayerId: string;
     highlightedPositions?: number[];
     selectedPositions?: number[];
+    visualPositions?: Record<string, number>;
+    hopTicks?: Record<string, { id: number; slam: boolean }>;
+    tileFx?: Record<number, TileFx>;
+    shaking?: boolean;
     onTileClick: (position: number) => void;
     center?: Snippet;
   } = $props();
@@ -29,12 +38,17 @@
   const seatIndexById = $derived(new Map(players.map((p, idx) => [p.id, idx])));
 
   const tokensByPos = $derived.by(() => {
-    const map = new Map<number, Array<{ player: PlayerState; tok: ReturnType<typeof getSeatToken> }>>();
+    const map = new Map<
+      number,
+      Array<{ player: PlayerState; tok: ReturnType<typeof getSeatToken>; hopId: number; slam: boolean }>
+    >();
     players.forEach((p, idx) => {
       if (p.bankrupt) return;
-      const list = map.get(p.position) ?? [];
-      list.push({ player: p, tok: getSeatToken(idx) });
-      map.set(p.position, list);
+      const pos = visualPositions[p.id] ?? p.position;
+      const hop = hopTicks[p.id];
+      const list = map.get(pos) ?? [];
+      list.push({ player: p, tok: getSeatToken(idx), hopId: hop?.id ?? 0, slam: hop?.slam ?? false });
+      map.set(pos, list);
     });
     return map;
   });
@@ -44,10 +58,22 @@
       const coords = getGridCoords(space.position);
       const prop = space.kind === "company" ? properties[space.position] : undefined;
       const ownerIdx = prop?.ownerId ? (seatIndexById.get(prop.ownerId) ?? -1) : -1;
+      const fx = tileFx[space.position];
       return {
         space,
         coords,
         prop,
+        fx,
+        fxClass:
+          fx?.kind === "buy"
+            ? "gm-tile-fx-buy"
+            : fx?.kind === "build"
+              ? "gm-tile-fx-build"
+              : fx?.kind === "bonus"
+                ? "gm-tile-fx-bonus"
+                : fx?.kind === "demolish"
+                  ? "gm-tile-fx-demolish"
+                  : "",
         ownerToken: ownerIdx >= 0 ? getSeatToken(ownerIdx) : null,
         tokensHere: tokensByPos.get(space.position) ?? [],
         isHighlighted: highlightSet.has(space.position),
@@ -57,7 +83,7 @@
   );
 </script>
 
-<div class="retro-shadow relative w-full rounded-[var(--radius-card)] border-2 border-line-strong bg-[var(--board-outer)] p-1.5 sm:p-2">
+<div class="retro-shadow relative w-full rounded-[var(--radius-card)] border-2 border-line-strong bg-[var(--board-outer)] p-1.5 sm:p-2 {shaking ? 'gm-board-shake' : ''}">
   <div class="grid aspect-square w-full grid-cols-11 grid-rows-11 gap-[2px] rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[2px]">
     {#each tiles as tile (tile.space.position)}
       <button
@@ -65,7 +91,9 @@
         style="grid-row: {tile.coords.row}; grid-column: {tile.coords.col}; {tile.ownerToken
           ? `box-shadow: inset 0 0 0 2px ${tile.ownerToken.color};`
           : ''}"
-        class="group relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[2px] border bg-[var(--tile-bg)] p-[1px] text-center text-[var(--tile-ink)] transition-all hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.isHighlighted
+        class="group relative flex h-full w-full flex-col items-center justify-between rounded-[2px] border bg-[var(--tile-bg)] p-[1px] text-center text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.tokensHere.length > 0
+          ? 'z-10'
+          : ''} {tile.isHighlighted
           ? 'z-10 ring-2 ring-amber-400 brightness-105'
           : tile.isSelected
             ? 'z-10 ring-2 ring-gain'
@@ -91,9 +119,13 @@
                   : ''}"
           >
             {#if tile.prop && tile.prop.buildingLevel === 5}
-              <span class="rounded-[1px] bg-black/35 px-[2px] text-[6px] text-amber-300 sm:text-[8px]">C</span>
+              {#key tile.prop.buildingLevel}
+                <span class="gm-level-badge-pop rounded-[1px] bg-black/40 px-[2px] text-[6px] text-amber-300 sm:text-[8px]">C</span>
+              {/key}
             {:else if tile.prop && tile.prop.buildingLevel > 0}
-              <span class="rounded-[1px] bg-black/35 px-[2px] text-[6px] sm:text-[8px]">{tile.prop.buildingLevel}</span>
+              {#key tile.prop.buildingLevel}
+                <span class="gm-level-badge-pop rounded-[1px] bg-black/35 px-[2px] text-[6px] sm:text-[8px]">{tile.prop.buildingLevel}</span>
+              {/key}
             {/if}
           </div>
         {/if}
@@ -153,15 +185,28 @@
           <span class="pointer-events-none absolute inset-0 animate-pulse border-2 border-amber-400"></span>
         {/if}
 
+        <!-- Landing / Buy / Bonus expanding ripple ring (clipped cleanly inside tile border) -->
+        {#if tile.fx}
+          {#key tile.fx.id}
+            <span class="pointer-events-none absolute inset-0 overflow-hidden rounded-[2px]">
+              <span
+                class="gm-tile-ripple absolute inset-1 rounded-full border-2"
+                style="border-color: {tile.fx.color};"
+              ></span>
+            </span>
+          {/key}
+        {/if}
+
         <!-- Active player tokens sitting on this space -->
         {#if tile.tokensHere.length > 0}
-          <div class="pointer-events-none absolute inset-x-0 bottom-[1px] flex flex-wrap items-center justify-center gap-[1px] sm:bottom-[2px] sm:gap-[2px]">
-            {#each tile.tokensHere as item (item.player.id)}
+          <div class="pointer-events-none absolute inset-x-0 bottom-[1px] z-10 flex flex-wrap items-center justify-center gap-[1px] sm:bottom-[2px] sm:gap-[2px]">
+            {#each tile.tokensHere as item (`${item.player.id}-${item.hopId}`)}
               <span
-                class="flex h-3 w-3 items-center justify-center rounded-full border-[1.5px] border-white text-[7px] font-bold leading-none shadow-sm sm:h-4 sm:w-4 sm:text-[9px] {item
-                  .player.id === currentPlayerId
-                  ? 'ring-2 ring-amber-300'
-                  : ''}"
+                class="flex h-3 w-3 items-center justify-center rounded-full border-[1.5px] border-white text-[7px] font-bold leading-none shadow-sm sm:h-4 sm:w-4 sm:text-[9px] {item.hopId > 0
+                  ? item.slam
+                    ? 'gm-token-slam'
+                    : 'gm-token-hop'
+                  : ''} {item.player.id === currentPlayerId ? 'gm-active-halo' : ''}"
                 style="background: {item.tok.color}; color: {item.tok.ink};"
                 title={item.player.name}
               >

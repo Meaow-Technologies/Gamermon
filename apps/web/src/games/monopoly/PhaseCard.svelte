@@ -16,6 +16,8 @@
     isHost,
     nowMs,
     lastRevealedCard,
+    diceRolling = false,
+    diceSettleKey = 0,
     onAction,
     onLobbyAction,
     onOpenManage,
@@ -26,6 +28,8 @@
     isHost: boolean;
     nowMs: number;
     lastRevealedCard: { cardId: string; title: string; description: string } | null;
+    diceRolling?: boolean;
+    diceSettleKey?: number;
     onAction: (action: Record<string, unknown>) => void;
     onLobbyAction: (action: Record<string, unknown>) => void;
     onOpenManage: (tab: "sell" | "mortgage") => void;
@@ -144,9 +148,30 @@
         }
       : null,
   );
+
+  // Changes only when a distinct phase card is dealt (keeps pre_roll -> post_roll continuous so dice never restart mid-tumble)
+  const cardTransitionKey = $derived(
+    gs.paused
+      ? "paused"
+      : phase.kind === "pre_roll" || phase.kind === "post_roll" || phase.kind === "jail_turn"
+        ? `turn-${gs.currentPlayerIndex}`
+        : phase.kind === "buy_decision"
+          ? `buy-${phase.position}`
+          : phase.kind === "auction"
+            ? `auction-${phase.position}`
+            : phase.kind === "mystery_choice"
+              ? `mystery-${phase.cardId}`
+              : phase.kind === "debt"
+                ? `debt-${phase.debtorId}-${phase.amountOwed}`
+                : phase.kind === "game_over"
+                  ? "game_over"
+                  : `${phase.kind}-${gs.currentPlayerIndex}`,
+  );
 </script>
 
 <div class="retro-shadow flex h-full flex-col justify-center gap-3 overflow-y-auto rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-3.5 text-center text-paper-ink sm:p-5">
+  {#key cardTransitionKey}
+  <div class="gm-phase-content-in space-y-3">
   {#if gs.paused}
     <div class="space-y-2.5">
       <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-amber-700">
@@ -185,10 +210,10 @@
         ⚡ Push Your Luck · {fmtClock(rerollView.leftMs)}
       </div>
       <div class="flex items-center justify-center gap-2">
-        <DiceFace value={rerollView.phase.roll.die1} size={46} />
-        <DiceFace value={rerollView.phase.roll.die2} size={46} />
+        <DiceFace value={rerollView.phase.roll.die1} size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
+        <DiceFace value={rerollView.phase.roll.die2} size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
         {#if rerollView.phase.roll.speedDie}
-          <DiceFace value={rerollView.phase.roll.speedDie} speed size={46} />
+          <DiceFace value={rerollView.phase.roll.speedDie} speed size={46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
         {/if}
       </div>
       <h3 class="font-display text-xl font-bold">
@@ -376,10 +401,10 @@
     <div class="space-y-3">
       {#if gs.lastRoll}
         <div class="flex items-center justify-center gap-2">
-          <DiceFace value={gs.lastRoll.die1} size={44} />
-          <DiceFace value={gs.lastRoll.die2} size={44} />
+          <DiceFace value={gs.lastRoll.die1} size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
+          <DiceFace value={gs.lastRoll.die2} size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
           {#if gs.lastRoll.speedDie}
-            <DiceFace value={gs.lastRoll.speedDie} speed size={44} />
+            <DiceFace value={gs.lastRoll.speedDie} speed size={44} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
           {/if}
         </div>
       {/if}
@@ -430,4 +455,6 @@
       {/if}
     </div>
   {/if}
+  </div>
+  {/key}
 </div>

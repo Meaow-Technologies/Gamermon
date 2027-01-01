@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     CHANCE_CARDS,
     getRentTaxRate,
@@ -7,12 +8,15 @@
   } from "@gamermon/monopoly-engine";
   import type { ChatMessage, RoomState } from "@gamermon/shared";
   import { prefs, setEdition, toggleTheme } from "../../lib/preferences.svelte.js";
+  import "./art/animations.css";
   import { fmtCash, fmtClock, getSpaceByPos } from "./art/boardData-helper.js";
   import { playSfx } from "./art/sound.js";
   import { getSeatToken } from "./art/tokens.js";
   import DeedCard from "./DeedCard.svelte";
+  import DiceFace from "./art/DiceFace.svelte";
   import ManagePanel from "./ManagePanel.svelte";
   import MonopolyBoard from "./MonopolyBoard.svelte";
+  import { MonopolyMotion } from "./motion.svelte.js";
   import PhaseCard from "./PhaseCard.svelte";
   import PropertiesPanel from "./PropertiesPanel.svelte";
   import RulesPanel from "./RulesPanel.svelte";
@@ -124,6 +128,21 @@
       overlay = { kind: "none" };
     }
     lastUrgentKey = key;
+  });
+
+  // Dedicated 60fps gameplay animation controller (hydration-safe, leak-free)
+  const motion = new MonopolyMotion();
+  $effect(() => () => motion.destroy());
+
+  function seatColorFor(playerId: string): string {
+    const idx = gs.players.findIndex((p) => p.id === playerId);
+    return getSeatToken(idx >= 0 ? idx : 0).color;
+  }
+
+  $effect(() => {
+    const evs = events;
+    const pls = gs.players;
+    untrack(() => motion.ingest(evs, pls, seatColorFor));
   });
 
   // Live sound cues on latest game events
@@ -247,13 +266,34 @@
   <!-- LEFT RAIL: Players + Primary Turn Flow + Economy + Utility -->
   <aside class="flex w-full flex-col gap-2 lg:max-h-full lg:w-56 lg:shrink-0 lg:overflow-y-auto xl:w-64">
     <!-- Mobile horizontal player strip / Desktop vertical cards -->
-    <div class="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+    <div class="flex gap-2 overflow-x-auto pb-1 pt-2.5 lg:flex-col lg:overflow-visible lg:pb-0 lg:pt-1">
       {#each playerCards as { p, tok, isActive, propCount, timerLeft } (p.id)}
         <div
-          class="min-w-[9.5rem] shrink-0 rounded-[var(--radius-control)] border-2 bg-surface p-2.5 transition-colors lg:min-w-0 {isActive
+          class="relative min-w-[9.5rem] shrink-0 rounded-[var(--radius-control)] border-2 bg-surface p-2.5 transition-colors lg:min-w-0 {isActive
             ? 'border-accent ring-1 ring-accent'
-            : 'border-line-strong'} {p.bankrupt ? 'opacity-45 grayscale' : ''}"
+            : 'border-line-strong'} {p.bankrupt ? 'opacity-45 grayscale' : ''} {motion.cardFlash[p.id]?.tone === 'gain'
+            ? 'gm-flash-gain'
+            : motion.cardFlash[p.id]?.tone === 'loss'
+              ? 'gm-flash-loss'
+              : ''}"
         >
+          <!-- Floating +$ / -$ / ⚡ popups -->
+          {#if motion.cashFloats[p.id]?.length}
+            <div class="pointer-events-none absolute right-1 top-0.5 z-20 flex flex-col items-end gap-0.5 lg:-top-2">
+              {#each motion.cashFloats[p.id]! as f (f.id)}
+                <span
+                  class="gm-cash-float rounded border border-white/60 px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none shadow-sm tabular-nums {f.tone ===
+                  'gain'
+                    ? 'bg-gain text-white'
+                    : f.tone === 'loss'
+                      ? 'bg-loss text-white'
+                      : 'bg-amber-300 text-paper-ink'}"
+                >
+                  {f.label}
+                </span>
+              {/each}
+            </div>
+          {/if}
           <div class="flex items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-1.5">
               <span
@@ -376,9 +416,61 @@
       currentPlayerId={projected.currentPlayerId}
       {highlightedPositions}
       selectedPositions={[...offerProps, ...requestProps]}
+      visualPositions={motion.visualPositions}
+      hopTicks={motion.hopTicks}
+      tileFx={motion.tileFx}
+      shaking={motion.boardShaking}
       onTileClick={handleTileClick}
     >
       {#snippet center()}
+        <!-- Public Drama Banner Ribbon (desktop + mobile, never blocks input) -->
+        {#if motion.banner}
+          {#key motion.banner.id}
+            <div class="pointer-events-none absolute inset-x-3 top-11 z-30 flex justify-center lg:top-12">
+              <div
+                class="gm-toast-pop rounded-[var(--radius-control)] border-2 border-paper-ink px-3 py-1 text-center shadow-lg {motion
+                  .banner.tone === 'gold'
+                  ? 'bg-amber-300 text-paper-ink'
+                  : motion.banner.tone === 'gain'
+                    ? 'bg-gain text-white'
+                    : motion.banner.tone === 'loss'
+                      ? 'bg-loss text-white'
+                      : 'bg-accent text-accent-ink'}"
+              >
+                <div class="font-display text-xs font-extrabold tracking-wide uppercase sm:text-sm">
+                  {motion.banner.text}
+                </div>
+                {#if motion.banner.sub}
+                  <div class="font-mono text-[9px] font-bold opacity-90 sm:text-[10px]">
+                    {motion.banner.sub}
+                  </div>
+                {/if}
+              </div>
+            </div>
+          {/key}
+        {/if}
+
+        <!-- 3D Flipping Public Mystery Card Reveal -->
+        {#if motion.mysteryReveal}
+          {#key motion.mysteryReveal.id}
+            <button
+              type="button"
+              class="gm-mystery-flip absolute inset-x-4 top-12 z-40 mx-auto max-w-xs rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-3 text-center text-paper-ink shadow-2xl"
+              onclick={() => motion.dismissMysteryReveal()}
+              title="Tap to dismiss"
+            >
+              <div class="font-mono text-[9px] font-extrabold uppercase tracking-widest text-accent">
+                ? Mystery · {motion.mysteryReveal.drawerName}
+              </div>
+              <div class="mt-0.5 font-display text-sm font-bold leading-tight sm:text-base">
+                {motion.mysteryReveal.title}
+              </div>
+              <p class="mt-1 text-[10px] leading-snug opacity-80 sm:text-[11px]">
+                {motion.mysteryReveal.description}
+              </p>
+            </button>
+          {/key}
+        {/if}
         <!-- Desktop full non-overlapping layered center stage -->
         <div class="hidden h-full flex-col gap-2 p-2.5 lg:flex">
           <!-- Top strip: compact ticker + Events/Chat toggle -->
@@ -417,53 +509,63 @@
           <!-- Main Stage: EXACTLY ONE paper card at a time -->
           <div class="min-h-0 flex-1">
             {#if overlay.kind === "deed"}
-              <DeedCard
-                space={getSpaceByPos(overlay.position)}
-                properties={gs.properties}
-                players={gs.players}
-                rules={gs.rules}
-                {viewerId}
-                canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
-                canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
-                canMortgage={projected.eligibility.mortgageablePositions.includes(overlay.position)}
-                canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
-                {onAction}
-                onClose={() => (overlay = { kind: "none" })}
-              />
+              {#key `deed-${overlay.position}`}
+                <div class="gm-card-enter h-full">
+                  <DeedCard
+                    space={getSpaceByPos(overlay.position)}
+                    properties={gs.properties}
+                    players={gs.players}
+                    rules={gs.rules}
+                    {viewerId}
+                    canBuild={projected.eligibility.upgradablePositions.includes(overlay.position)}
+                    canSell={projected.eligibility.sellablePositions.includes(overlay.position)}
+                    canMortgage={projected.eligibility.mortgageablePositions.includes(overlay.position)}
+                    canUnmortgage={projected.eligibility.unmortgageablePositions.includes(overlay.position)}
+                    {onAction}
+                    onClose={() => (overlay = { kind: "none" })}
+                  />
+                </div>
+              {/key}
             {:else if overlay.kind === "properties"}
-              <PropertiesPanel
-                {viewerId}
-                properties={gs.properties}
-                onInspect={(pos) => (overlay = { kind: "deed", position: pos })}
-                onClose={() => (overlay = { kind: "none" })}
-              />
+              <div class="gm-card-enter h-full">
+                <PropertiesPanel
+                  {viewerId}
+                  properties={gs.properties}
+                  onInspect={(pos) => (overlay = { kind: "deed", position: pos })}
+                  onClose={() => (overlay = { kind: "none" })}
+                />
+              </div>
             {:else if overlay.kind === "manage"}
-              <ManagePanel
-                initialTab={overlay.tab}
-                {viewerId}
-                properties={gs.properties}
-                rules={gs.rules}
-                upgradablePositions={projected.eligibility.upgradablePositions}
-                sellablePositions={projected.eligibility.sellablePositions}
-                mortgageablePositions={projected.eligibility.mortgageablePositions}
-                unmortgageablePositions={projected.eligibility.unmortgageablePositions}
-                {onAction}
-                onClose={() => (overlay = { kind: "none" })}
-              />
+              <div class="gm-card-enter h-full">
+                <ManagePanel
+                  initialTab={overlay.tab}
+                  {viewerId}
+                  properties={gs.properties}
+                  rules={gs.rules}
+                  upgradablePositions={projected.eligibility.upgradablePositions}
+                  sellablePositions={projected.eligibility.sellablePositions}
+                  mortgageablePositions={projected.eligibility.mortgageablePositions}
+                  unmortgageablePositions={projected.eligibility.unmortgageablePositions}
+                  {onAction}
+                  onClose={() => (overlay = { kind: "none" })}
+                />
+              </div>
             {:else if overlay.kind === "trade"}
-              <TradePanel
-                {viewerId}
-                players={gs.players}
-                properties={gs.properties}
-                pendingTrades={gs.pendingTrades}
-                bind:offerProps
-                bind:requestProps
-                bind:targetId={tradeTargetId}
-                {onAction}
-                onClose={() => (overlay = { kind: "none" })}
-              />
+              <div class="gm-card-enter h-full">
+                <TradePanel
+                  {viewerId}
+                  players={gs.players}
+                  properties={gs.properties}
+                  pendingTrades={gs.pendingTrades}
+                  bind:offerProps
+                  bind:requestProps
+                  bind:targetId={tradeTargetId}
+                  {onAction}
+                  onClose={() => (overlay = { kind: "none" })}
+                />
+              </div>
             {:else if overlay.kind === "surrender"}
-              <div class="flex h-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
+              <div class="gm-card-enter flex h-full flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-5 text-center text-paper-ink">
                 <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
                 <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
                 <div class="flex gap-2">
@@ -472,9 +574,11 @@
                 </div>
               </div>
             {:else if overlay.kind === "rules"}
-              <RulesPanel rules={gs.rules} onClose={() => (overlay = { kind: "none" })} />
+              <div class="gm-card-enter h-full">
+                <RulesPanel rules={gs.rules} onClose={() => (overlay = { kind: "none" })} />
+              </div>
             {:else if overlay.kind === "log"}
-              <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+              <div class="gm-card-enter flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
                 <div class="flex items-center justify-between border-b-2 border-paper-rule px-3.5 py-2.5">
                   <h3 class="font-display text-lg font-bold">Game Log &amp; Chat</h3>
                   <button type="button" class="flex h-8 w-8 items-center justify-center rounded border-2 border-paper-rule text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>✕</button>
@@ -486,7 +590,7 @@
                 </div>
               </div>
             {:else if overlay.kind === "sandbox" && room.isDevSandbox}
-              <div class="flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-loss bg-paper text-paper-ink">
+              <div class="gm-card-enter flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-loss bg-paper text-paper-ink">
                 <div class="flex items-center justify-between border-b-2 border-paper-rule px-3 py-2">
                   <h3 class="font-display text-base font-bold text-loss">Sandbox God-Controls</h3>
                   <button type="button" class="h-7 w-7 rounded border border-paper-rule text-xs font-bold" onclick={() => (overlay = { kind: "none" })}>✕</button>
@@ -522,6 +626,8 @@
                 {isHost}
                 {nowMs}
                 lastRevealedCard={projected.lastRevealedCard}
+                diceRolling={motion.diceRolling}
+                diceSettleKey={motion.diceSettleKey}
                 {onAction}
                 {onLobbyAction}
                 onOpenManage={(tab) => (overlay = { kind: "manage", tab })}
@@ -556,7 +662,13 @@
             {isMyTurn ? "● Your turn!" : `${gs.players[gs.currentPlayerIndex]?.name ?? ""}'s turn`}
           </div>
           {#if gs.lastRoll}
-            <div class="font-mono text-[11px] font-bold">Last: {gs.lastRoll.die1}+{gs.lastRoll.die2}{gs.lastRoll.speedDie ? `+${gs.lastRoll.speedDie.toUpperCase()}` : ""}</div>
+            <div class="flex items-center justify-center gap-1 pt-0.5">
+              <DiceFace value={gs.lastRoll.die1} size={26} rolling={motion.diceRolling} settleKey={motion.diceSettleKey} delayMs={0} />
+              <DiceFace value={gs.lastRoll.die2} size={26} rolling={motion.diceRolling} settleKey={motion.diceSettleKey} delayMs={55} />
+              {#if gs.lastRoll.speedDie}
+                <DiceFace value={gs.lastRoll.speedDie} speed size={26} rolling={motion.diceRolling} settleKey={motion.diceSettleKey} delayMs={110} />
+              {/if}
+            </div>
           {/if}
           <button
             type="button"
@@ -671,13 +783,13 @@
 <!-- MOBILE INLINE ACTION CARD + BOTTOM SHEET + STICKY BOTTOM DOCK -->
 {#if mobileSheetOpen}
   <div
-    class="fixed inset-0 z-40 flex items-end bg-black/55 p-2 lg:hidden"
+    class="gm-backdrop-in fixed inset-0 z-40 flex items-end bg-black/55 p-2 lg:hidden"
     role="presentation"
     onclick={(e) => {
       if (e.target === e.currentTarget) mobileSheetOpen = false;
     }}
   >
-    <div class="h-[68dvh] w-full overflow-hidden rounded-[var(--radius-card)] shadow-2xl">
+    <div class="gm-sheet-up h-[68dvh] w-full overflow-hidden rounded-[var(--radius-card)] shadow-2xl">
       {#if overlay.kind === "deed"}
         <DeedCard
           space={getSpaceByPos(overlay.position)}
@@ -775,6 +887,8 @@
           {isHost}
           {nowMs}
           lastRevealedCard={projected.lastRevealedCard}
+          diceRolling={motion.diceRolling}
+          diceSettleKey={motion.diceSettleKey}
           {onAction}
           {onLobbyAction}
           onOpenManage={(tab) => (overlay = { kind: "manage", tab })}
