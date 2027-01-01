@@ -33,18 +33,17 @@
   const totalOwned = $derived(grouped.reduce((sum, g) => sum + g.items.length, 0));
 </script>
 
-<div
-  class="flex max-h-full w-full flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
-  style="box-shadow: 0 0 28px -8px rgba(56,189,248,0.28), 0 18px 36px rgba(0,0,0,0.42);"
->
-  <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
+<div class="retro-shadow flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+  <div class="flex shrink-0 items-center justify-between gap-3 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
     <div>
+      <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Owned Assets</div>
       <h3 class="font-display text-lg font-bold leading-tight">Your Properties</h3>
-      <p class="font-mono text-[10px] opacity-75">{totalOwned} owned · tap any row for deed</p>
+      <p class="font-mono text-[9.5px] text-paper-ink/65">{totalOwned} owned · tap any row for deed</p>
     </div>
     <button
       type="button"
-      class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25"
+      aria-label="Close properties"
+      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-ink/35 bg-white/75 text-xs font-bold text-paper-ink transition-colors hover:border-paper-ink hover:bg-white"
       onclick={onClose}
     >
       ✕

@@ -14,6 +14,7 @@
   } from "@gamermon/shared";
   import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
+  import Navbar from "../components/Navbar.svelte";
   import PlayerPreviewModal from "../components/PlayerPreviewModal.svelte";
   import MonopolyTable from "../games/monopoly/MonopolyTable.svelte";
   import { SEAT_TOKENS, getSeatToken } from "../games/monopoly/art/tokens.js";
@@ -561,60 +562,112 @@
     onSendChat={sendChatText}
   />
 {:else}
-  <div class="mx-auto max-w-5xl space-y-5 px-3 py-5 sm:px-6 sm:py-8">
-    {#if !room}
-      <div class="rounded-[var(--radius-card)] border-2 border-line-strong bg-surface p-10 text-center text-sm text-muted">
-        {auth.user ? `Connecting to room #${code.toUpperCase()}…` : "Sign in above to enter the room."}
-      </div>
-    {:else}
-      <div class="grid gap-5 lg:grid-cols-12">
-        {#if idleCountdownLabel}
-          <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-amber-500 bg-amber-100 px-4 py-2.5 text-paper-ink lg:col-span-12">
-            <span class="text-xs font-bold">
-              Idle warning: send a message or make a change to keep this room open.
-            </span>
-            <span class="shrink-0 rounded border border-paper-ink bg-paper-ink px-2 py-0.5 font-mono text-xs font-black tabular-nums text-amber-300">
-              {idleCountdownLabel}
-            </span>
-          </div>
-        {/if}
-        <!-- MAIN WAITING ROOM CARD (Clean list layout inspired by your screenshot!) -->
-        <section class="lg:col-span-8">
-          <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong border-l-4 border-l-[#6366f1] bg-surface">
-            <!-- Top header bar -->
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-2/80 px-4 py-3">
-              <div class="flex flex-wrap items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider">
-                <span class="text-sm font-black text-foreground">#{room.code}</span>
-                <span class="flex items-center gap-1 rounded border border-line-strong bg-surface px-1.5 py-0.5 text-[10px] text-muted">
-                  {#if room.isPrivate}
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
-                      <rect x="4" y="11" width="16" height="10" rx="2" />
-                      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                    </svg>
-                    <span>PRIVATE</span>
-                  {:else}
-                    <span>OPEN</span>
-                  {/if}
+  <div class="flex min-h-screen flex-col bg-canvas text-foreground">
+    <Navbar />
+
+    <div class="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      {#if !room}
+        <div class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-10 text-center text-paper-ink">
+          <div class="font-mono text-[10px] font-bold uppercase tracking-widest opacity-65">Room #{code.toUpperCase()}</div>
+          <p class="mt-2 font-display text-lg font-bold">
+            {auth.user ? `Connecting to room #${code.toUpperCase()}…` : "Sign in above to enter the room."}
+          </p>
+        </div>
+      {:else}
+        <!-- Rich Editorial Room Header Band (matches homepage design language!) -->
+        <section class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+          <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-extrabold uppercase tracking-widest">
+                <span class="inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white/80 px-2.5 py-0.5 text-paper-ink">
+                  <span class="h-2 w-2 rounded-full {wsStatus === 'open' ? 'bg-gain' : 'bg-amber-500'}" title={wsStatus}></span>
+                  <span>#{room.code}</span>
                 </span>
-                <span class="rounded border border-line px-1.5 py-0.5 text-[10px] text-muted">
-                  {room.mode.toUpperCase()}
+                <span class="rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-paper-rule/25 px-2 py-0.5">
+                  {room.isPrivate ? "Private" : "Open"}
+                </span>
+                <span class="rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-paper-rule/25 px-2 py-0.5">
+                  {room.mode}
                 </span>
                 {#if room.isDevSandbox}
-                  <span class="rounded border border-loss px-1.5 py-0.5 text-[10px] text-loss">SANDBOX</span>
+                  <span class="rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 px-2 py-0.5 text-loss">
+                    Sandbox
+                  </span>
                 {/if}
               </div>
 
-              <div class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted">
-                <span class="hidden sm:inline">Waiting for players…</span>
-                <span class="text-foreground">{room.seats.length}/{room.maxPlayers}</span>
-                <span class="h-2 w-2 rounded-full {wsStatus === 'open' ? 'bg-gain' : 'bg-amber-400'}" title={wsStatus}></span>
+              <h1 class="font-display text-2xl font-bold leading-tight sm:text-3xl">
+                Monopoly Waiting Room
+              </h1>
+              <p class="max-w-xl text-xs text-paper-ink/75 sm:text-sm">
+                Pick your colour, invite friends, and lock in the table rules before the host starts the match.
+              </p>
+            </div>
+
+            <div class="flex shrink-0 flex-wrap items-center gap-2">
+              <div class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white/85 px-3 py-1.5 text-center font-mono">
+                <div class="text-[9px] font-bold uppercase tracking-widest text-paper-ink/60">Seats</div>
+                <div class="text-sm font-black tabular-nums">{room.seats.length}/{room.maxPlayers}</div>
+              </div>
+              <div class="rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-paper-rule/25 px-3 py-1.5 text-center font-mono">
+                <div class="text-[9px] font-bold uppercase tracking-widest text-paper-ink/60">Watching</div>
+                <div class="text-sm font-black tabular-nums">{room.spectators?.length ?? room.spectatorCount}</div>
               </div>
             </div>
+          </div>
+
+          <!-- Active Table Rule Chips -->
+          <div class="flex flex-wrap items-center gap-2 border-t border-paper-rule bg-paper-rule/20 px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-paper-ink/80 sm:px-5">
+            <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
+              {room.requireFullSetToBuild ? "Full-Set Build" : "Logic 1 Build"}
+            </span>
+            <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
+              {room.setCompletionBonusEnabled ? "+1 Set Bonus: On" : "+1 Set Bonus: Off"}
+            </span>
+            <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
+              {room.rerollChargesEnabled ? "⚡ Reroll: On" : "⚡ Reroll: Off"}
+            </span>
+            <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
+              Rent Tax: {room.rentTaxMode}
+            </span>
+            <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
+              Anonymous Auctions
+            </span>
+          </div>
+        </section>
+
+        <div class="grid gap-5 lg:grid-cols-12">
+          {#if idleCountdownLabel}
+            <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-amber-500 bg-amber-100 px-4 py-2.5 text-paper-ink lg:col-span-12">
+              <span class="text-xs font-bold">
+                Idle warning: send a message or make a change to keep this room open.
+              </span>
+              <span class="shrink-0 rounded border border-paper-ink bg-paper-ink px-2 py-0.5 font-mono text-xs font-black tabular-nums text-amber-300">
+                {idleCountdownLabel}
+              </span>
+            </div>
+          {/if}
+          <!-- MAIN WAITING ROOM CARD (Clean list layout inspired by your screenshot!) -->
+          <section class="lg:col-span-8">
+            <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+              <!-- Top header bar -->
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-paper-ink bg-paper px-4 py-3">
+                <div>
+                  <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Lobby Roster</div>
+                  <h2 class="font-display text-lg font-bold leading-tight">Seated Players</h2>
+                </div>
+
+                <div class="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-paper-ink/70">
+                  <span class="hidden sm:inline">Waiting for players…</span>
+                  <span class="text-paper-ink">{room.seats.length}/{room.maxPlayers}</span>
+                  <span class="h-2 w-2 rounded-full {wsStatus === 'open' ? 'bg-gain' : 'bg-amber-500'}" title={wsStatus}></span>
+                </div>
+              </div>
 
             <!-- Clean stacked Player List (NOT a grid!) -->
             <div class="space-y-2 p-4">
               {#each seatRows as { seat, tok } (seat.id)}
-                <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-line bg-surface-2/60 px-3 py-2.5 transition-colors">
+                <div class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 px-3 py-2.5 transition-colors hover:border-paper-ink/60">
                   <button
                     type="button"
                     disabled={seat.isBot}
@@ -624,10 +677,10 @@
                     <!-- Color-framed large square avatar / token badge -->
                     <div
                       class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 text-lg font-black shadow-sm"
-                      style="border-color: {tok.color}; background: color-mix(in srgb, {tok.color} 20%, transparent); color: {tok.color};"
+                      style="border-color: {tok.color}; background: color-mix(in srgb, {tok.color} 18%, #fff); color: {tok.color};"
                     >
                       {#if seat.avatarUrl}
-                        <img src={seat.avatarUrl} alt={seat.name} class="h-full w-full rounded-[4px] object-cover" />
+                        <img src={seat.avatarUrl} alt={seat.name} class="h-full w-full rounded-[2px] object-cover" />
                       {:else}
                         {tok.glyph}
                       {/if}
@@ -636,17 +689,17 @@
                     <div class="min-w-0">
                       <div class="flex flex-wrap items-center gap-1.5">
                         <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" style="background: {tok.color};"></span>
-                        <span class="truncate text-sm font-extrabold {seat.isBot ? '' : 'underline-offset-2 hover:underline'}">{seat.name}</span>
+                        <span class="truncate text-sm font-extrabold text-paper-ink {seat.isBot ? '' : 'underline-offset-2 hover:underline'}">{seat.name}</span>
                         {#if seat.id === viewerId}
-                          <span class="rounded bg-surface px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-muted">You</span>
+                          <span class="rounded border border-paper-ink/25 bg-paper px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-paper-ink/70">You</span>
                         {/if}
                         {#if seat.isBot}
-                          <span class="rounded border border-line-strong px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-muted">Bot</span>
+                          <span class="rounded border border-paper-ink/35 bg-paper-rule/25 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-paper-ink/70">Bot</span>
                         {/if}
                       </div>
-                      <div class="mt-0.5 flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-muted">
+                      <div class="mt-0.5 flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-wider text-paper-ink/60">
                         {#if seat.id === room.hostId}
-                          <span class="text-amber-500">Host</span>
+                          <span class="text-amber-700">Host</span>
                         {:else}
                           <span>{seat.connected ? "Ready" : "Reconnecting…"}</span>
                         {/if}
@@ -666,7 +719,7 @@
                     <div class="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        class="min-h-8 rounded-[var(--radius-control)] border border-amber-500/70 bg-amber-500/10 px-2.5 text-xs font-bold text-amber-500 hover:bg-amber-500/20"
+                        class="min-h-8 rounded-[var(--radius-control)] border border-amber-700/60 bg-amber-100 px-2.5 text-xs font-bold text-amber-900 hover:bg-amber-200"
                         title="Kick player (can rejoin)"
                         onclick={() => sendLobby({ kind: "kick_player", seatId: seat.id })}
                       >
@@ -690,7 +743,7 @@
                 <button
                   type="button"
                   disabled={!isHost}
-                  class="flex min-h-14 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-dashed border-line-strong/60 bg-transparent px-3 py-2 text-xs font-bold text-muted transition-colors {isHost ? 'hover:border-accent hover:bg-accent/5 hover:text-foreground' : 'cursor-default opacity-60'}"
+                  class="flex min-h-14 w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border-2 border-dashed border-paper-ink/25 bg-transparent px-3 py-2 text-xs font-bold text-paper-ink/60 transition-colors {isHost ? 'hover:border-paper-ink hover:bg-white/60 hover:text-paper-ink' : 'cursor-default opacity-60'}"
                   onclick={() => (isHost ? openInviteModal() : undefined)}
                 >
                   <span class="text-lg leading-none">+</span>
@@ -701,8 +754,8 @@
 
             <!-- "Your colour:" Swatch Picker -->
             {#if mySeat && !isSpectator}
-              <div class="flex flex-wrap items-center justify-center gap-3 border-t border-line px-4 py-3">
-                <span class="text-xs font-bold text-muted">Your colour:</span>
+              <div class="flex flex-wrap items-center justify-center gap-3 border-t border-paper-rule px-4 py-3">
+                <span class="font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/65">Your colour:</span>
                 <div class="flex items-center gap-2">
                   {#each colorSwatches as { tok, isMine, taken } (tok.index)}
                     <button
@@ -710,8 +763,8 @@
                       disabled={taken}
                       aria-label={`Pick colour ${tok.index + 1}`}
                       class="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border-2 transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-30 {isMine
-                        ? 'scale-105 border-white ring-2 ring-foreground'
-                        : 'border-transparent hover:scale-105'}"
+                        ? 'scale-105 border-paper-ink ring-2 ring-paper-ink/40'
+                        : 'border-paper-ink/20 hover:scale-105'}"
                       style="background: {tok.color}; color: {tok.ink};"
                       onclick={() => sendLobby({ kind: "pick_color", colorIndex: tok.index })}
                     >
@@ -727,7 +780,7 @@
             {/if}
 
             <!-- Host & Player Action Toolbar -->
-            <div class="space-y-3 border-t border-line bg-surface-2/60 p-4">
+            <div class="space-y-3 border-t-2 border-paper-rule bg-paper-rule/20 p-4">
               <div class="flex flex-wrap items-center gap-2">
                 {#if isHost}
                   <!-- Joined [Difficulty ⌄ | Add Bot] button matching screenshot -->
@@ -735,7 +788,6 @@
                     <CustomSelect
                       label="Bot difficulty"
                       compact
-                      variant="surface"
                       bind:value={botDiff}
                       options={[
                         { value: "easy", label: "Easy" },
@@ -746,7 +798,7 @@
                     <button
                       type="button"
                       disabled={room.seats.length >= room.maxPlayers}
-                      class="ml-1 min-h-9 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-xs font-bold hover:bg-surface-2 disabled:opacity-40"
+                      class="ml-1 min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold text-paper-ink hover:bg-paper-rule/25 disabled:opacity-40"
                       onclick={() => sendLobby({ kind: "add_bot", difficulty: botDiff })}
                     >
                       + Add Bot
@@ -755,7 +807,7 @@
 
                   <button
                     type="button"
-                    class="min-h-9 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-xs font-bold hover:bg-surface-2"
+                    class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
                     onclick={openInviteModal}
                   >
                     Invite Friends
@@ -764,7 +816,7 @@
 
                 <button
                   type="button"
-                  class="min-h-9 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-xs font-bold hover:bg-surface-2"
+                  class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
                   onclick={copyInvite}
                 >
                   {copied ? "Copied!" : "Copy link"}
@@ -773,7 +825,7 @@
                 {#if isHost && !room.isDevSandbox}
                   <button
                     type="button"
-                    class="min-h-9 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3 text-xs font-bold hover:bg-surface-2"
+                    class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
                     onclick={() => sendLobby({ kind: "update_config", config: { isPrivate: !room!.isPrivate } })}
                   >
                     {room.isPrivate ? "Make open" : "Make private"}
@@ -786,7 +838,7 @@
                   {#if isHost}
                     <button
                       type="button"
-                      class="min-h-10 rounded-[var(--radius-control)] border-2 border-line-strong bg-surface px-3.5 text-xs font-bold hover:bg-surface-2"
+                      class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3.5 text-xs font-bold text-paper-ink hover:bg-paper-rule/25"
                       onclick={openSetupModal}
                     >
                       ↻ Change setup
@@ -794,7 +846,7 @@
                   {/if}
                   <button
                     type="button"
-                    class="min-h-10 rounded-[var(--radius-control)] border-2 border-loss/60 bg-loss/5 px-3.5 text-xs font-bold text-loss hover:bg-loss/15"
+                    class="min-h-10 rounded-[var(--radius-control)] border-2 border-loss/70 bg-loss/5 px-3.5 text-xs font-bold text-loss hover:bg-loss/15"
                     onclick={leaveRoom}
                   >
                     ← Leave
@@ -810,7 +862,7 @@
                     Start Game →
                   </button>
                 {:else}
-                  <span class="font-mono text-[11px] font-bold text-muted">Waiting for host to start…</span>
+                  <span class="font-mono text-[11px] font-bold text-paper-ink/65">Waiting for host to start…</span>
                 {/if}
               </div>
             </div>
@@ -819,35 +871,36 @@
 
         <!-- ROOM CHAT + SPECTATORS -->
         <aside class="space-y-4 lg:col-span-4">
-          <div class="flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface lg:h-[30rem] lg:max-h-[30rem]">
-            <div class="shrink-0 border-b border-line bg-surface-2/80 px-4 py-2.5 font-display text-base font-bold">
-              Room Chat
+          <div class="retro-shadow flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink lg:h-[30rem] lg:max-h-[30rem]">
+            <div class="shrink-0 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
+              <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Live Table</div>
+              <div class="font-display text-base font-bold leading-tight">Room Chat</div>
             </div>
             <div bind:this={lobbyChatEl} class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3.5 py-3 text-xs">
               {#if chat.length === 0}
-                <div class="text-muted">Say hi while waiting for players…</div>
+                <div class="text-paper-ink/60">Say hi while waiting for players…</div>
               {:else}
                 {#each chat as msg (msg.id)}
-                  <div class="leading-snug {msg.system ? 'font-mono text-[11px] italic text-muted' : ''}">
+                  <div class="leading-snug {msg.system ? 'font-mono text-[10.5px] italic text-paper-ink/65' : ''}">
                     {#if !msg.system}
-                      <span class="font-bold text-accent">{msg.senderName}: </span>
+                      <span class="font-extrabold text-paper-ink">{msg.senderName}: </span>
                     {/if}
                     <span class="break-words">{msg.text}</span>
                   </div>
                 {/each}
               {/if}
             </div>
-            <form class="flex shrink-0 gap-2 border-t border-line p-2.5" onsubmit={sendChat}>
+            <form class="flex shrink-0 gap-2 border-t border-paper-rule bg-paper-rule/20 p-2.5" onsubmit={sendChat}>
               <input
                 type="text"
                 maxlength="300"
                 placeholder="Type a message..."
                 bind:value={chatInput}
-                class="min-h-10 min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-line bg-surface-2 px-3 text-xs"
+                class="min-h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink/70 bg-white px-3 text-xs text-paper-ink placeholder:text-paper-ink/45"
               />
               <button
                 type="submit"
-                class="min-h-10 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-3.5 text-xs font-bold text-accent-ink"
+                class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-3.5 text-xs font-bold text-paper hover:opacity-90"
               >
                 Send
               </button>
@@ -855,14 +908,14 @@
           </div>
 
           <!-- Separate Spectators List (collapsed by default on mobile to save space; open on desktop) -->
-          <div class="overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
+          <div class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
             <button
               type="button"
-              class="flex w-full items-center justify-between border-b border-line bg-surface-2/80 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-muted lg:pointer-events-none"
+              class="flex w-full items-center justify-between border-b border-paper-rule bg-paper-rule/20 px-4 py-2 font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/75 lg:pointer-events-none"
               onclick={() => (mobileSpectatorsOpen = !mobileSpectatorsOpen)}
             >
               <span>Spectators</span>
-              <span class="flex items-center gap-1.5 text-foreground">
+              <span class="flex items-center gap-1.5 text-paper-ink">
                 <span>{room.spectators?.length ?? room.spectatorCount}</span>
                 <svg
                   width="12"
@@ -880,13 +933,13 @@
             </button>
             <div class="max-h-44 space-y-1.5 overflow-y-auto px-3.5 py-2.5 {mobileSpectatorsOpen ? 'block' : 'hidden'} lg:block">
               {#if !room.spectators || room.spectators.length === 0}
-                <div class="text-xs text-muted">No spectators watching right now.</div>
+                <div class="text-xs text-paper-ink/60">No spectators watching right now.</div>
               {:else}
                 {#each room.spectators as spec (spec.id)}
-                  <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-line bg-surface-2/60 px-2.5 py-1.5">
+                  <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-paper-rule bg-white/75 px-2.5 py-1.5">
                     <button
                       type="button"
-                      class="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold transition-opacity hover:opacity-85"
+                      class="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-bold text-paper-ink transition-opacity hover:opacity-85"
                       onclick={() =>
                         openPlayerPreview(
                           {
@@ -902,7 +955,7 @@
                           "Spectator",
                         )}
                     >
-                      <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line-strong bg-surface text-[10px] font-bold">
+                      <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-paper-ink/40 bg-paper text-[10px] font-bold">
                         {#if spec.avatarUrl}
                           <img src={spec.avatarUrl} alt={spec.name} class="h-full w-full object-cover" />
                         {:else}
@@ -911,7 +964,7 @@
                       </span>
                       <span class="truncate">{spec.name}</span>
                       {#if spec.id === viewerId}
-                        <span class="ml-1 rounded bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-muted">You</span>
+                        <span class="ml-1 rounded border border-paper-ink/25 bg-paper px-1 py-0.5 font-mono text-[9px] uppercase text-paper-ink/70">You</span>
                       {/if}
                     </button>
                     {#if isHost && room.status === "lobby"}
@@ -929,7 +982,7 @@
                         {#if room.seats.some((s) => s.id !== room!.hostId)}
                           <button
                             type="button"
-                            class="min-h-7 rounded-[var(--radius-control)] border border-accent/70 bg-accent/10 px-2 font-mono text-[10px] font-bold text-accent hover:bg-accent/20"
+                            class="min-h-7 rounded-[var(--radius-control)] border border-paper-ink/50 bg-white px-2 font-mono text-[10px] font-bold text-paper-ink hover:border-paper-ink hover:bg-paper-rule/25"
                             title="Swap spectator with a seated player or bot"
                             onclick={() => (swapTargetSpec = { id: spec.id, name: spec.name })}
                           >
@@ -944,8 +997,23 @@
             </div>
           </div>
         </aside>
+        </div>
+      {/if}
+    </div>
+
+    <footer class="border-t border-line px-4 py-6 text-center text-xs text-muted sm:px-6">
+      <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 sm:flex-row">
+        <span>
+          <a
+            href="https://github.com/Meaow-Technologies/Gamermon"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-bold text-foreground underline-offset-2 hover:underline"
+          >Gamermon</a> — Open source by Meaow Technologies (MIT)
+        </span>
+        <span class="opacity-80">Independent project · Open source</span>
       </div>
-    {/if}
+    </footer>
   </div>
 {/if}
 

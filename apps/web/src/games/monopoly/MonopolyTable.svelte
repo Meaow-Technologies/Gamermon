@@ -1277,12 +1277,13 @@
                     />
                   </div>
                 {:else if overlay.kind === "surrender"}
-                  <div data-gm-popup="true" class="gm-card-enter pointer-events-auto flex w-full max-w-sm flex-col items-center justify-center gap-3 rounded-[6px] border-2 border-loss bg-paper p-5 text-center text-paper-ink shadow-2xl">
+                  <div data-gm-popup="true" class="gm-card-enter retro-shadow pointer-events-auto flex w-full max-w-sm flex-col items-center justify-center gap-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
+                    <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-loss">Forfeit</div>
                     <h3 class="font-display text-xl font-bold text-loss">Surrender Match?</h3>
                     <p class="text-xs opacity-80">You'll go bankrupt immediately and forfeit remaining turns.</p>
                     <div class="flex gap-2">
-                      <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); closeOverlay(); }}>Confirm Surrender</button>
-                      <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={closeOverlay}>Cancel</button>
+                      <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-4 text-xs font-bold text-white" onclick={() => { onAction({ kind: "surrender" }); closeOverlay(); }}>Confirm Surrender</button>
+                      <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-4 text-xs font-bold" onclick={closeOverlay}>Cancel</button>
                     </div>
                   </div>
                 {:else if overlay.kind === "rules"}
@@ -1292,12 +1293,21 @@
                 {:else if overlay.kind === "log"}
                   <div
                     data-gm-popup="true"
-                    class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[28.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
-                    style="box-shadow: 0 0 28px -8px rgba(56,189,248,0.28), 0 18px 36px rgba(0,0,0,0.42);"
+                    class="gm-card-enter retro-shadow pointer-events-auto flex max-h-[92%] w-full max-w-[28.5rem] flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink"
                   >
-                    <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-2.5 text-paper">
-                      <h3 class="font-display text-lg font-bold">Full History</h3>
-                      <button type="button" class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25" onclick={closeOverlay}>✕</button>
+                    <div class="flex shrink-0 items-center justify-between gap-3 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
+                      <div>
+                        <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Match Feed</div>
+                        <h3 class="font-display text-lg font-bold leading-tight">Full History</h3>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close history"
+                        class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-ink/35 bg-white/75 text-xs font-bold text-paper-ink transition-colors hover:border-paper-ink hover:bg-white"
+                        onclick={closeOverlay}
+                      >
+                        ✕
+                      </button>
                     </div>
                     <div class="flex-1 space-y-1.5 overflow-y-auto p-3 text-[12.5px]">
                       {#each visibleEvents.slice(-60).reverse() as ev (ev.seq)}
@@ -1308,11 +1318,21 @@
                 {:else if overlay.kind === "sandbox" && room.isDevSandbox}
                   <div
                     data-gm-popup="true"
-                    class="gm-card-enter pointer-events-auto flex max-h-[92%] w-full max-w-[27.5rem] flex-col overflow-hidden rounded-[6px] border-2 border-loss bg-paper text-paper-ink shadow-2xl"
+                    class="gm-card-enter retro-shadow pointer-events-auto flex max-h-[92%] w-full max-w-[27.5rem] flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink"
                   >
-                    <div class="flex items-center justify-between border-b-2 border-paper-rule px-3 py-2">
-                      <h3 class="font-display text-base font-bold text-loss">Sandbox God-Controls</h3>
-                      <button type="button" class="h-7 w-7 rounded border border-paper-rule text-xs font-bold" onclick={closeOverlay}>✕</button>
+                    <div class="flex items-center justify-between border-b-2 border-paper-ink bg-paper px-4 py-2.5">
+                      <div>
+                        <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-loss">Developer Tools</div>
+                        <h3 class="font-display text-base font-bold text-paper-ink">Sandbox God-Controls</h3>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close sandbox controls"
+                        class="flex h-7 w-7 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-ink/35 bg-white/75 text-xs font-bold text-paper-ink transition-colors hover:border-paper-ink hover:bg-white"
+                        onclick={closeOverlay}
+                      >
+                        ✕
+                      </button>
                     </div>
                     <div class="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
                       <div class="flex gap-1.5">

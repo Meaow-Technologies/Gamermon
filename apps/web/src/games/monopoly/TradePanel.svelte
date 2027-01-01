@@ -220,18 +220,17 @@
   );
 </script>
 
-<div
-  class="flex max-h-full w-full flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
-  style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.34), 0 18px 36px rgba(0,0,0,0.46);"
->
-  <div class="flex shrink-0 items-center justify-between bg-paper-ink px-3.5 py-2 text-paper">
+<div class="retro-shadow flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+  <div class="flex shrink-0 items-center justify-between gap-3 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
     <div>
+      <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Exchange Desk</div>
       <h3 class="font-display text-lg font-bold leading-tight">⇄ Trade</h3>
-      <p class="font-mono text-[9.5px] opacity-75">Sorted by category · upgraded tiles refund buildings</p>
+      <p class="font-mono text-[9.5px] text-paper-ink/65">Sorted by category · upgraded tiles refund buildings</p>
     </div>
     <button
       type="button"
-      class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-[11px] font-bold text-paper hover:bg-white/25"
+      aria-label="Close trade"
+      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-ink/35 bg-white/75 text-[11px] font-bold text-paper-ink transition-colors hover:border-paper-ink hover:bg-white"
       onclick={onClose}
     >
       ✕
