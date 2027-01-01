@@ -501,7 +501,7 @@
   <button
     type="button"
     aria-label="Game menu and settings"
-    class="retro-shadow flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border-2 border-line-strong bg-surface/95 text-foreground backdrop-blur transition-colors hover:bg-surface-2"
+    class="retro-shadow flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] border-2 border-line-strong bg-surface/98 text-foreground transition-colors hover:bg-surface-2"
     onclick={() => (settingsOpen = !settingsOpen)}
   >
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -790,7 +790,7 @@
           {#key motion.activeThrow.id}
             <button
               type="button"
-              class="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/50 backdrop-blur-[2px]"
+              class="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/62"
               onclick={() => motion.skipReveal()}
               title="Tap to skip animation"
             >
@@ -961,7 +961,7 @@
               <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-3">
                 <div class="pointer-events-auto flex max-h-full w-full items-center justify-center">
                   {#if motion.revealPending}
-                    <div class="flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-white/15 bg-black/65 px-5 py-3 text-center text-white/95 backdrop-blur-xs">
+                    <div class="flex flex-col items-center gap-2 rounded-[var(--radius-control)] border border-white/15 bg-black/78 px-5 py-3 text-center text-white/95">
                       <div class="font-mono text-xs font-bold uppercase tracking-widest text-amber-300">
                         {motion.activeThrow && !motion.activeThrow.settled ? "Rolling…" : "Moving…"}
                       </div>
@@ -1615,7 +1615,7 @@
   <button
     type="button"
     aria-label="Open properties, build, mortgage, and trade menu"
-    class="fixed bottom-[8.75rem] right-0 z-30 flex h-14 w-7 items-center justify-center rounded-l-[10px] border-2 border-r-0 border-line-strong bg-surface/95 text-foreground shadow-lg backdrop-blur transition-transform active:scale-95 lg:hidden"
+    class="fixed bottom-[8.75rem] right-0 z-30 flex h-14 w-7 items-center justify-center rounded-l-[10px] border-2 border-r-0 border-line-strong bg-surface/98 text-foreground shadow-lg transition-transform active:scale-95 lg:hidden"
     onclick={() => (mobileToolsOpen = true)}
     ontouchstart={onDrawerEdgeTouchStart}
     ontouchend={onDrawerEdgeTouchEnd}
@@ -1644,7 +1644,7 @@
   >
     <aside
       aria-label="Game tools"
-      class="gm-drawer-in flex h-full w-64 max-w-[78vw] flex-col justify-center gap-2.5 border-l-2 border-line-strong bg-surface/98 p-4 shadow-2xl backdrop-blur"
+      class="gm-drawer-in flex h-full w-64 max-w-[78vw] flex-col justify-center gap-2.5 border-l-2 border-line-strong bg-surface p-4 shadow-2xl"
       ontouchstart={onDrawerPanelTouchStart}
       ontouchend={onDrawerPanelTouchEnd}
     >
@@ -1724,7 +1724,7 @@
 {/if}
 
 <!-- Sticky Mobile Primary Action Bar (reclaimed full space — crisp & spacious!) -->
-<div class="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface/95 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
+<div class="fixed inset-x-0 bottom-0 z-30 border-t border-line-strong bg-surface px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 lg:hidden">
   {#if motion.revealPending}
     <button
       type="button"

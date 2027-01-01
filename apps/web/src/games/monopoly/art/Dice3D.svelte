@@ -80,15 +80,16 @@
   style="width: {size}px; height: {size}px; perspective: {size * 5.2}px;"
   aria-label={speed ? `Speed die ${String(value).toUpperCase()}` : `Die ${value}`}
 >
-  <!-- Grounded felt shadow -->
+  <!-- Grounded soft felt shadow (radial-gradient instead of expensive blur filter!) -->
   <div
-    class="pointer-events-none absolute -bottom-2.5 h-3 w-[88%] rounded-full bg-black/55 blur-[5px] {rolling
+    class="pointer-events-none absolute -bottom-2.5 h-3.5 w-[96%] rounded-full {rolling
       ? variant === 0
         ? 'gm-die3d-shadow-a'
         : variant === 1
           ? 'gm-die3d-shadow-b'
           : 'gm-die3d-shadow-c'
-      : 'opacity-45'}"
+      : 'opacity-55'}"
+    style="background: radial-gradient(closest-side, rgba(0,0,0,0.6), rgba(0,0,0,0.18) 55%, transparent);"
   ></div>
 
   <!-- 3D Cube -->
@@ -107,7 +108,7 @@
         class="gm-die3d-face absolute inset-0 flex items-center justify-center rounded-[18%] border-[2px] {speed
           ? 'border-white/40 bg-[var(--dice-speed)] text-white'
           : 'border-black/25 bg-[var(--dice-face)] text-[var(--dice-pip)]'}"
-        style="transform: {f.tf}; backface-visibility: hidden; box-shadow: inset 0 2px 5px rgba(255,255,255,0.45), inset 0 -3px 6px rgba(0,0,0,0.18);"
+        style="transform: {f.tf}; backface-visibility: hidden; background-image: linear-gradient(145deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 48%, rgba(0,0,0,0.12) 100%);"
       >
         {#if f.val === "bus" || f.val === "m1"}
           <span class="font-mono font-extrabold tracking-tight text-white" style="font-size: {Math.round(size * (f.val === 'bus' ? 0.28 : 0.34))}px;">

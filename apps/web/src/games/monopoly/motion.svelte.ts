@@ -542,7 +542,7 @@ export class MonopolyMotion {
   private triggerTileFx(pos: number, kind: TileFxKind, color: string): void {
     const id = this.nextId++;
     this.tileFx = { ...this.tileFx, [pos]: { id, kind, color } };
-    const duration = kind === "bonus" ? 1450 : 1080;
+    const duration = kind === "bonus" ? 1200 : 950;
     this.schedule(() => {
       if (this.tileFx[pos]?.id === id) {
         const next = { ...this.tileFx };
@@ -568,7 +568,7 @@ export class MonopolyMotion {
           delete next[playerId];
           this.cardFlash = next;
         }
-      }, 1200);
+      }, 1000);
     }
 
     this.schedule(() => {
@@ -579,7 +579,7 @@ export class MonopolyMotion {
       if (filtered.length > 0) next[playerId] = filtered;
       else delete next[playerId];
       this.cashFloats = next;
-    }, 2280);
+    }, 2100);
   }
 
   private showBanner(text: string, sub: string | undefined, tone: DramaBanner["tone"]): void {
@@ -592,7 +592,7 @@ export class MonopolyMotion {
     this.bannerTimer = this.schedule(() => {
       if (this.banner?.id === id) this.banner = null;
       this.bannerTimer = null;
-    }, 3200);
+    }, 3000);
   }
 
   private showMysteryReveal(title: string, description: string, drawerName: string): void {
@@ -629,7 +629,7 @@ export class MonopolyMotion {
       this.shakeTimer = this.schedule(() => {
         this.boardShaking = false;
         this.shakeTimer = null;
-      }, 600);
+      }, 540);
     }, 16);
   }
 

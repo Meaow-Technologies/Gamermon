@@ -61,7 +61,7 @@
     viewBox="0 0 36 36"
     fill="none"
     style="animation-delay: {delayMs}ms;"
-    class="shrink-0 drop-shadow-sm {rolling ? 'gm-die-tumble' : settleKey > 0 ? 'gm-die-settle' : ''}"
+    class="shrink-0 {rolling ? 'gm-die-tumble' : settleKey > 0 ? 'gm-die-settle' : ''}"
     aria-label={speed ? `Speed die ${String(value).toUpperCase()}` : `Die ${value}`}
   >
     <rect

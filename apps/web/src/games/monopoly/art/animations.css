@@ -1,67 +1,80 @@
 /*
- * Gamermon Monopoly — Dedicated 60fps Gameplay Animations
+ * Gamermon Monopoly — Silky 60fps Compositor-Only Gameplay Animations
  *
- * Pure GPU-composited transforms & opacity (zero layout thrashing).
- * Styled to honor both board editions:
- *   - Modern: crisp editorial spring physics
- *   - Vintage: snappy 90s arcade pop
+ * Strictly animates GPU-composited properties (`transform` via translate3d/scale/rotate
+ * and `opacity`). Zero animated `filter`, `backdrop-filter`, or `box-shadow` keyframes,
+ * so every roll, hop, card flip, toast, and tile burst runs smoothly at 60–120fps on both
+ * desktop and mobile browsers.
+ *
  * Respects prefers-reduced-motion cleanly.
  */
 
-/* --- Dice Tumble & Settle --- */
+/* --- Dice Tumble & Settle (compact tray dice) --- */
 @keyframes gm-die-tumble {
   0% {
-    transform: perspective(260px) translateY(0) rotate(0deg) rotateX(0deg) rotateY(0deg) scale(1);
+    transform: perspective(260px) translate3d(0, 0, 0) rotate(0deg) rotateX(0deg) rotateY(0deg) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  20% {
-    transform: perspective(260px) translateY(-10px) rotate(-18deg) rotateX(22deg) rotateY(-18deg) scale(1.08);
+  25% {
+    transform: perspective(260px) translate3d(0, -10px, 0) rotate(-18deg) rotateX(22deg) rotateY(-18deg) scale(1.08);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  45% {
-    transform: perspective(260px) translateY(-14px) rotate(14deg) rotateX(-16deg) rotateY(22deg) scale(1.1);
+  52% {
+    transform: perspective(260px) translate3d(0, -13px, 0) rotate(14deg) rotateX(-16deg) rotateY(22deg) scale(1.1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  72% {
-    transform: perspective(260px) translateY(-5px) rotate(-8deg) rotateX(10deg) rotateY(-10deg) scale(1.04);
+  78% {
+    transform: perspective(260px) translate3d(0, -4px, 0) rotate(-7deg) rotateX(8deg) rotateY(-8deg) scale(1.03);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
-    transform: perspective(260px) translateY(0) rotate(0deg) rotateX(0deg) rotateY(0deg) scale(1);
+    transform: perspective(260px) translate3d(0, 0, 0) rotate(0deg) rotateX(0deg) rotateY(0deg) scale(1);
   }
 }
 
 @keyframes gm-die-settle {
   0% {
-    transform: scale(1.18) rotate(-6deg);
+    transform: translate3d(0, 0, 0) scale(1.16) rotate(-5deg);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   45% {
-    transform: scale(0.92) rotate(3deg);
+    transform: translate3d(0, 0, 0) scale(0.94) rotate(2.5deg);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  75% {
-    transform: scale(1.05) rotate(-1deg);
+  76% {
+    transform: translate3d(0, 0, 0) scale(1.04) rotate(-1deg);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
-    transform: scale(1) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
 .gm-die-tumble {
-  animation: gm-die-tumble 0.92s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-die-tumble 0.9s linear both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
 .gm-die-settle {
-  animation: gm-die-settle 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-die-settle 0.56s linear both;
   will-change: transform;
+  backface-visibility: hidden;
 }
 
-/* --- Player Token Hop & Landing --- */
+/* --- Player Token Hop & Landing (pure translate3d + scale) --- */
 @keyframes gm-token-hop {
   0% {
     transform: translate3d(-50%, -50%, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  46% {
+  48% {
     transform: translate3d(-50%, calc(-50% - 11px), 0) scale(1.22);
+    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
   }
-  82% {
-    transform: translate3d(-50%, calc(-50% + 1px), 0) scale(1.06, 0.94);
+  84% {
+    transform: translate3d(-50%, calc(-50% + 1px), 0) scale(1.05, 0.95);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     transform: translate3d(-50%, -50%, 0) scale(1);
@@ -70,155 +83,201 @@
 
 @keyframes gm-token-slam {
   0% {
-    transform: translate3d(-50%, calc(-50% - 28px), 0) scale(1.4);
-    opacity: 0.7;
+    transform: translate3d(-50%, calc(-50% - 26px), 0) scale(1.36);
+    opacity: 0.72;
+    animation-timing-function: cubic-bezier(0.32, 0, 0.67, 0);
   }
   58% {
-    transform: translate3d(-50%, calc(-50% + 2px), 0) scale(1.18, 0.84);
+    transform: translate3d(-50%, calc(-50% + 2px), 0) scale(1.16, 0.86);
     opacity: 1;
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   82% {
-    transform: translate3d(-50%, calc(-50% - 4px), 0) scale(0.96, 1.04);
+    transform: translate3d(-50%, calc(-50% - 4px), 0) scale(0.97, 1.03);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     transform: translate3d(-50%, -50%, 0) scale(1);
+    opacity: 1;
   }
 }
 
-@keyframes gm-active-halo {
-  0%,
-  100% {
-    box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9), 0 0 0 4px rgba(251, 191, 36, 0.18);
+@keyframes gm-active-halo-ring {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.98);
+    opacity: 0.85;
   }
-  50% {
-    box-shadow: 0 0 0 2px rgba(251, 191, 36, 1), 0 0 0 7px rgba(251, 191, 36, 0);
+  70% {
+    transform: translate3d(-50%, -50%, 0) scale(1.55);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1.55);
+    opacity: 0;
   }
 }
 
 .gm-token-hop {
-  animation: gm-token-hop var(--gm-hop-dur, 290ms) cubic-bezier(0.37, 0, 0.63, 1) both;
+  animation: gm-token-hop var(--gm-hop-dur, 290ms) linear both;
   will-change: transform;
   backface-visibility: hidden;
 }
 
 .gm-token-slam {
-  animation: gm-token-slam 0.6s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-token-slam 0.56s linear both;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
 
+/* Compositor-only pulsing ring (zero animated box-shadow!) */
 .gm-active-halo {
-  animation: gm-active-halo 2.4s ease-in-out infinite;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95);
+}
+.gm-active-halo::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  border: 2px solid rgba(251, 191, 36, 0.95);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: gm-active-halo-ring 1.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
 }
 
 /* --- Tile Feedback: Buy / Build / Set Bonus / Demolish / Landing Ripple --- */
 @keyframes gm-tile-ripple {
   0% {
-    transform: scale(0.35);
+    transform: translate3d(0, 0, 0) scale(0.35);
     opacity: 0.9;
   }
   100% {
-    transform: scale(1.55);
+    transform: translate3d(0, 0, 0) scale(1.55);
     opacity: 0;
   }
 }
 
 @keyframes gm-tile-pop {
   0% {
-    transform: scale(1);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  35% {
-    transform: scale(1.1);
-    filter: brightness(1.16);
+  38% {
+    transform: translate3d(0, 0, 0) scale(1.1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
-    transform: scale(1);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes gm-tile-bonus-burst {
   0% {
-    transform: scale(1);
-    box-shadow: inset 0 0 0 0 rgba(250, 204, 21, 0.95);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  35% {
-    transform: scale(1.13);
-    box-shadow: inset 0 0 18px 4px rgba(250, 204, 21, 0.95);
-    filter: brightness(1.25);
+  30% {
+    transform: translate3d(0, 0, 0) scale(1.14);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  70% {
-    transform: scale(1.04);
-    box-shadow: inset 0 0 10px 2px rgba(250, 204, 21, 0.55);
+  60% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
-    transform: scale(1);
-    box-shadow: inset 0 0 0 0 rgba(250, 204, 21, 0);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gm-tile-bonus-glow {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.95);
+  }
+  30% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.15);
   }
 }
 
 @keyframes gm-tile-demolish {
   0%,
   100% {
-    transform: translateX(0);
-    filter: brightness(1);
+    transform: translate3d(0, 0, 0);
   }
   18% {
-    transform: translateX(-3px);
-    filter: brightness(1.15) saturate(1.4);
+    transform: translate3d(-3px, 0, 0);
   }
   36% {
-    transform: translateX(3px);
+    transform: translate3d(3px, 0, 0);
   }
   54% {
-    transform: translateX(-2px);
+    transform: translate3d(-2px, 0, 0);
   }
   72% {
-    transform: translateX(2px);
+    transform: translate3d(2px, 0, 0);
   }
 }
 
 @keyframes gm-level-badge-pop {
   0% {
-    transform: scale(0.4);
+    transform: translate3d(0, 0, 0) scale(0.45);
     opacity: 0;
   }
   65% {
-    transform: scale(1.3);
+    transform: translate3d(0, 0, 0) scale(1.25);
     opacity: 1;
   }
   100% {
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
   }
 }
 
 .gm-tile-ripple {
-  animation: gm-tile-ripple 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gm-tile-ripple 0.9s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .gm-tile-fx-buy,
 .gm-tile-fx-build {
   z-index: 15;
-  animation: gm-tile-pop 0.72s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-tile-pop 0.65s linear both;
+  will-change: transform;
 }
 
 .gm-tile-fx-bonus {
   z-index: 18;
-  animation: gm-tile-bonus-burst 1.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-tile-bonus-burst 1.15s linear both;
+  will-change: transform;
+}
+.gm-tile-fx-bonus::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 3px;
+  border: 3px solid rgba(250, 204, 21, 0.95);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: gm-tile-bonus-glow 1.15s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
 }
 
 .gm-tile-fx-demolish {
   z-index: 15;
-  animation: gm-tile-demolish 0.78s ease-out both;
+  animation: gm-tile-demolish 0.65s ease-out both;
+  will-change: transform;
 }
 
 .gm-level-badge-pop {
-  animation: gm-level-badge-pop 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: gm-level-badge-pop 0.52s cubic-bezier(0.33, 1, 0.68, 1) both;
+  will-change: transform, opacity;
 }
 
 /* --- Board Micro-Shake (Jail / Demolition / Jackpot / Bankruptcy) --- */
@@ -242,64 +301,70 @@
 }
 
 .gm-board-shake {
-  animation: gm-board-shake 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  animation: gm-board-shake 0.5s linear both;
+  will-change: transform;
 }
 
 /* --- Paper Card Deal & Overlay Transitions --- */
 @keyframes gm-card-enter {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.97) rotate(-0.4deg);
+    transform: translate3d(0, 10px, 0) scale(0.97) rotate(-0.4deg);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
   }
 }
 
 @keyframes gm-phase-content-in {
   0% {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translate3d(0, 8px, 0) scale(0.985);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .gm-card-enter {
-  animation: gm-card-enter 0.38s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-card-enter 0.34s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 .gm-phase-content-in {
-  animation: gm-phase-content-in 0.34s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-phase-content-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 /* --- 3D Mystery Card Public Reveal Flip --- */
 @keyframes gm-mystery-flip {
   0% {
     opacity: 0;
-    transform: perspective(900px) translateY(-10px) rotateY(88deg) scale(0.9);
+    transform: perspective(900px) translate3d(0, -10px, 0) rotateY(88deg) scale(0.9);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   55% {
     opacity: 1;
-    transform: perspective(900px) translateY(0) rotateY(-8deg) scale(1.03);
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(-8deg) scale(1.03);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   80% {
-    transform: perspective(900px) rotateY(3deg) scale(1);
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(3deg) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     opacity: 1;
-    transform: perspective(900px) rotateY(0deg) scale(1);
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
   }
 }
 
 .gm-mystery-flip {
   transform-style: preserve-3d;
-  animation: gm-mystery-flip 0.78s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-mystery-flip 0.72s linear both;
   will-change: transform, opacity;
   backface-visibility: hidden;
 }
@@ -308,83 +373,95 @@
 @keyframes gm-toast-pop {
   0% {
     opacity: 0;
-    transform: translateY(-10px) scale(0.86);
+    transform: translate3d(0, -10px, 0) scale(0.88);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
-  14% {
+  12% {
     opacity: 1;
-    transform: translateY(0) scale(1.04);
+    transform: translate3d(0, 0, 0) scale(1.04);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  24%,
-  80% {
+  22%,
+  82% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-8px) scale(0.96);
+    transform: translate3d(0, -8px, 0) scale(0.96);
   }
 }
 
 .gm-toast-pop {
-  animation: gm-toast-pop 3.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-toast-pop 2.9s linear both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
-/* --- Floating Cash Deltas & Player Card Flashes --- */
+/* --- Floating Cash Deltas & Compositor-Only Card Flashes --- */
 @keyframes gm-cash-float {
   0% {
     opacity: 0;
-    transform: translateY(6px) scale(0.82);
+    transform: translate3d(0, 6px, 0) scale(0.85);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   18% {
     opacity: 1;
-    transform: translateY(-4px) scale(1.08);
+    transform: translate3d(0, -4px, 0) scale(1.08);
+    animation-timing-function: linear;
   }
   72% {
     opacity: 1;
-    transform: translateY(-20px) scale(1);
+    transform: translate3d(0, -20px, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-30px) scale(0.94);
+    transform: translate3d(0, -30px, 0) scale(0.94);
   }
 }
 
-@keyframes gm-flash-gain {
+@keyframes gm-flash-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.99);
   }
-  40% {
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.38);
+  30% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.015);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
-  }
-}
-
-@keyframes gm-flash-loss {
-  0% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75);
-  }
-  40% {
-    box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.38);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1.03);
   }
 }
 
 .gm-cash-float {
-  animation: gm-cash-float 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: gm-cash-float 2s linear forwards;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
-.gm-flash-gain {
-  animation: gm-flash-gain 1.15s ease-out both;
-}
-
+.gm-flash-gain,
 .gm-flash-loss {
-  animation: gm-flash-loss 1.15s ease-out both;
+  position: relative;
+}
+.gm-flash-gain::after,
+.gm-flash-loss::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: gm-flash-pulse 0.95s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+.gm-flash-gain::after {
+  border: 2px solid rgba(34, 197, 94, 0.9);
+}
+.gm-flash-loss::after {
+  border: 2px solid rgba(239, 68, 68, 0.9);
 }
 
 /* --- Mobile Bottom Sheet & Backdrop --- */
@@ -399,48 +476,57 @@
 
 @keyframes gm-sheet-up {
   from {
-    transform: translateY(100%);
-    opacity: 0.85;
+    transform: translate3d(0, 100%, 0);
+    opacity: 0.9;
   }
   to {
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
     opacity: 1;
   }
 }
 
 .gm-backdrop-in {
-  animation: gm-backdrop-in 0.3s ease-out both;
+  animation: gm-backdrop-in 0.26s ease-out both;
+  will-change: opacity;
 }
 
 .gm-sheet-up {
-  animation: gm-sheet-up 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
+  animation: gm-sheet-up 0.36s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
-/* --- True 3D Thrown Dice Choreography (Parabolic Center Toss + Bounce + Settle) --- */
+/* --- True 3D Thrown Dice Choreography (Parabolic Toss + Natural Bounce Stops) --- */
+/* Outer animation uses linear so each segment's own gravity/bounce timing-function runs faithfully! */
 .gm-die3d-cube {
-  transition: transform 0.38s cubic-bezier(0.33, 1, 0.68, 1);
+  transition: transform 0.32s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   backface-visibility: hidden;
 }
 
 @keyframes gm-die3d-throw-a {
   0% {
-    transform: translate3d(-130px, 95px, 60px) scale(0.75) rotateX(-160deg) rotateY(200deg) rotateZ(-90deg);
+    transform: translate3d(-120px, 88px, 60px) scale(0.76) rotateX(-160deg) rotateY(200deg) rotateZ(-90deg);
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   28% {
-    transform: translate3d(-36px, -22px, 85px) scale(1.12) rotateX(420deg) rotateY(360deg) rotateZ(120deg);
+    transform: translate3d(-34px, -22px, 82px) scale(1.1) rotateX(400deg) rotateY(340deg) rotateZ(110deg);
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   52% {
-    transform: translate3d(8px, 10px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 360deg)) rotateZ(calc(var(--end-rz) + 25deg));
+    transform: translate3d(8px, 10px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 360deg)) rotateZ(calc(var(--end-rz) + 22deg));
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   68% {
-    transform: translate3d(14px, -22px, 34px) scale(1.08) rotateX(calc(var(--end-rx) + 755deg)) rotateY(calc(var(--end-ry) + 390deg)) rotateZ(calc(var(--end-rz) - 10deg));
+    transform: translate3d(12px, -19px, 28px) scale(1.06) rotateX(calc(var(--end-rx) + 748deg)) rotateY(calc(var(--end-ry) + 382deg)) rotateZ(calc(var(--end-rz) - 9deg));
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   84% {
-    transform: translate3d(4px, 3px, 0px) scale(0.97) rotateX(calc(var(--end-rx) + 716deg)) rotateY(calc(var(--end-ry) + 364deg)) rotateZ(calc(var(--end-rz) + 4deg));
+    transform: translate3d(3px, 2px, 0px) scale(0.98) rotateX(calc(var(--end-rx) + 716deg)) rotateY(calc(var(--end-ry) + 363deg)) rotateZ(calc(var(--end-rz) + 3deg));
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   92% {
-    transform: translate3d(0px, -5px, 8px) scale(1.02) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 360deg)) rotateZ(var(--end-rz));
+    transform: translate3d(0px, -4px, 6px) scale(1.015) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 360deg)) rotateZ(var(--end-rz));
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     transform: translate3d(0px, 0px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 360deg)) rotateZ(var(--end-rz));
@@ -449,19 +535,24 @@
 
 @keyframes gm-die3d-throw-b {
   0% {
-    transform: translate3d(125px, 105px, 50px) scale(0.75) rotateX(180deg) rotateY(-240deg) rotateZ(110deg);
+    transform: translate3d(118px, 95px, 50px) scale(0.76) rotateX(180deg) rotateY(-230deg) rotateZ(105deg);
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   30% {
-    transform: translate3d(34px, -24px, 90px) scale(1.12) rotateX(-380deg) rotateY(-390deg) rotateZ(-140deg);
+    transform: translate3d(32px, -24px, 86px) scale(1.1) rotateX(-360deg) rotateY(-380deg) rotateZ(-130deg);
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   56% {
-    transform: translate3d(-6px, 12px, 0px) scale(1) rotateX(calc(var(--end-rx) + 360deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(calc(var(--end-rz) - 24deg));
+    transform: translate3d(-6px, 11px, 0px) scale(1) rotateX(calc(var(--end-rx) + 360deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(calc(var(--end-rz) - 20deg));
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   72% {
-    transform: translate3d(-12px, -20px, 30px) scale(1.07) rotateX(calc(var(--end-rx) + 335deg)) rotateY(calc(var(--end-ry) + 690deg)) rotateZ(calc(var(--end-rz) + 12deg));
+    transform: translate3d(-10px, -17px, 26px) scale(1.06) rotateX(calc(var(--end-rx) + 338deg)) rotateY(calc(var(--end-ry) + 694deg)) rotateZ(calc(var(--end-rz) + 10deg));
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   86% {
-    transform: translate3d(-2px, 2px, 0px) scale(0.98) rotateX(calc(var(--end-rx) + 362deg)) rotateY(calc(var(--end-ry) + 716deg)) rotateZ(calc(var(--end-rz) - 3deg));
+    transform: translate3d(-2px, 2px, 0px) scale(0.98) rotateX(calc(var(--end-rx) + 362deg)) rotateY(calc(var(--end-ry) + 716deg)) rotateZ(calc(var(--end-rz) - 2deg));
+    animation-timing-function: cubic-bezier(0.33, 1, 0.68, 1);
   }
   100% {
     transform: translate3d(0px, 0px, 0px) scale(1) rotateX(calc(var(--end-rx) + 360deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(var(--end-rz));
@@ -470,16 +561,20 @@
 
 @keyframes gm-die3d-throw-c {
   0% {
-    transform: translate3d(0px, -110px, 80px) scale(0.72) rotateX(220deg) rotateY(160deg) rotateZ(-180deg);
+    transform: translate3d(0px, -100px, 75px) scale(0.74) rotateX(210deg) rotateY(155deg) rotateZ(-170deg);
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   32% {
-    transform: translate3d(6px, -20px, 85px) scale(1.1) rotateX(540deg) rotateY(-360deg) rotateZ(90deg);
+    transform: translate3d(5px, -18px, 80px) scale(1.09) rotateX(520deg) rotateY(-350deg) rotateZ(86deg);
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   58% {
-    transform: translate3d(0px, 10px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(calc(var(--end-rz) + 18deg));
+    transform: translate3d(0px, 9px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(calc(var(--end-rz) + 16deg));
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   76% {
-    transform: translate3d(4px, -18px, 24px) scale(1.06) rotateX(calc(var(--end-rx) + 700deg)) rotateY(calc(var(--end-ry) + 735deg)) rotateZ(calc(var(--end-rz) - 6deg));
+    transform: translate3d(3px, -15px, 22px) scale(1.05) rotateX(calc(var(--end-rx) + 704deg)) rotateY(calc(var(--end-ry) + 732deg)) rotateZ(calc(var(--end-rz) - 5deg));
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.68, 0.19);
   }
   100% {
     transform: translate3d(0px, 0px, 0px) scale(1) rotateX(calc(var(--end-rx) + 720deg)) rotateY(calc(var(--end-ry) + 720deg)) rotateZ(var(--end-rz));
@@ -488,108 +583,111 @@
 
 @keyframes gm-die3d-shadow-a {
   0% {
-    opacity: 0.12;
-    transform: translate3d(-110px, 80px, 0) scale(0.45);
+    opacity: 0.15;
+    transform: translate3d(-105px, 74px, 0) scale(0.48);
   }
   28% {
-    opacity: 0.2;
-    transform: translate3d(-32px, 14px, 0) scale(1.3);
+    opacity: 0.28;
+    transform: translate3d(-30px, 12px, 0) scale(1.26);
   }
   52% {
-    opacity: 0.6;
+    opacity: 0.72;
     transform: translate3d(8px, 4px, 0) scale(0.95);
   }
   68% {
-    opacity: 0.34;
-    transform: translate3d(14px, 8px, 0) scale(1.12);
+    opacity: 0.42;
+    transform: translate3d(12px, 6px, 0) scale(1.1);
   }
   100% {
-    opacity: 0.52;
+    opacity: 0.62;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes gm-die3d-shadow-b {
   0% {
-    opacity: 0.12;
-    transform: translate3d(105px, 88px, 0) scale(0.45);
+    opacity: 0.15;
+    transform: translate3d(100px, 82px, 0) scale(0.48);
   }
   30% {
-    opacity: 0.2;
-    transform: translate3d(30px, 14px, 0) scale(1.32);
+    opacity: 0.28;
+    transform: translate3d(28px, 12px, 0) scale(1.28);
   }
   56% {
-    opacity: 0.6;
+    opacity: 0.72;
     transform: translate3d(-6px, 4px, 0) scale(0.95);
   }
   72% {
-    opacity: 0.34;
-    transform: translate3d(-12px, 8px, 0) scale(1.12);
+    opacity: 0.42;
+    transform: translate3d(-10px, 6px, 0) scale(1.1);
   }
   100% {
-    opacity: 0.52;
+    opacity: 0.62;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes gm-die3d-shadow-c {
   0% {
-    opacity: 0.1;
-    transform: translate3d(0, -10px, 0) scale(0.4);
+    opacity: 0.12;
+    transform: translate3d(0, -10px, 0) scale(0.42);
   }
   32% {
-    opacity: 0.2;
-    transform: translate3d(4px, 10px, 0) scale(1.25);
+    opacity: 0.26;
+    transform: translate3d(4px, 8px, 0) scale(1.2);
   }
   58% {
-    opacity: 0.58;
+    opacity: 0.7;
     transform: translate3d(0, 4px, 0) scale(0.95);
   }
   100% {
-    opacity: 0.52;
+    opacity: 0.62;
     transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 .gm-die3d-throw-a {
-  animation: gm-die3d-throw-a 1.6s cubic-bezier(0.33, 1, 0.68, 1) both;
+  transition: none;
+  animation: gm-die3d-throw-a 1.6s linear both;
   will-change: transform;
   backface-visibility: hidden;
 }
 
 .gm-die3d-throw-b {
-  animation: gm-die3d-throw-b 1.7s cubic-bezier(0.33, 1, 0.68, 1) both;
+  transition: none;
+  animation: gm-die3d-throw-b 1.7s linear both;
   will-change: transform;
   backface-visibility: hidden;
 }
 
 .gm-die3d-throw-c {
-  animation: gm-die3d-throw-c 1.8s cubic-bezier(0.33, 1, 0.68, 1) both;
+  transition: none;
+  animation: gm-die3d-throw-c 1.8s linear both;
   will-change: transform;
   backface-visibility: hidden;
 }
 
 .gm-die3d-shadow-a {
-  animation: gm-die3d-shadow-a 1.6s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-die3d-shadow-a 1.6s linear both;
   will-change: transform, opacity;
 }
 
 .gm-die3d-shadow-b {
-  animation: gm-die3d-shadow-b 1.7s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-die3d-shadow-b 1.7s linear both;
   will-change: transform, opacity;
 }
 
 .gm-die3d-shadow-c {
-  animation: gm-die3d-shadow-c 1.8s cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: gm-die3d-shadow-c 1.8s linear both;
   will-change: transform, opacity;
 }
 
-/* --- Board Property Band Shining Text & Gloss --- */
+/* --- Board Property Band Shining Text & Gloss (zero offscreen filter layers!) --- */
 .gm-band-shine {
   text-shadow:
-    0 0 3px rgba(255, 255, 255, 0.72),
-    0 1px 1px rgba(0, 0, 0, 0.52);
-  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.25));
+    0 0 4px rgba(255, 255, 255, 0.78),
+    0 0 1px rgba(255, 255, 255, 0.9),
+    0 1px 1px rgba(0, 0, 0, 0.55);
 }
 
 .gm-band-shine-dark {
@@ -610,18 +708,19 @@
 /* --- Mobile Right-Edge Action Drawer Slide --- */
 @keyframes gm-drawer-in {
   0% {
-    opacity: 0.4;
-    transform: translateX(100%);
+    opacity: 0.45;
+    transform: translate3d(100%, 0, 0);
   }
   100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .gm-drawer-in {
-  animation: gm-drawer-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: gm-drawer-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 /* --- Accessibility: Honor Reduced Motion --- */
@@ -636,11 +735,12 @@
   .gm-die3d-shadow-c,
   .gm-token-hop,
   .gm-token-slam,
-  .gm-active-halo,
+  .gm-active-halo::after,
   .gm-tile-ripple,
   .gm-tile-fx-buy,
   .gm-tile-fx-build,
   .gm-tile-fx-bonus,
+  .gm-tile-fx-bonus::after,
   .gm-tile-fx-demolish,
   .gm-level-badge-pop,
   .gm-board-shake,
@@ -649,8 +749,8 @@
   .gm-mystery-flip,
   .gm-toast-pop,
   .gm-cash-float,
-  .gm-flash-gain,
-  .gm-flash-loss,
+  .gm-flash-gain::after,
+  .gm-flash-loss::after,
   .gm-backdrop-in,
   .gm-sheet-up,
   .gm-drawer-in {
