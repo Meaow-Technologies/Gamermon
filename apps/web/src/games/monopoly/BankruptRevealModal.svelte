@@ -36,7 +36,7 @@
   });
 </script>
 
-<!-- Dramatic 3-Beat Lloyd Frontera Bankruptcy Animation — shown to EVERYONE! -->
+<!-- Dramatic 3-Beat Bankruptcy Animation — shown to EVERYONE! -->
 <div
   class="gm-bankrupt-scrim fixed inset-0 z-[76] flex flex-col items-center justify-center bg-black/82 p-4"
   role="dialog"
@@ -48,6 +48,11 @@
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") onDismiss();
   }}
 >
+  <!-- Preload beats 2 & 3 so cuts happen with zero flicker on mobile networks -->
+  <img src="/memes/bankrupt-despair.jpg" alt="" class="hidden" aria-hidden="true" />
+  {#if creditorName}
+    <img src="/memes/bankrupt-collector.jpg" alt="" class="hidden" aria-hidden="true" />
+  {/if}
   <div class="relative w-full max-w-sm">
     <!-- Animated stylized teardrops -->
     {#if beat === 1 || beat === 2}
@@ -64,9 +69,9 @@
       <div class="gm-bankrupt-panel gm-lloyd-sob overflow-hidden rounded-[10px] border-4 border-loss bg-[#120b0c] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
-            src="/memes/lloyd-crying.jpg"
-            alt="Lloyd Frontera crying"
-            class="h-full w-full object-cover object-top"
+            src="/memes/bankrupt-sob.jpg"
+            alt="Bankrupt player crying"
+            class="h-full w-full object-cover object-center"
           />
           <div class="gm-stamp absolute left-1/2 top-3 -translate-x-1/2 rounded border-2 border-white bg-loss px-4 py-1 font-display text-2xl font-black uppercase tracking-wider text-white shadow-lg">
             BANKRUPT!
@@ -84,9 +89,9 @@
       <div class="gm-bankrupt-panel gm-lloyd-zoom overflow-hidden rounded-[10px] border-4 border-amber-400 bg-[#140906] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
-            src="/memes/lloyd-despair.jpg"
-            alt="Lloyd Frontera despairing"
-            class="h-full w-full object-cover object-[50%_38%] scale-[1.32]"
+            src="/memes/bankrupt-despair.jpg"
+            alt="Bankrupt player despairing"
+            class="h-full w-full object-cover object-top"
           />
           <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3 text-center">
             <span class="font-display text-2xl font-black uppercase tracking-wide text-amber-300">
@@ -116,9 +121,9 @@
       <div class="gm-bankrupt-panel gm-lloyd-grin overflow-hidden rounded-[10px] border-4 border-gain bg-[#0b1510] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
-            src="/memes/lloyd-shovel.jpg"
-            alt="Victorious creditor grin"
-            class="h-full w-full object-cover object-[50%_20%]"
+            src="/memes/bankrupt-collector.jpg"
+            alt="Victorious creditor grinning"
+            class="h-full w-full object-cover object-center"
           />
           <div class="absolute left-1/2 top-3 -translate-x-1/2 rounded border-2 border-white bg-gain px-3.5 py-1 font-mono text-xs font-black uppercase tracking-widest text-white shadow-lg">
             {inherited ? "INHERITED" : "CLAIMED!"}
