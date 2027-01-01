@@ -1219,7 +1219,7 @@
                   />
                 </div>
               {/key}
-            {:else if overlay.kind !== "none"}
+            {:else if overlay.kind !== "none" && overlay.kind !== "trade"}
               <!-- Compact Centered Utility Popups (leave unified feed visible around them!) -->
               <div class="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-2.5">
                 {#if overlay.kind === "properties"}
@@ -1243,22 +1243,6 @@
                       mortgageablePositions={projected.eligibility.mortgageablePositions}
                       unmortgageablePositions={projected.eligibility.unmortgageablePositions}
                       debt={myDebtInfo}
-                      {onAction}
-                      onClose={closeOverlay}
-                    />
-                  </div>
-                {:else if overlay.kind === "trade"}
-                  <div class="gm-card-enter pointer-events-auto flex max-h-[94%] w-full max-w-[38rem] flex-col">
-                    <TradePanel
-                      {viewerId}
-                      players={gs.players}
-                      properties={gs.properties}
-                      rules={gs.rules}
-                      pendingTrades={gs.pendingTrades}
-                      initialTab={tradeInitialTab}
-                      bind:offerProps
-                      bind:requestProps
-                      bind:targetId={tradeTargetId}
                       {onAction}
                       onClose={closeOverlay}
                     />
@@ -1635,6 +1619,33 @@
   </div>
 {/if}
 
+<!-- Desktop Full-Size Trade Modal (escapes the center board square for roomy comparisons) -->
+{#if overlay.kind === "trade"}
+  <div
+    class="gm-backdrop-in fixed inset-0 z-[58] hidden items-center justify-center bg-black/55 p-5 lg:flex"
+    role="presentation"
+    onclick={(e) => {
+      if (e.target === e.currentTarget) closeOverlay();
+    }}
+  >
+    <div class="gm-card-enter flex max-h-[88dvh] w-full max-w-[54rem] flex-col">
+      <TradePanel
+        {viewerId}
+        players={gs.players}
+        properties={gs.properties}
+        rules={gs.rules}
+        pendingTrades={gs.pendingTrades}
+        initialTab={tradeInitialTab}
+        bind:offerProps
+        bind:requestProps
+        bind:targetId={tradeTargetId}
+        {onAction}
+        onClose={closeOverlay}
+      />
+    </div>
+  </div>
+{/if}
+
 <!-- MOBILE BOTTOM SHEET (for utility panels: Props/Build/Mort/Trade/Rules/Log; deeds float cleanly over the board!) -->
 {#if mobileSheetOpen && !motion.revealPending && overlay.kind !== "deed"}
   <div
@@ -1673,7 +1684,7 @@
         </div>
       </div>
     {:else}
-    <div class="gm-sheet-up flex h-[64dvh] w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl">
+    <div class="gm-sheet-up flex w-full flex-col overflow-hidden rounded-[6px] bg-paper shadow-2xl {overlay.kind === 'trade' ? 'h-[82dvh]' : 'h-[64dvh]'}">
       <button
         type="button"
         aria-label="Close sheet"

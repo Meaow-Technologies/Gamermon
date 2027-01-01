@@ -224,24 +224,24 @@
   class="flex max-h-full w-full flex-col overflow-hidden rounded-[6px] border-2 border-paper-ink bg-paper text-paper-ink"
   style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.34), 0 18px 36px rgba(0,0,0,0.46);"
 >
-  <div class="flex shrink-0 items-center justify-between bg-paper-ink px-4 py-3 text-paper">
+  <div class="flex shrink-0 items-center justify-between bg-paper-ink px-3.5 py-2 text-paper">
     <div>
-      <h3 class="font-display text-xl font-bold leading-tight">⇄ Trade</h3>
-      <p class="font-mono text-[10.5px] opacity-75">Sorted by category · upgraded tiles refund buildings</p>
+      <h3 class="font-display text-lg font-bold leading-tight">⇄ Trade</h3>
+      <p class="font-mono text-[9.5px] opacity-75">Sorted by category · upgraded tiles refund buildings</p>
     </div>
     <button
       type="button"
-      class="flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/10 text-xs font-bold text-paper hover:bg-white/25"
+      class="flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-white/10 text-[11px] font-bold text-paper hover:bg-white/25"
       onclick={onClose}
     >
       ✕
     </button>
   </div>
 
-  <div class="grid shrink-0 grid-cols-2 gap-1.5 border-b border-paper-rule bg-paper-rule/20 p-2 text-sm font-bold">
+  <div class="grid shrink-0 grid-cols-2 gap-1.5 border-b border-paper-rule bg-paper-rule/20 p-1.5 text-xs font-bold">
     <button
       type="button"
-      class="min-h-9 rounded-[var(--radius-control)] border transition-colors {tab === 'build'
+      class="min-h-8 rounded-[var(--radius-control)] border transition-colors {tab === 'build'
         ? 'border-paper-ink bg-paper-ink text-paper'
         : 'border-transparent hover:border-paper-rule'}"
       onclick={() => (tab = "build")}
@@ -250,7 +250,7 @@
     </button>
     <button
       type="button"
-      class="min-h-9 rounded-[var(--radius-control)] border transition-colors {tab === 'offers'
+      class="min-h-8 rounded-[var(--radius-control)] border transition-colors {tab === 'offers'
         ? 'border-paper-ink bg-paper-ink text-paper'
         : 'border-transparent hover:border-paper-rule'}"
       onclick={() => (tab = "offers")}
@@ -259,16 +259,16 @@
     </button>
   </div>
 
-  <div class="flex-1 space-y-3.5 overflow-y-auto p-3.5 text-sm">
+  <div class="flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
     {#if tab === "build"}
       {#if opponents.length === 0}
-        <p class="py-8 text-center text-sm opacity-75">No active opponents to trade with.</p>
+        <p class="py-8 text-center text-xs opacity-75">No active opponents to trade with.</p>
       {:else}
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
           {#each opponents as opp (opp.id)}
             <button
               type="button"
-              class="min-h-9 rounded-[var(--radius-control)] border-2 px-3 text-sm font-bold transition-colors {targetId === opp.id
+              class="min-h-8 rounded-[var(--radius-control)] border-2 px-2.5 text-xs font-bold transition-colors {targetId === opp.id
                 ? 'border-paper-ink bg-paper-ink text-paper'
                 : 'border-paper-rule bg-white/75 hover:border-paper-ink'}"
               onclick={() => {
@@ -281,12 +281,12 @@
           {/each}
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <!-- You offer -->
-          <div class="flex flex-col gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-3">
+          <div class="flex flex-col gap-1.5 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-2.5">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-xs font-extrabold uppercase tracking-wide opacity-80">You offer</span>
-              <span class="font-mono text-[11px] font-bold opacity-65">Cash {fmtCash(me?.cash ?? 0)}</span>
+              <span class="font-mono text-[10.5px] font-extrabold uppercase tracking-wide opacity-80">You offer</span>
+              <span class="font-mono text-[10px] font-bold opacity-65">Cash {fmtCash(me?.cash ?? 0)}</span>
             </div>
             <input
               type="number"
@@ -295,49 +295,49 @@
               bind:value={offerCash}
               aria-label="Cash you offer"
               placeholder="$0"
-              class="min-h-9 w-full rounded border-2 border-paper-ink/80 bg-white px-2.5 font-mono text-sm font-bold tabular-nums"
+              class="min-h-8 w-full rounded border-2 border-paper-ink/80 bg-white px-2 font-mono text-xs font-bold tabular-nums"
             />
-            <div class="max-h-56 space-y-2.5 overflow-y-auto pr-0.5">
+            <div class="max-h-[46dvh] space-y-2 overflow-y-auto pr-0.5">
               {#if myGrouped.length === 0}
-                <p class="py-3 text-center text-xs opacity-60">No properties owned.</p>
+                <p class="py-3 text-center text-[11px] opacity-60">No properties owned.</p>
               {:else}
                 {#each myGrouped as grp (grp.groupId)}
                   <div class="space-y-1">
-                    <div class="flex items-center gap-1.5 font-mono text-[10px] font-extrabold uppercase tracking-wide opacity-75">
-                      <span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: {getSectorVar(grp.groupId)}"></span>
+                    <div class="flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wide opacity-75">
+                      <span class="h-2 w-2 shrink-0 rounded-sm" style="background: {getSectorVar(grp.groupId)}"></span>
                       <span>{grp.name}</span>
                     </div>
                     {#each grp.rows as { company: c, prop, refund, completesOppSet } (c.position)}
                       <label
-                        class="flex cursor-pointer flex-col gap-1 rounded border-2 px-2.5 py-2 transition-colors {offerProps.includes(c.position)
+                        class="flex cursor-pointer flex-col gap-0.5 rounded border-2 px-2 py-1.5 transition-colors {offerProps.includes(c.position)
                           ? 'border-paper-ink bg-amber-100/80'
                           : 'border-paper-rule/70 bg-paper hover:border-paper-ink/60'}"
                       >
-                        <span class="flex items-center gap-2">
+                        <span class="flex items-center gap-1.5">
                           <input
                             type="checkbox"
-                            class="h-4 w-4 shrink-0 accent-paper-ink"
+                            class="h-3.5 w-3.5 shrink-0 accent-paper-ink"
                             checked={offerProps.includes(c.position)}
                             onchange={() => toggleOffer(c.position)}
                           />
-                          <span class="flex h-7 w-9 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
-                            <CompanyEmblem space={c} size={22} />
+                          <span class="flex h-6 w-7 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
+                            <CompanyEmblem space={c} size={18} />
                           </span>
-                          <span class="min-w-0 flex-1 truncate text-sm font-bold">{c.name}</span>
-                          <span class="shrink-0 font-mono text-[11px] font-bold opacity-75 tabular-nums">{fmtCash(c.price)}</span>
+                          <span class="min-w-0 flex-1 truncate text-xs font-bold">{c.name}</span>
+                          <span class="shrink-0 font-mono text-[10px] font-bold opacity-75 tabular-nums">{fmtCash(c.price)}</span>
                         </span>
                         {#if prop.buildingLevel > 0}
-                          <span class="pl-6 text-[11px] font-semibold leading-snug text-amber-800">
+                          <span class="pl-5 text-[10px] font-semibold leading-snug text-amber-800">
                             Buildings ({prop.buildingLevel === 5 ? "Corp" : `Lv ${prop.buildingLevel}`}) will be sold and refunded (+{fmtCash(refund)}) to you before trading.
                           </span>
                         {/if}
                         {#if prop.mortgaged}
-                          <span class="pl-6 font-mono text-[10.5px] font-bold text-loss">
+                          <span class="pl-5 font-mono text-[9.5px] font-bold text-loss">
                             Mortgaged (2v2 teammates only)
                           </span>
                         {/if}
                         {#if completesOppSet}
-                          <span class="flex items-center gap-1 pl-6 text-[11.5px] font-extrabold leading-snug text-loss">
+                          <span class="flex items-center gap-1 pl-5 text-[10px] font-extrabold leading-snug text-loss">
                             <span aria-hidden="true">⚠</span>
                             <span>Giving this completes {them?.name ?? "their"} {grp.name} set!</span>
                           </span>
@@ -348,16 +348,16 @@
                 {/each}
               {/if}
             </div>
-            <div class="mt-auto border-t border-paper-rule pt-2 font-mono text-xs font-extrabold tabular-nums">
+            <div class="mt-auto border-t border-paper-rule pt-1.5 font-mono text-[11px] font-extrabold tabular-nums">
               Total offer: {fmtCash(balance.offerValue)}
             </div>
           </div>
 
           <!-- You request -->
-          <div class="flex flex-col gap-2 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-3">
+          <div class="flex flex-col gap-1.5 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-2.5">
             <div class="flex items-center justify-between">
-              <span class="font-mono text-xs font-extrabold uppercase tracking-wide opacity-80">You request</span>
-              <span class="font-mono text-[11px] font-bold opacity-65">Cash {fmtCash(them?.cash ?? 0)}</span>
+              <span class="font-mono text-[10.5px] font-extrabold uppercase tracking-wide opacity-80">You request</span>
+              <span class="font-mono text-[10px] font-bold opacity-65">Cash {fmtCash(them?.cash ?? 0)}</span>
             </div>
             <input
               type="number"
@@ -366,49 +366,49 @@
               bind:value={requestCash}
               aria-label="Cash you request"
               placeholder="$0"
-              class="min-h-9 w-full rounded border-2 border-paper-ink/80 bg-white px-2.5 font-mono text-sm font-bold tabular-nums"
+              class="min-h-8 w-full rounded border-2 border-paper-ink/80 bg-white px-2 font-mono text-xs font-bold tabular-nums"
             />
-            <div class="max-h-56 space-y-2.5 overflow-y-auto pr-0.5">
+            <div class="max-h-[46dvh] space-y-2 overflow-y-auto pr-0.5">
               {#if theirGrouped.length === 0}
-                <p class="py-3 text-center text-xs opacity-60">{them?.name ?? "Opponent"} owns no properties.</p>
+                <p class="py-3 text-center text-[11px] opacity-60">{them?.name ?? "Opponent"} owns no properties.</p>
               {:else}
                 {#each theirGrouped as grp (grp.groupId)}
                   <div class="space-y-1">
-                    <div class="flex items-center gap-1.5 font-mono text-[10px] font-extrabold uppercase tracking-wide opacity-75">
-                      <span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: {getSectorVar(grp.groupId)}"></span>
+                    <div class="flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wide opacity-75">
+                      <span class="h-2 w-2 shrink-0 rounded-sm" style="background: {getSectorVar(grp.groupId)}"></span>
                       <span>{grp.name}</span>
                     </div>
                     {#each grp.rows as { company: c, prop, refund, completesMySet } (c.position)}
                       <label
-                        class="flex cursor-pointer flex-col gap-1 rounded border-2 px-2.5 py-2 transition-colors {requestProps.includes(c.position)
+                        class="flex cursor-pointer flex-col gap-0.5 rounded border-2 px-2 py-1.5 transition-colors {requestProps.includes(c.position)
                           ? 'border-paper-ink bg-sky-100/80'
                           : 'border-paper-rule/70 bg-paper hover:border-paper-ink/60'}"
                       >
-                        <span class="flex items-center gap-2">
+                        <span class="flex items-center gap-1.5">
                           <input
                             type="checkbox"
-                            class="h-4 w-4 shrink-0 accent-paper-ink"
+                            class="h-3.5 w-3.5 shrink-0 accent-paper-ink"
                             checked={requestProps.includes(c.position)}
                             onchange={() => toggleRequest(c.position)}
                           />
-                          <span class="flex h-7 w-9 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
-                            <CompanyEmblem space={c} size={22} />
+                          <span class="flex h-6 w-7 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
+                            <CompanyEmblem space={c} size={18} />
                           </span>
-                          <span class="min-w-0 flex-1 truncate text-sm font-bold">{c.name}</span>
-                          <span class="shrink-0 font-mono text-[11px] font-bold opacity-75 tabular-nums">{fmtCash(c.price)}</span>
+                          <span class="min-w-0 flex-1 truncate text-xs font-bold">{c.name}</span>
+                          <span class="shrink-0 font-mono text-[10px] font-bold opacity-75 tabular-nums">{fmtCash(c.price)}</span>
                         </span>
                         {#if prop.buildingLevel > 0}
-                          <span class="pl-6 text-[11px] font-semibold leading-snug text-amber-800">
+                          <span class="pl-5 text-[10px] font-semibold leading-snug text-amber-800">
                             Buildings ({prop.buildingLevel === 5 ? "Corp" : `Lv ${prop.buildingLevel}`}) will be sold and refunded (+{fmtCash(refund)}) to {them?.name ?? "owner"}.
                           </span>
                         {/if}
                         {#if prop.mortgaged}
-                          <span class="pl-6 font-mono text-[10.5px] font-bold text-loss">
+                          <span class="pl-5 font-mono text-[9.5px] font-bold text-loss">
                             Mortgaged (2v2 teammates only)
                           </span>
                         {/if}
                         {#if completesMySet}
-                          <span class="pl-6 text-[11px] font-bold text-gain">
+                          <span class="pl-5 text-[10px] font-bold text-gain">
                             ★ Completes your {grp.name} set!
                           </span>
                         {/if}
@@ -418,14 +418,14 @@
                 {/each}
               {/if}
             </div>
-            <div class="mt-auto border-t border-paper-rule pt-2 font-mono text-xs font-extrabold tabular-nums">
+            <div class="mt-auto border-t border-paper-rule pt-1.5 font-mono text-[11px] font-extrabold tabular-nums">
               Total request: {fmtCash(balance.requestValue)}
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/75 px-3 py-2">
-          <span class="font-mono text-xs font-bold {canSubmitTrade ? 'text-gain' : 'text-loss'}">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded border-2 border-paper-rule bg-white/75 px-2.5 py-1.5">
+          <span class="font-mono text-[11px] font-bold {canSubmitTrade ? 'text-gain' : 'text-loss'}">
             {#if isTeammateTrade}
               {isTradeEmpty ? "Add cash or properties to gift/swap." : "✓ Teammate trade (no balance limit, mortgaged OK)"}
             {:else if !rules.enforceTradeBalance}
@@ -437,7 +437,7 @@
           {#if balanceEnforced && balance.offerValue !== balance.requestValue}
             <button
               type="button"
-              class="min-h-8 rounded border-2 border-paper-ink bg-paper px-3 text-xs font-bold hover:bg-paper-rule/40"
+              class="min-h-7 rounded border-2 border-paper-ink bg-paper px-2.5 text-[11px] font-bold hover:bg-paper-rule/40"
               onclick={autoBalance}
             >
               Balance with Cash
@@ -448,48 +448,48 @@
         <button
           type="button"
           disabled={!canSubmitTrade}
-          class="min-h-11 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink text-sm font-bold text-paper disabled:opacity-40"
+          class="min-h-9 w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink text-xs font-bold text-paper disabled:opacity-40"
           onclick={submitTrade}
         >
           Propose Trade
         </button>
       {/if}
     {:else if pendingTrades.length === 0}
-      <p class="py-10 text-center text-sm opacity-70">No pending trade offers right now.</p>
+      <p class="py-10 text-center text-xs opacity-70">No pending trade offers right now.</p>
     {:else}
       {#each tradeRows as { trade, fromName, toName, offerItems, requestItems } (trade.id)}
-        <div class="space-y-3 rounded-[var(--radius-control)] border-2 border-paper-ink/80 bg-white/85 p-3.5 shadow-sm">
-          <div class="flex items-center justify-between gap-2 border-b border-paper-rule pb-2">
-            <div class="font-display text-base font-bold">
+        <div class="space-y-2.5 rounded-[var(--radius-control)] border-2 border-paper-ink/80 bg-white/85 p-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2 border-b border-paper-rule pb-1.5">
+            <div class="font-display text-sm font-bold">
               {fromName} <span class="opacity-50">→</span> {toName}
             </div>
             {#if trade.toPlayerId === viewerId}
-              <span class="rounded bg-amber-300 px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase text-paper-ink">
+              <span class="rounded bg-amber-300 px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-paper-ink">
                 Incoming
               </span>
             {/if}
           </div>
 
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div class="space-y-1.5 rounded border border-paper-rule bg-paper/70 p-2.5">
-              <div class="font-mono text-[10.5px] font-extrabold uppercase opacity-75">{fromName} gives</div>
-              <div class="font-mono text-sm font-extrabold tabular-nums">{fmtCash(trade.offer.cash)}</div>
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div class="space-y-1.5 rounded border border-paper-rule bg-paper/70 p-2">
+              <div class="font-mono text-[9.5px] font-extrabold uppercase opacity-75">{fromName} gives</div>
+              <div class="font-mono text-xs font-extrabold tabular-nums">{fmtCash(trade.offer.cash)}</div>
               {#each offerItems as item (item.company.position)}
-                <div class="flex flex-col gap-0.5 rounded border border-paper-rule/70 bg-white px-2 py-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="flex h-6 w-8 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
-                      <CompanyEmblem space={item.company} size={18} />
+                <div class="flex flex-col gap-0.5 rounded border border-paper-rule/70 bg-white px-2 py-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="flex h-5 w-6 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
+                      <CompanyEmblem space={item.company} size={15} />
                     </span>
-                    <span class="min-w-0 flex-1 truncate text-xs font-bold">{item.company.name}</span>
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: {getSectorVar(item.company.group)}"></span>
+                    <span class="min-w-0 flex-1 truncate text-[11.5px] font-bold">{item.company.name}</span>
+                    <span class="h-2 w-2 shrink-0 rounded-sm" style="background: {getSectorVar(item.company.group)}"></span>
                   </div>
                   {#if item.lvl > 0}
-                    <div class="text-[10.5px] font-semibold text-amber-800">
+                    <div class="text-[9.5px] font-semibold text-amber-800">
                       Buildings sold (+{fmtCash(item.refund)} refunded to {fromName})
                     </div>
                   {/if}
                   {#if item.completesSet}
-                    <div class="text-[10.5px] font-extrabold {trade.toPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
+                    <div class="text-[9.5px] font-extrabold {trade.toPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
                       {trade.toPlayerId === viewerId
                         ? `★ Completes your ${PROPERTY_GROUPS[item.company.group].name} set!`
                         : `⚠ Completes ${toName}'s ${PROPERTY_GROUPS[item.company.group].name} set!`}
@@ -499,25 +499,25 @@
               {/each}
             </div>
 
-            <div class="space-y-1.5 rounded border border-paper-rule bg-paper/70 p-2.5">
-              <div class="font-mono text-[10.5px] font-extrabold uppercase opacity-75">{fromName} wants</div>
-              <div class="font-mono text-sm font-extrabold tabular-nums">{fmtCash(trade.request.cash)}</div>
+            <div class="space-y-1.5 rounded border border-paper-rule bg-paper/70 p-2">
+              <div class="font-mono text-[9.5px] font-extrabold uppercase opacity-75">{fromName} wants</div>
+              <div class="font-mono text-xs font-extrabold tabular-nums">{fmtCash(trade.request.cash)}</div>
               {#each requestItems as item (item.company.position)}
-                <div class="flex flex-col gap-0.5 rounded border border-paper-rule/70 bg-white px-2 py-1.5">
-                  <div class="flex items-center gap-2">
-                    <span class="flex h-6 w-8 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
-                      <CompanyEmblem space={item.company} size={18} />
+                <div class="flex flex-col gap-0.5 rounded border border-paper-rule/70 bg-white px-2 py-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="flex h-5 w-6 shrink-0 items-center justify-center rounded border border-paper-rule bg-white p-0.5">
+                      <CompanyEmblem space={item.company} size={15} />
                     </span>
-                    <span class="min-w-0 flex-1 truncate text-xs font-bold">{item.company.name}</span>
-                    <span class="h-2.5 w-2.5 shrink-0 rounded-sm" style="background: {getSectorVar(item.company.group)}"></span>
+                    <span class="min-w-0 flex-1 truncate text-[11.5px] font-bold">{item.company.name}</span>
+                    <span class="h-2 w-2 shrink-0 rounded-sm" style="background: {getSectorVar(item.company.group)}"></span>
                   </div>
                   {#if item.lvl > 0}
-                    <div class="text-[10.5px] font-semibold text-amber-800">
+                    <div class="text-[9.5px] font-semibold text-amber-800">
                       Buildings sold (+{fmtCash(item.refund)} refunded to {toName})
                     </div>
                   {/if}
                   {#if item.completesSet}
-                    <div class="text-[10.5px] font-extrabold {trade.fromPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
+                    <div class="text-[9.5px] font-extrabold {trade.fromPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
                       {trade.fromPlayerId === viewerId
                         ? `★ Completes your ${PROPERTY_GROUPS[item.company.group].name} set!`
                         : `⚠ Gives ${fromName} the full ${PROPERTY_GROUPS[item.company.group].name} set!`}
@@ -532,14 +532,14 @@
             {#if trade.toPlayerId === viewerId}
               <button
                 type="button"
-                class="min-h-10 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-sm font-bold text-white"
+                class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain text-xs font-bold text-white"
                 onclick={() => onAction({ kind: "accept_trade", tradeId: trade.id })}
               >
                 Accept Trade
               </button>
               <button
                 type="button"
-                class="min-h-10 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss text-sm font-bold text-white"
+                class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss text-xs font-bold text-white"
                 onclick={() => onAction({ kind: "decline_trade", tradeId: trade.id })}
               >
                 Decline
@@ -547,7 +547,7 @@
             {:else if trade.fromPlayerId === viewerId}
               <button
                 type="button"
-                class="min-h-10 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white text-sm font-bold"
+                class="min-h-9 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white text-xs font-bold"
                 onclick={() => onAction({ kind: "cancel_trade", tradeId: trade.id })}
               >
                 Withdraw Offer
