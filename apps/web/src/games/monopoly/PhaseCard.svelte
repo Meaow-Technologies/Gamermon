@@ -233,9 +233,13 @@
 
   const sealedView = $derived.by(() => {
     if (phase.kind !== "sealed_auction") return null;
-    const parsed = sealedBid.trim() === "" ? NaN : Number(sealedBid);
+    const isBlank = sealedBid.trim() === "";
+    const parsed = isBlank ? NaN : Number(sealedBid);
     const valid =
-      Number.isInteger(parsed) && parsed >= phase.openingBid && parsed <= (me?.cash ?? 0);
+      !isBlank &&
+      Number.isInteger(parsed) &&
+      parsed >= phase.openingBid &&
+      parsed <= (me?.cash ?? 0);
     return {
       company: getCompany(phase.position),
       moodLabel: formatAuctionMood(phase.economyMood),
@@ -247,7 +251,7 @@
       submittedCount: publicSealedAuctionView?.submittedCount ?? 0,
       totalCount: publicSealedAuctionView?.totalCount ?? 0,
       participants: publicSealedAuctionView?.participants ?? [],
-      canAffordMin: (me?.cash ?? 0) >= phase.openingBid,
+      isBlank,
       parsed,
       valid,
       phase,
@@ -316,8 +320,10 @@
 
 <div
   class="mx-auto flex w-full flex-col justify-center overflow-y-auto rounded-[6px] border-2 border-paper-ink bg-paper text-center text-paper-ink {compact
-    ? 'max-h-full max-w-[18.5rem] gap-2 p-3'
-    : 'h-full gap-3.5 p-5 sm:p-6 lg:h-auto lg:max-h-full lg:max-w-[28.5rem]'}"
+    ? 'max-h-full max-w-[19.5rem] gap-2 p-3'
+    : phase.kind === 'auction' || phase.kind === 'sealed_auction'
+      ? 'h-full gap-4 p-5 sm:p-6 lg:h-auto lg:max-h-[94%] lg:max-w-[36rem]'
+      : 'h-full gap-3.5 p-5 sm:p-6 lg:h-auto lg:max-h-full lg:max-w-[28.5rem]'}"
   style="box-shadow: 0 0 28px -8px rgba(251,191,36,0.22), 0 18px 36px rgba(0,0,0,0.42);"
 >
   {#key cardTransitionKey}
@@ -473,64 +479,78 @@
       {/if}
     </div>
   {:else if auctionView}
-    <div class={compact ? "space-y-1.5" : "space-y-2.5"}>
-      <div class="flex items-center justify-between gap-1.5 font-mono font-bold uppercase {compact ? 'text-[9px]' : 'text-[11px]'}">
-        <span class="rounded border border-paper-ink/40 bg-paper-ink px-2 py-0.5 text-amber-300">
-          🎭 Anonymous
+    <div class={compact ? "space-y-2" : "space-y-3.5"}>
+      <div class="flex flex-wrap items-center justify-between gap-2 font-mono font-bold uppercase {compact ? 'text-[9.5px]' : 'text-xs'}">
+        <span class="rounded border border-paper-ink/40 bg-paper-ink px-2.5 py-0.5 text-amber-300">
+          🎭 Anonymous Auction
         </span>
-        <span class="rounded border border-paper-rule bg-white/80 px-2 py-0.5 text-paper-ink">
+        <span class="rounded border border-paper-rule bg-white/85 px-2.5 py-0.5 text-paper-ink">
           {auctionView.moodLabel} · {auctionView.openPct}%
         </span>
-        <span class="tabular-nums text-loss">{fmtClock(auctionView.leftMs)}</span>
+        <span class="rounded bg-loss/15 px-2 py-0.5 tabular-nums text-loss">{fmtClock(auctionView.leftMs)}</span>
       </div>
 
-      <div class="flex items-center justify-center gap-3">
-        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1.5 shadow-sm {compact ? 'h-10 w-18' : 'h-14 w-24'}">
-          <CompanyEmblem space={auctionView.company} size={compact ? 30 : 46} />
+      <div class="flex items-center justify-center gap-4 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-3">
+        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-2 shadow-sm {compact ? 'h-12 w-20' : 'h-16 w-28'}">
+          <CompanyEmblem space={auctionView.company} size={compact ? 32 : 52} />
         </div>
         <div class="min-w-0 text-left">
-          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-base' : 'text-2xl'}">{auctionView.company.name}</h3>
-          <div class="font-mono font-extrabold tabular-nums leading-none {compact ? 'text-lg' : 'text-[26px]'}">
+          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-lg' : 'text-2xl'}">{auctionView.company.name}</h3>
+          <div class="font-mono font-extrabold tabular-nums leading-none {compact ? 'text-xl' : 'text-3xl'}">
             {fmtCash(auctionView.phase.currentBid)}
           </div>
-          <div class="mt-0.5 font-mono text-[10.5px] opacity-70">
+          <div class="mt-1 font-mono text-[11px] opacity-75">
             List {fmtCash(auctionView.company.price)} · Min step +{fmtCash(auctionView.phase.minIncrement)}
           </div>
         </div>
       </div>
 
-      <div class="rounded border border-paper-rule/80 bg-white/60 px-3 py-1.5 text-left {compact ? 'text-[10.5px]' : 'text-xs'}">
-        <div class="flex items-center justify-between gap-1">
-          <span class="opacity-70">{auctionView.phase.hasBid ? "Leading:" : "Opening:"}</span>
-          <strong class="truncate {auctionView.youAreHighest ? 'text-gain' : ''}">
-            {auctionView.phase.hasBid ? auctionView.highestLabel : fmtCash(auctionView.phase.openingBid)}
-          </strong>
-        </div>
-        <div class="flex items-center justify-between gap-1">
-          <span class="opacity-70">Bidding:</span>
-          <strong class="truncate {auctionView.isMyBid ? 'text-amber-700' : ''}">
-            {auctionView.currentLabel}
-          </strong>
-        </div>
-      </div>
-
-      {#if !compact && auctionView.participants.length > 0}
-        <div class="flex flex-wrap justify-center gap-1.5">
-          {#each auctionView.participants as part (part.label)}
-            <span
-              class="rounded border px-2 py-0.5 font-mono text-[10.5px] font-bold {part.passed
-                ? 'border-paper-rule/60 bg-paper-rule/25 line-through opacity-50'
-                : part.isCurrent
-                  ? 'border-amber-500 bg-amber-200 text-paper-ink'
-                  : part.isTeammate
-                    ? 'border-sky-500/70 bg-sky-100 text-sky-900'
-                    : part.isSelf
-                      ? 'border-gain/70 bg-gain/15 text-paper-ink'
-                      : 'border-paper-rule bg-white/75 text-paper-ink/85'}"
-            >
-              {part.isHighest ? "★ " : ""}{part.label}
-            </span>
-          {/each}
+      <!-- Structured Pseudonyms Body with Glowing Edge Highlight on Active Bidder -->
+      {#if auctionView.participants.length > 0}
+        <div class="space-y-1.5 text-left">
+          <div class="flex items-center justify-between font-mono text-[10px] font-extrabold uppercase tracking-wider opacity-65">
+            <span>Masked Bidders</span>
+            <span>{auctionView.phase.hasBid ? `Leading: ${auctionView.highestLabel}` : `Opening ${fmtCash(auctionView.phase.openingBid)}`}</span>
+          </div>
+          <div class="grid gap-2 {compact ? 'grid-cols-1' : 'grid-cols-2'}">
+            {#each auctionView.participants as part (part.label)}
+              <div
+                class="relative overflow-hidden rounded-[var(--radius-control)] border-2 px-3 py-2 text-xs transition-colors {part.passed
+                  ? 'border-paper-rule/60 bg-paper-rule/20 opacity-50'
+                  : part.isCurrent
+                    ? 'gm-bidder-active border-amber-500 bg-amber-100/95'
+                    : part.isTeammate
+                      ? 'border-sky-500/80 bg-sky-100/85'
+                      : part.isSelf
+                        ? 'border-gain/80 bg-gain/12'
+                        : 'border-paper-rule bg-white/85'}"
+              >
+                {#if part.isCurrent && !part.passed}
+                  <span class="gm-bidder-glow pointer-events-none absolute inset-0 rounded-[4px]" aria-hidden="true"></span>
+                {/if}
+                <div class="relative z-10 flex items-center justify-between gap-2">
+                  <span class="min-w-0 truncate font-bold {part.passed ? 'line-through' : ''}">
+                    {part.isHighest ? "👑 " : part.isCurrent && !part.passed ? "▶ " : ""}{part.label}
+                  </span>
+                  <span class="shrink-0 font-mono text-[9.5px] font-extrabold uppercase {part.isCurrent && !part.passed ? 'text-amber-800' : part.isHighest ? 'text-gain' : 'opacity-60'}">
+                    {#if part.passed}
+                      Pass
+                    {:else if part.isCurrent}
+                      Bidding
+                    {:else if part.isHighest}
+                      Lead
+                    {:else if part.isTeammate}
+                      Ally
+                    {:else if part.isSelf}
+                      You
+                    {:else}
+                      In
+                    {/if}
+                  </span>
+                </div>
+              </div>
+            {/each}
+          </div>
         </div>
       {/if}
 
@@ -538,7 +558,7 @@
         <button
           type="button"
           disabled={!auctionView.canBidMin}
-          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
+          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-10 text-xs' : 'min-h-12 text-sm'}"
           onclick={() => onAction({ kind: "auction_bid", amount: auctionView.minNext })}
         >
           {#if auctionView.phase.hasBid}
@@ -547,83 +567,92 @@
             Bid Opening {fmtCash(auctionView.minNext)}
           {/if}
         </button>
-        <div class="flex gap-1.5">
+        <div class="flex gap-2">
           <input
             type="number"
             inputmode="numeric"
             min={auctionView.minNext}
             max={me?.cash ?? 0}
             bind:value={customBid}
-            placeholder="Min {fmtCash(auctionView.minNext)}"
-            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2.5 font-mono tabular-nums placeholder:opacity-55 {compact ? 'min-h-9 text-xs' : 'min-h-10 text-sm'}"
+            placeholder="Custom bid ≥ {fmtCash(auctionView.minNext)}"
+            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 font-mono font-bold tabular-nums placeholder:opacity-55 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
           />
           <button
             type="button"
             disabled={!auctionView.customValid}
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-accent px-4 font-bold text-accent-ink disabled:opacity-40 {compact ? 'min-h-9 text-xs' : 'min-h-10 text-sm'}"
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-accent px-5 font-bold text-accent-ink disabled:opacity-40 {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
             onclick={() => onAction({ kind: "auction_bid", amount: auctionView.parsedCustom })}
           >
             Bid
           </button>
           <button
             type="button"
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-3 font-bold text-white {compact ? 'min-h-9 text-xs' : 'min-h-10 text-sm'}"
+            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-4 font-bold text-white {compact ? 'min-h-9 text-xs' : 'min-h-11 text-sm'}"
             onclick={() => onAction({ kind: "auction_pass" })}
           >
             Pass
           </button>
         </div>
       {:else if !compact}
-        <p class="text-[11px] opacity-70">Waiting for {auctionView.currentLabel}…</p>
+        <p class="text-xs font-semibold opacity-75">Waiting for <strong>{auctionView.currentLabel}</strong> to place a bid…</p>
       {/if}
     </div>
   {:else if sealedView}
-    <div class={compact ? "space-y-1.5" : "space-y-2.5"}>
-      <div class="flex items-center justify-between gap-1.5 font-mono font-bold uppercase {compact ? 'text-[9px]' : 'text-[11px]'}">
-        <span class="rounded border border-paper-ink/40 bg-purple-700 px-2 py-0.5 text-white">
+    <div class={compact ? "space-y-2" : "space-y-3.5"}>
+      <div class="flex flex-wrap items-center justify-between gap-2 font-mono font-bold uppercase {compact ? 'text-[9.5px]' : 'text-xs'}">
+        <span class="rounded border border-paper-ink/40 bg-purple-700 px-2.5 py-0.5 text-white">
           🤫 Surprise Auction
         </span>
-        <span class="rounded border border-paper-rule bg-white/80 px-2 py-0.5 text-paper-ink">
+        <span class="rounded border border-paper-rule bg-white/85 px-2.5 py-0.5 text-paper-ink">
           {sealedView.submittedCount}/{sealedView.totalCount} Locked
         </span>
-        <span class="tabular-nums text-loss">{fmtClock(sealedView.leftMs)}</span>
+        <span class="rounded bg-loss/15 px-2 py-0.5 tabular-nums text-loss">{fmtClock(sealedView.leftMs)}</span>
       </div>
 
-      <div class="flex items-center justify-center gap-3">
-        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-1.5 shadow-sm {compact ? 'h-10 w-18' : 'h-14 w-24'}">
-          <CompanyEmblem space={sealedView.company} size={compact ? 30 : 46} />
+      <div class="flex items-center justify-center gap-4 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/70 p-3">
+        <div class="flex items-center justify-center rounded-[var(--radius-control)] border border-paper-rule bg-white p-2 shadow-sm {compact ? 'h-12 w-20' : 'h-16 w-28'}">
+          <CompanyEmblem space={sealedView.company} size={compact ? 32 : 52} />
         </div>
         <div class="min-w-0 text-left">
-          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-base' : 'text-2xl'}">{sealedView.company.name}</h3>
-          <div class="font-mono font-extrabold tabular-nums leading-none {compact ? 'text-sm' : 'text-lg'}">
-            Min {fmtCash(sealedView.phase.openingBid)} ({sealedView.openPct}%)
+          <h3 class="truncate font-display font-bold leading-tight {compact ? 'text-lg' : 'text-2xl'}">{sealedView.company.name}</h3>
+          <div class="font-mono font-extrabold tabular-nums leading-tight {compact ? 'text-sm' : 'text-lg'}">
+            One secret bid · Highest wins
           </div>
-          <div class="mt-0.5 font-mono text-[10.5px] opacity-70">
-            {sealedView.moodLabel} · List {fmtCash(sealedView.company.price)} · 1 secret bid
+          <div class="mt-0.5 font-mono text-[11px] opacity-75">
+            List {fmtCash(sealedView.company.price)} · {sealedView.moodLabel}
           </div>
         </div>
       </div>
 
-      {#if !compact && sealedView.participants.length > 0}
-        <div class="flex flex-wrap justify-center gap-1.5">
+      <!-- Spacious Masked Bidders Status Grid -->
+      {#if sealedView.participants.length > 0}
+        <div class="grid gap-2 text-left {compact ? 'grid-cols-1' : 'grid-cols-2'}">
           {#each sealedView.participants as part (part.label)}
-            <span
-              class="rounded border px-2 py-0.5 font-mono text-[10.5px] font-bold {part.submitted
-                ? 'border-gain/70 bg-gain/15 text-gain'
-                : 'border-paper-rule bg-white/75 text-paper-ink/75'}"
+            <div
+              class="relative overflow-hidden rounded-[var(--radius-control)] border-2 px-3 py-2 text-xs {part.submitted
+                ? 'border-gain/80 bg-gain/12 text-gain'
+                : 'gm-bidder-active border-purple-500 bg-purple-100/80 text-paper-ink'}"
             >
-              {part.submitted ? "✓ " : "… "}{part.label}
-            </span>
+              {#if !part.submitted}
+                <span class="gm-bidder-glow-purple pointer-events-none absolute inset-0 rounded-[4px]" aria-hidden="true"></span>
+              {/if}
+              <div class="relative z-10 flex items-center justify-between gap-2">
+                <span class="min-w-0 truncate font-bold">{part.label}</span>
+                <span class="shrink-0 font-mono text-[9.5px] font-extrabold uppercase">
+                  {part.submitted ? "✓ Locked" : "… Thinking"}
+                </span>
+              </div>
+            </div>
           {/each}
         </div>
       {/if}
 
       {#if !sealedView.isEligible}
-        <p class="text-[11px] opacity-75">Spectating secret bids…</p>
+        <p class="text-xs opacity-75">Spectating secret sealed bids…</p>
       {:else if sealedView.youSubmitted}
-        <div class="rounded border-2 border-gain/60 bg-gain/10 px-3 py-2 font-mono text-xs font-bold text-gain">
+        <div class="rounded-[var(--radius-control)] border-2 border-gain/70 bg-gain/12 px-3.5 py-2.5 font-mono text-xs font-bold text-gain">
           {#if sealedView.yourBid === "pass"}
-            Passed — waiting for others to reveal…
+            Passed — waiting for reveal…
           {:else if typeof sealedView.yourBid === "number"}
             Secret bid locked ({fmtCash(sealedView.yourBid)}) — waiting for reveal!
           {:else}
@@ -631,40 +660,40 @@
           {/if}
         </div>
       {:else}
-        <div class="flex gap-1.5">
+        <div class="space-y-2.5">
           <input
             type="number"
             inputmode="numeric"
             min={sealedView.phase.openingBid}
             max={me?.cash ?? 0}
             bind:value={sealedBid}
-            placeholder="Secret bid ≥ {fmtCash(sealedView.phase.openingBid)}"
-            class="min-w-0 flex-1 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 font-mono tabular-nums placeholder:opacity-55 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
+            placeholder="Secret bid (leave blank to pass)"
+            class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3.5 font-mono font-bold tabular-nums placeholder:opacity-55 {compact ? 'min-h-10 text-xs' : 'min-h-12 text-sm'}"
           />
+          {#if !sealedView.isBlank && !sealedView.valid}
+            <p class="text-left font-mono text-[11px] font-bold text-loss">
+              Enter a bid between {fmtCash(sealedView.phase.openingBid)} and {fmtCash(me?.cash ?? 0)}, or clear it to pass.
+            </p>
+          {/if}
           <button
             type="button"
-            disabled={!sealedView.valid}
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-purple-700 px-3 font-bold text-white disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
-            onclick={() => onAction({ kind: "sealed_bid", amount: sealedView.parsed })}
+            disabled={!sealedView.isBlank && !sealedView.valid}
+            class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-purple-700 font-display font-bold text-white disabled:opacity-40 {compact ? 'min-h-10 text-sm' : 'min-h-12 text-base'}"
+            onclick={() => {
+              if (sealedView.isBlank) {
+                onAction({ kind: "sealed_bid", pass: true });
+              } else {
+                onAction({ kind: "sealed_bid", amount: sealedView.parsed });
+              }
+            }}
           >
-            Lock
-          </button>
-          <button
-            type="button"
-            class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-2.5 font-bold text-white {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
-            onclick={() => onAction({ kind: "sealed_bid", pass: true })}
-          >
-            Pass
+            {sealedView.isBlank
+              ? "Lock (Pass)"
+              : sealedView.valid
+                ? `Lock Secret Bid ${fmtCash(sealedView.parsed)}`
+                : "Lock"}
           </button>
         </div>
-        <button
-          type="button"
-          disabled={!sealedView.canAffordMin}
-          class="w-full rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain font-mono font-bold text-white disabled:opacity-40 {compact ? 'min-h-8 text-[11px]' : 'min-h-9 text-xs'}"
-          onclick={() => onAction({ kind: "sealed_bid", amount: sealedView.phase.openingBid })}
-        >
-          Lock Min Bid {fmtCash(sealedView.phase.openingBid)}
-        </button>
       {/if}
     </div>
   {:else if casinoView}
@@ -813,3 +842,23 @@
   </div>
   {/key}
 </div>
+
+<style>
+  @keyframes gmGlowPulse {
+    0%, 100% { opacity: 0.32; }
+    50% { opacity: 0.92; }
+  }
+  .gm-bidder-active {
+    box-shadow: 0 0 18px -2px rgba(245, 158, 11, 0.55);
+  }
+  .gm-bidder-glow {
+    box-shadow: inset 0 0 0 2px #f59e0b, 0 0 16px rgba(251, 191, 36, 0.72);
+    animation: gmGlowPulse 1.35s ease-in-out infinite;
+    will-change: opacity;
+  }
+  .gm-bidder-glow-purple {
+    box-shadow: inset 0 0 0 2px #a855f7, 0 0 14px rgba(192, 132, 252, 0.6);
+    animation: gmGlowPulse 1.6s ease-in-out infinite;
+    will-change: opacity;
+  }
+</style>

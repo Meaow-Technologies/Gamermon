@@ -24,9 +24,19 @@ export interface DramaBanner {
 
 export interface MysteryReveal {
   id: number;
+  cardId: string;
   title: string;
   description: string;
   drawerName: string;
+}
+
+export interface BankruptReveal {
+  id: number;
+  playerName: string;
+  creditorName: string | null;
+  inherited: boolean;
+  cashTransferred: number;
+  propCount: number;
 }
 
 export interface ActiveThrow {
@@ -71,6 +81,7 @@ export class MonopolyMotion {
   boardShaking = $state(false);
   banner = $state<DramaBanner | null>(null);
   mysteryReveal = $state<MysteryReveal | null>(null);
+  bankruptReveal = $state<BankruptReveal | null>(null);
 
   private initialized = false;
   private lastSeq = 0;
@@ -81,6 +92,7 @@ export class MonopolyMotion {
   private deferredFns: Array<() => void> = [];
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private mysteryTimer: ReturnType<typeof setTimeout> | null = null;
+  private bankruptTimer: ReturnType<typeof setTimeout> | null = null;
   private shakeTimer: ReturnType<typeof setTimeout> | null = null;
 
   private schedule(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
@@ -384,9 +396,10 @@ export class MonopolyMotion {
         }
 
         case "chance_drawn": {
+          const cardId = typeof d.cardId === "string" ? d.cardId : "";
           const title = typeof d.title === "string" ? d.title : "Mystery Card";
           const description = typeof d.description === "string" ? d.description : ev.message;
-          runOrDefer(() => this.showMysteryReveal(title, description, playerName(pid)));
+          runOrDefer(() => this.showMysteryReveal(cardId, title, description, playerName(pid)));
           break;
         }
 
@@ -439,8 +452,17 @@ export class MonopolyMotion {
         }
 
         case "player_bankrupt": {
-          this.showBanner("BANKRUPT!", `${playerName(pid)} is eliminated`, "loss");
-          this.triggerShake(reduced);
+          const creditorId = typeof d.creditorId === "string" ? d.creditorId : null;
+          const creditorName = creditorId ? playerName(creditorId) : null;
+          const inherited = Boolean(d.inherited);
+          const cashTransferred = Number(d.cashTransferred ?? 0);
+          const transferredList = Array.isArray(d.propertiesTransferred) ? d.propertiesTransferred : [];
+          const returnedList = Array.isArray(d.propertiesReturned) ? d.propertiesReturned : [];
+          const propCount = creditorId ? transferredList.length : returnedList.length;
+          runOrDefer(() => {
+            this.showBankruptReveal(playerName(pid), creditorName, inherited, cashTransferred, propCount);
+            this.triggerShake(reduced);
+          });
           break;
         }
       }
@@ -595,17 +617,17 @@ export class MonopolyMotion {
     }, 3000);
   }
 
-  private showMysteryReveal(title: string, description: string, drawerName: string): void {
+  private showMysteryReveal(cardId: string, title: string, description: string, drawerName: string): void {
     if (this.mysteryTimer) {
       clearTimeout(this.mysteryTimer);
       this.timers.delete(this.mysteryTimer);
     }
     const id = this.nextId++;
-    this.mysteryReveal = { id, title, description, drawerName };
+    this.mysteryReveal = { id, cardId, title, description, drawerName };
     this.mysteryTimer = this.schedule(() => {
       if (this.mysteryReveal?.id === id) this.mysteryReveal = null;
       this.mysteryTimer = null;
-    }, 3800);
+    }, 4600);
   }
 
   dismissMysteryReveal(): void {
@@ -615,6 +637,35 @@ export class MonopolyMotion {
       this.mysteryTimer = null;
     }
     this.mysteryReveal = null;
+  }
+
+  private showBankruptReveal(
+    playerName: string,
+    creditorName: string | null,
+    inherited: boolean,
+    cashTransferred: number,
+    propCount: number,
+  ): void {
+    if (this.bankruptTimer) {
+      clearTimeout(this.bankruptTimer);
+      this.timers.delete(this.bankruptTimer);
+    }
+    const id = this.nextId++;
+    this.bankruptReveal = { id, playerName, creditorName, inherited, cashTransferred, propCount };
+    const duration = creditorName ? 4300 : 3100;
+    this.bankruptTimer = this.schedule(() => {
+      if (this.bankruptReveal?.id === id) this.bankruptReveal = null;
+      this.bankruptTimer = null;
+    }, duration);
+  }
+
+  dismissBankruptReveal(): void {
+    if (this.bankruptTimer) {
+      clearTimeout(this.bankruptTimer);
+      this.timers.delete(this.bankruptTimer);
+      this.bankruptTimer = null;
+    }
+    this.bankruptReveal = null;
   }
 
   private triggerShake(reduced: boolean): void {
@@ -641,6 +692,7 @@ export class MonopolyMotion {
     this.deferredFns = [];
     this.bannerTimer = null;
     this.mysteryTimer = null;
+    this.bankruptTimer = null;
     this.shakeTimer = null;
   }
 }

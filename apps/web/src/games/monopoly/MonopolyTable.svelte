@@ -27,6 +27,8 @@
   import PhaseCard from "./PhaseCard.svelte";
   import PropertiesPanel from "./PropertiesPanel.svelte";
   import RulesPanel from "./RulesPanel.svelte";
+  import BankruptRevealModal from "./BankruptRevealModal.svelte";
+  import TarotRevealModal from "./TarotRevealModal.svelte";
   import TradePanel from "./TradePanel.svelte";
   import WinReportModal from "./WinReportModal.svelte";
 
@@ -1025,28 +1027,6 @@
                 {/if}
               </div>
             </div>
-          {/key}
-        {/if}
-
-        <!-- 3D Flipping Public Mystery Card Reveal (only after token lands!) -->
-        {#if motion.mysteryReveal}
-          {#key motion.mysteryReveal.id}
-            <button
-              type="button"
-              class="gm-mystery-flip absolute inset-x-4 top-2 z-40 mx-auto max-w-xs rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-3 text-center text-paper-ink shadow-2xl"
-              onclick={() => motion.dismissMysteryReveal()}
-              title="Tap to dismiss"
-            >
-              <div class="font-mono text-[9px] font-extrabold uppercase tracking-widest text-accent">
-                ? Mystery · {motion.mysteryReveal.drawerName}
-              </div>
-              <div class="mt-0.5 font-display text-sm font-bold leading-tight sm:text-base">
-                {motion.mysteryReveal.title}
-              </div>
-              <p class="mt-1 text-[10px] leading-snug opacity-80 sm:text-[11px]">
-                {motion.mysteryReveal.description}
-              </p>
-            </button>
           {/key}
         {/if}
 
@@ -2175,6 +2155,33 @@
     glyph={previewTarget.glyph}
     onClose={() => (previewTarget = null)}
   />
+{/if}
+
+<!-- 3D OLED Black Tarot Mystery Card Reveal (shown to EVERYONE!) -->
+{#if motion.mysteryReveal}
+  {#key motion.mysteryReveal.id}
+    <TarotRevealModal
+      cardId={motion.mysteryReveal.cardId}
+      title={motion.mysteryReveal.title}
+      description={motion.mysteryReveal.description}
+      drawerName={motion.mysteryReveal.drawerName}
+      onDismiss={() => motion.dismissMysteryReveal()}
+    />
+  {/key}
+{/if}
+
+<!-- 3-Beat Lloyd Frontera Bankruptcy Animation (shown to EVERYONE!) -->
+{#if motion.bankruptReveal}
+  {#key motion.bankruptReveal.id}
+    <BankruptRevealModal
+      playerName={motion.bankruptReveal.playerName}
+      creditorName={motion.bankruptReveal.creditorName}
+      inherited={motion.bankruptReveal.inherited}
+      cashTransferred={motion.bankruptReveal.cashTransferred}
+      propCount={motion.bankruptReveal.propCount}
+      onDismiss={() => motion.dismissBankruptReveal()}
+    />
+  {/key}
 {/if}
 
 <!-- Comprehensive Post-Match Win/Results Modal -->
