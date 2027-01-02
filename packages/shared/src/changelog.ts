@@ -64,7 +64,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
       },
       {
         kind: "fixed",
-        text: "Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` `{:else}` and `removedNotice` containers inside `App.svelte`'s `h-dvh overflow-hidden` route shell) and increased desktop **Room Chat** height from `30rem` to `34rem` to fill the lower gap beside **Lobby Roster** while keeping message scrolling capped.",
+        text: "Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` `{:else}` and `removedNotice` containers inside `App.svelte`'s `h-dvh overflow-hidden` route shell) and extended the mobile playing-page chat panel flush to the bottom action bar (`min-h-[11rem]`, zero bottom gap, tighter Band 3 padding).",
       },
     ],
     commits: [],

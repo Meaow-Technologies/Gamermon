@@ -1041,7 +1041,7 @@
 
         <!-- ROOM CHAT + SPECTATORS -->
         <aside class="space-y-4 lg:col-span-4">
-          <div class="retro-shadow flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink lg:h-[34rem] lg:max-h-[34rem]">
+          <div class="retro-shadow flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink lg:h-[30rem] lg:max-h-[30rem]">
             <div class="shrink-0 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
               <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Live Table</div>
               <div class="font-display text-base font-bold leading-tight">Room Chat</div>

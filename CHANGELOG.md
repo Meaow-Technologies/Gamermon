@@ -13,7 +13,7 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 - **Fixed:** Centered mobile floating `DeedCard`, bumped chat `<input>` to `text-base` (prevents iOS Safari auto-zoom), added `.gm-no-scrollbar`, and cleaned up unused edge-touch handlers.
 - **Fixed:** Hardened post-update WebSocket reconnection (`wsClient.svelte.ts`, `auth.svelte.ts`, `RoomPage.svelte`, `GameRoomDO.ts`, `_headers`) with a 6s handshake timeout, 50s staleness watchdog, jittered retry, `online`/`visibilitychange` wake-up, timed `/api/auth/me` retries, `must-revalidate` on `/` & `/games/*`, DO `webSocketError` cleanup & closing-socket filtering, socket teardown before auto-reload, and a `Reconnecting…` pill with `Retry`/`Reload Page` fallbacks.
 - **Added:** Completed all **22/22** Möbius Citadel Ring 1 & 2 studio-generated transparent WebP logos (`buddhist_sect`, `kunlun_palace`, `murim_alliance`, `demonic_cult`, `asgard`, `vedas`, `eden`, `chronos_order`, `void_sovereign`, `jade_palace`), removed the 10 replaced SVGs, and updated shared slots on Classic **Mythology** and **Xianxia** boards (`29` SVGs + `22` WebPs).
-- **Fixed:** Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` scroll containers inside `App.svelte`'s `h-dvh overflow-hidden` shell) and increased desktop **Room Chat** height (`30rem` → `34rem`) while keeping chat scrolling capped.
+- **Fixed:** Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` scroll containers inside `App.svelte`'s `h-dvh overflow-hidden` shell) and extended the mobile playing-page chat panel flush to the bottom action bar (`min-h-[11rem]`, zero bottom gap, tighter Band 3 padding).
 
 ## [0.1.24] — 2027-01-02
 ### Mythology & Xianxia Classic Board Editions

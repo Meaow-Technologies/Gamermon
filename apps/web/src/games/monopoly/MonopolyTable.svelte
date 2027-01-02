@@ -1095,8 +1095,8 @@
   </aside>
   </div>
 
-  <!-- MOBILE BAND 2 (Board + Chat: fills 100% remaining height with zero horizontal overflow & chat input visible at 360×660!) -->
-  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-contain px-1 py-1 sm:px-2 lg:contents">
+  <!-- MOBILE BAND 2 (Board + Chat: fills 100% remaining height flush to the bottom bar with zero horizontal overflow!) -->
+  <div class="flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-contain px-1 pb-0 pt-1 sm:px-2 lg:contents">
   <!-- CENTER: GIANT Board (Classic 11×11 or Zone-Streaming Möbius Citadel) + Non-overlapping Center Stage + 3D Thrown Dice -->
   <section class="w-full shrink-0 lg:flex-1 lg:max-w-[min(calc(100dvh-1rem),56rem)] xl:max-w-[min(calc(100dvh-1rem),62rem)]">
     {#snippet boardCenter()}
@@ -1592,8 +1592,8 @@
     {/if}
   </section>
 
-  <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (sized so header + messages + input fit cleanly on 360×660!) -->
-  <div class="relative flex min-h-[9.5rem] w-full flex-1 flex-col overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-surface lg:hidden">
+  <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (extends flush to the bottom action bar!) -->
+  <div class="relative flex min-h-[11rem] w-full flex-1 flex-col overflow-hidden rounded-t-[var(--radius-control)] border border-b-0 border-line-strong bg-surface lg:hidden">
     <!-- Slim header bar keeps toggle button from overlapping messages -->
     <div class="flex shrink-0 items-center justify-between border-b border-line bg-surface-2/50 px-2 py-0.5">
       <span class="font-mono text-[9px] font-bold uppercase tracking-wider text-muted">
@@ -1794,7 +1794,7 @@
   </aside>
 
   <!-- MOBILE BAND 3 (Pinned In-Flow Bottom Action Bar: Tools button + Primary Action — zero floating tabs overlapping board!) -->
-  <div class="flex shrink-0 items-center gap-1.5 border-t border-line-strong bg-surface px-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 lg:hidden">
+  <div class="flex shrink-0 items-center gap-1.5 border-t border-line-strong bg-surface px-1.5 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pt-1 lg:hidden">
     <button
       type="button"
       aria-label="Open properties, build, mortgage, and trade menu"
