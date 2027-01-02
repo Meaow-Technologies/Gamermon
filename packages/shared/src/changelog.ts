@@ -40,7 +40,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
       },
       {
         kind: "fixed",
-        text: "Fixed browsers and Cloudflare edge serving stale cached logos by versioning every /logos/* URL in CompanyEmblem (?v=0.1.23-r3) and tightening /logos/* Cache-Control in _headers from 7d/30d SWR to 1h/24h SWR.",
+        text: "Made all static asset caching 100% bulletproof via automatic SHA-256 build-time content hashing (?h=<8-char>) in Vite (apps/web/vite.config.ts + assetUrl.ts) covering every /logos/*, /memes/*, /brand.jpg, /creator-pfp.webp, /creator-banner.webp, and index.html icon/og:image — changing any single byte immediately busts browser and edge caches even without bumping APP_VERSION.",
       },
       {
         kind: "added",

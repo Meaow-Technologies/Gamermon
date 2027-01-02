@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { assetUrl } from "../lib/assetUrl.js";
   import {
     APP_VERSION,
     GAME_REGISTRY,
@@ -41,7 +42,7 @@
     <!-- Banner -->
     <div class="relative h-44 w-full overflow-hidden border-b-2 border-line-strong bg-[#060914] sm:h-56">
       <img
-        src="/creator-banner.webp"
+        src={assetUrl("/creator-banner.webp")}
         alt="Starry night sky banner"
         class="h-full w-full object-cover object-center"
       />
@@ -57,7 +58,7 @@
         <div class="flex items-end gap-4">
           <div class="h-24 w-24 shrink-0 overflow-hidden rounded-full border-4 border-surface bg-surface-2 shadow-xl ring-2 ring-line-strong sm:h-28 sm:w-28">
             <img
-              src="/creator-pfp.webp"
+              src={assetUrl("/creator-pfp.webp")}
               alt="MrMeaow46 avatar"
               class="h-full w-full object-cover"
             />

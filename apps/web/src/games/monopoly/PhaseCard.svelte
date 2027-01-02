@@ -11,6 +11,7 @@
     type PublicAuctionView,
     type PublicSealedAuctionView,
   } from "@gamermon/monopoly-engine";
+  import { assetUrl } from "../../lib/assetUrl.js";
   import { fmtCash, fmtClock } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import DiceFace from "./art/DiceFace.svelte";
@@ -828,7 +829,7 @@
       <div class="relative mx-auto w-32 overflow-hidden rounded-[8px] border-2 border-loss bg-[#120b0c] shadow-md sm:w-36">
         <div class="aspect-[4/3] w-full overflow-hidden">
           <img
-            src="/memes/bankrupt-sob.webp"
+            src={assetUrl("/memes/bankrupt-sob.webp")}
             alt="Crying over debt"
             class="gm-debt-sob h-full w-full object-cover object-center"
           />

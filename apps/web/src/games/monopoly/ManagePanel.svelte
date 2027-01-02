@@ -8,6 +8,7 @@
     type PropertyState,
     type RulesConfig,
   } from "@gamermon/monopoly-engine";
+  import { assetUrl } from "../../lib/assetUrl.js";
   import { fmtCash, fmtClock, getSectorVar } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
 
@@ -213,7 +214,7 @@
     <div class="flex shrink-0 items-center gap-2.5 border-b-2 px-3 py-2 {shortfall === 0 ? 'border-gain bg-gain/15' : 'border-loss/60 bg-loss/10'}">
       <div class="h-11 w-14 shrink-0 overflow-hidden rounded border border-paper-ink/50 bg-[#120b0c]">
         <img
-          src="/memes/bankrupt-sob.webp"
+          src={assetUrl("/memes/bankrupt-sob.webp")}
           alt=""
           class="h-full w-full object-cover object-center {shortfall > 0 ? 'gm-mini-sob' : ''}"
         />

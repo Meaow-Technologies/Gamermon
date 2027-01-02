@@ -3,12 +3,9 @@
    * Real-life company logo SVGs (served locally from /logos/<id>.svg) with graceful
    * monogram fallback, plus responsive fluid SVGs for corners, Mystery, and Tax tiles.
    */
-  import { APP_VERSION } from "@gamermon/shared";
+  import { assetUrl } from "../../../lib/assetUrl.js";
   import type { BoardSpace } from "./boardData.js";
   import { COMPANY_MONOGRAMS } from "./boardData.js";
-
-  /** Bump whenever any logo file is replaced in-place to bypass browser/edge caches. */
-  const LOGO_REV = `${APP_VERSION}-r3`;
 
   /** Bespoke studio-generated transparent WebP logo assets (tight-cropped to real aspect ratios). */
   const WEBP_LOGOS = new Set([
@@ -32,7 +29,7 @@
   const logoSrc = $derived.by(() => {
     if (space.kind !== "company") return "";
     const ext = WEBP_LOGOS.has(space.id) ? "webp" : "svg";
-    return `/logos/${space.id}.${ext}?v=${LOGO_REV}`;
+    return assetUrl(`/logos/${space.id}.${ext}`);
   });
 
   $effect(() => {

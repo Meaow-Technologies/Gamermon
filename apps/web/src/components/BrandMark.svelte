@@ -3,6 +3,7 @@
    * Gamermon brand avatar mark (`/brand.jpg`).
    * Framed cleanly with a crisp retro border that adapts across Light/Dark & Vintage themes.
    */
+  import { assetUrl } from "../lib/assetUrl.js";
   let { size = 32 }: { size?: number } = $props();
 </script>
 
@@ -11,7 +12,7 @@
   style="width: {size}px; height: {size}px;"
 >
   <img
-    src="/brand.jpg"
+    src={assetUrl("/brand.jpg")}
     alt="Gamermon"
     width={size}
     height={size}
