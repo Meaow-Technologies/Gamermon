@@ -1,14 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Illuminated-manuscript seraphic wings & golden cross crest -->
-  <path d="M55 62 C24 58 14 36 8 18 C30 22 46 36 55 50 Z" fill="#1d4ed8"/>
-  <path d="M55 70 C28 68 20 52 16 38 C34 42 46 52 55 62 Z" fill="#3b82f6"/>
-  <path d="M55 78 C36 78 28 68 26 58 C40 60 48 66 55 72 Z" fill="#93c5fd"/>
-  <path d="M65 62 C96 58 106 36 112 18 C90 22 74 36 65 50 Z" fill="#1d4ed8"/>
-  <path d="M65 70 C92 68 100 52 104 38 C86 42 74 52 65 62 Z" fill="#3b82f6"/>
-  <path d="M65 78 C84 78 92 68 94 58 C80 60 72 66 65 72 Z" fill="#93c5fd"/>
-  <!-- Gold-leaf halo ring & slender lance cross -->
-  <ellipse cx="60" cy="24" rx="19" ry="5.5" fill="none" stroke="#d97706" stroke-width="4"/>
-  <path d="M60 32 L63.5 76 L60 104 L56.5 76 Z" fill="#d97706"/>
-  <rect x="44" y="54" width="32" height="6.5" rx="3" fill="#eab308"/>
-  <circle cx="60" cy="57.2" r="4" fill="#fef9c3" stroke="#92400e" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 206 70" fill="none">
+  <!-- Swiss-watchmaker celestial wing lockup + refined serif EDEN -->
+  <g transform="translate(103 24)">
+    <!-- Minimal symmetric seraphic wings in cobalt -->
+    <path d="M-8 0C-26-14-56-18-88-8c16 8 36 10 54 6-14 6-26 9-40 10 18 4 38 2 66-8Z" fill="#1d4ed8"/>
+    <path d="M8 0C26-14 56-18 88-8c-16 8-36 10-54 6 14 6 26 9 40 10-18 4-38 2-66-8Z" fill="#1d4ed8"/>
+    <!-- Calatrava-inspired gold diamond cross -->
+    <path d="M0-14l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#d97706" stroke="#78350f" stroke-width="1"/>
+  </g>
+  <text x="103" y="61" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" letter-spacing="11" fill="#1e3a8a">EDEN</text>
 </svg>

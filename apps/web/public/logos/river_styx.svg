@@ -1,15 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Minimalist woodcut ferryman oar + river ripples (no outer frame) -->
-  <path d="M16 96 Q42 74 68 48 L88 22 Q94 18 96 24 L74 52 Q50 80 28 100 Z" fill="#1e293b"/>
-  <path d="M84 26 L94 16 C100 10 106 16 100 22 L90 32" fill="none" stroke="#334155" stroke-width="3.2" stroke-linecap="round"/>
-  <!-- Hanging brass obol lantern coin -->
-  <line x1="36" y1="74" x2="36" y2="50" stroke="#475569" stroke-width="2"/>
-  <circle cx="36" cy="43" r="10.5" fill="#d97706" stroke="#1e293b" stroke-width="2.5"/>
-  <rect x="33" y="40" width="6" height="6" fill="#0f172a"/>
-  <!-- Horizontal woodcut spectral river lines -->
-  <g fill="none" stroke="#0e7490" stroke-width="3.5" stroke-linecap="round">
-    <path d="M8 78 Q24 72 40 78 T72 78 T112 78"/>
-    <path d="M14 91 Q34 85 54 91 T94 91 T114 91" stroke="#334155" stroke-width="2.8"/>
-    <path d="M26 103 Q52 98 78 103 T108 102" stroke="#0f172a" stroke-width="2"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 158 76" fill="none">
+  <!-- Moody maritime emblem: diagonal ferry oar crossing dark Styx current + Charon's brass obol -->
+  <path d="M6 48c18-10 34 8 52-2s34-8 54 2 24 4 40-4" stroke="#0f766e" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M12 58c16-7 32 6 48-1s32-6 48 1 22 4 38-3" stroke="#134e4a" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
+  <!-- Diagonal ferryman oar -->
+  <path d="M22 65L76 11" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 13l14-6c4-1 7 2 5 6l-10 10-9-10Z" fill="#1e293b"/>
+  <!-- Charon's silver/brass obol coin -->
+  <circle cx="30" cy="24" r="10.5" fill="#d97706" stroke="#78350f" stroke-width="2"/>
+  <circle cx="30" cy="24" r="6.5" stroke="#fef3c7" stroke-width="1.2" fill="none"/>
+  <!-- Italic high-contrast wordmark -->
+  <text x="111" y="39" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="28" font-weight="700" letter-spacing="2" fill="#0f172a">STYX</text>
 </svg>

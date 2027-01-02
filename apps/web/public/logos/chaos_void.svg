@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Raw asymmetric sumi-e ink vortex brush splash (Chaos Void) -->
-  <path d="M64 10 C98 14 114 48 106 80 C100 100 76 114 52 110 C22 104 6 76 14 44 C20 22 40 8 64 10 Z" fill="#18181b" opacity="0.14"/>
-  <path d="M60 12 C94 14 112 44 104 72 C96 96 66 106 44 96 C22 86 16 58 28 38 C38 22 58 18 76 26" fill="none" stroke="#18181b" stroke-width="8.5" stroke-linecap="round"/>
-  <path d="M88 46 C96 66 84 92 60 98 C34 104 12 82 14 54 C16 32 34 16 56 16" fill="none" stroke="#7f1d1d" stroke-width="5.5" stroke-linecap="round"/>
-  <path d="M40 76 C28 60 34 38 54 34 C72 30 86 46 80 64 C74 78 58 84 48 76" fill="none" stroke="#09090b" stroke-width="4" stroke-linecap="round"/>
-  <!-- Stark void singularity tear -->
-  <ellipse cx="60" cy="60" rx="14" ry="11" transform="rotate(-18 60 60)" fill="#09090b"/>
-  <circle cx="96" cy="24" r="3" fill="#18181b"/>
-  <circle cx="20" cy="96" r="2.4" fill="#991b1b"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 92" fill="none">
+  <!-- Irregular sumi-e vortex splash — pure fine-art symbol, zero border, zero text -->
+  <path d="M58 10c-22 2-38 18-36 37 2 16 17 28 36 26 17-2 29-14 27-28-2-11-11-19-23-18-10 1-17 9-16 18 1 7 7 11 14 10" stroke="#1e1b4b" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+  <path d="M18 32C12 52 24 76 52 80c24 4 46-10 50-32 3-17-6-32-24-38" stroke="#0f172a" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="28 8 12 6" fill="none"/>
+  <!-- Deep void eye at center -->
+  <ellipse cx="59" cy="45" rx="9" ry="7.5" fill="#09090b"/>
+  <!-- Organic brush splatters -->
+  <circle cx="10" cy="24" r="3.4" fill="#1e1b4b"/>
+  <circle cx="104" cy="20" r="2.8" fill="#0f172a"/>
+  <circle cx="96" cy="74" r="3.8" fill="#312e81"/>
+  <circle cx="22" cy="78" r="2.4" fill="#0f172a"/>
+  <circle cx="108" cy="54" r="2" fill="#4c1d95"/>
 </svg>

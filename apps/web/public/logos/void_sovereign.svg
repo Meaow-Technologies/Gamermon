@@ -1,15 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Stark minimalist total-eclipse disc with jagged corona flare -->
-  <g fill="#581c87" opacity="0.22">
-    <polygon points="60,2 68,28 96,14 82,42 114,48 86,62 108,86 76,82 70,114 54,88 28,108 38,76 6,70 34,54 14,28 46,36"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 74" fill="none">
+  <!-- Stark luxury eclipse monogram + wide-spaced VOID -->
+  <g transform="translate(39 37)">
+    <!-- Broken crown peak above eclipse -->
+    <path d="M-12-26l4 6 8-10 8 10 4-6" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <!-- Gold corona ring -->
+    <circle r="21" stroke="#d97706" stroke-width="3.2" stroke-dasharray="92 22" fill="none"/>
+    <!-- Total eclipse black disc -->
+    <circle cx="1.5" cy="1" r="18" fill="#09090b"/>
   </g>
-  <!-- Razor-sharp black eclipse sphere -->
-  <circle cx="60" cy="62" r="34" fill="#09030f"/>
-  <!-- Thin offset crescent corona -->
-  <path d="M36 42 A34 34 0 0 1 92 54 A31 31 0 0 0 36 42 Z" fill="#f3e8ff"/>
-  <!-- Two quiet white slit eyes -->
-  <path d="M38 66 Q49 59 56 66 Q49 70 38 66 Z" fill="#e9d5ff"/>
-  <path d="M82 66 Q71 59 64 66 Q71 70 82 66 Z" fill="#e9d5ff"/>
-  <!-- Floating broken crown chevrons -->
-  <polyline points="42,26 52,18 60,24 68,18 78,26" fill="none" stroke="#6b21a8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="72" y="41" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" letter-spacing="6.5" fill="#09090b">VOID</text>
+  <text x="74" y="54" font-family="monospace" font-size="8.2" font-weight="700" letter-spacing="3.2" fill="#b45309">SOVEREIGN</text>
 </svg>

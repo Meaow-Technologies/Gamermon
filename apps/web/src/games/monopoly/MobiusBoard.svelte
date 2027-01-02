@@ -57,6 +57,23 @@
     "paypal", "amazon", "aliexpress", "fedex", "ebay",
   ]);
 
+  // Ring 1/2 marks whose SVG already contains a crisp, readable English wordmark/lockup
+  // (rendered full-tile with zero redundant duplicate text, rotated cleanly on vertical side rails)
+  const SELF_TITLED_LOGOS = new Set([
+    "heavenly_court",
+    "kunlun_palace",
+    "river_styx",
+    "olympus",
+    "vedas",
+    "eden",
+    "chronos_order",
+    "star_stream_bureau",
+    "kim_dokja_company",
+    "void_sovereign",
+    "emperors_court",
+    "jade_palace",
+  ]);
+
   const highlightSet = $derived(new Set(highlightedPositions));
   const selectedSet = $derived(new Set(selectedPositions));
   const seatIndexById = $derived(new Map(players.map((p, idx) => [p.id, idx])));
@@ -272,8 +289,13 @@
     const ownerIdx = prop?.ownerId ? (seatIndexById.get(prop.ownerId) ?? -1) : -1;
     const fx = tileFx[space.position];
     const isTB = coords.edge === "top" || coords.edge === "bottom";
+    const isSide = coords.edge === "left" || coords.edge === "right";
     const bandTextDark = space.kind === "company" && space.group === "marketplaces";
-    const rotateLogo = space.kind === "company" && isTB && ROTATE_ON_TB.has(space.id);
+    const isSelfTitled = space.kind === "company" && ringIdx > 0 && SELF_TITLED_LOGOS.has(space.id);
+    const rotateLogo =
+      space.kind === "company" &&
+      ((ringIdx === 0 && isTB && ROTATE_ON_TB.has(space.id)) ||
+        (ringIdx > 0 && isSide && isSelfTitled));
     let bandLabel = "";
     let bandTitle = space.name;
     if (space.kind === "company") {
@@ -302,6 +324,7 @@
       fx,
       bandTextDark,
       rotateLogo,
+      isSelfTitled,
       isTB,
       bandLabel,
       bandTitle,
@@ -586,24 +609,24 @@
                       : 'inset-y-0 left-0 right-[26%] p-[3px] sm:p-[4px]'
                 : 'inset-0 p-[3px] sm:p-[5px]'}"
             >
-              {#if tile.space.kind === "company" && viewRing > 0}
+              {#if tile.space.kind === "company" && viewRing > 0 && !tile.isSelfTitled}
                 <div
                   class="flex h-full w-full items-center justify-center gap-1 overflow-hidden px-0.5 {tile.isTB
                     ? viewRing === 2
-                      ? 'flex-row gap-1.5 sm:gap-2.5 sm:px-2'
-                      : 'flex-col sm:flex-row sm:gap-1.5 sm:px-1.5'
-                    : 'flex-col'}"
+                      ? 'flex-row gap-1.5 sm:gap-3 sm:px-2.5'
+                      : 'flex-col sm:flex-row sm:gap-2 sm:px-2'
+                    : 'flex-col gap-1'}"
                 >
                   <div
                     class="flex shrink-0 items-center justify-center {tile.isTB
                       ? viewRing === 2
-                        ? 'h-[82%] aspect-square max-w-[36%]'
-                        : 'h-[62%] w-full sm:h-[82%] sm:w-auto sm:aspect-square sm:max-w-[44%]'
+                        ? 'h-[86%] max-w-[44%]'
+                        : 'h-[68%] w-full sm:h-[84%] sm:w-auto sm:max-w-[46%]'
                       : viewRing === 2
-                        ? 'h-[58%] max-h-[82px] w-full'
-                        : 'h-[62%] max-h-[58px] w-full'}"
+                        ? 'h-[66%] max-h-[96px] w-full'
+                        : 'h-[68%] max-h-[68px] w-full'}"
                   >
-                    <CompanyEmblem space={tile.space} size={viewRing === 2 ? 78 : 56} />
+                    <CompanyEmblem space={tile.space} size={viewRing === 2 ? 96 : 68} />
                   </div>
                   <span
                     class="line-clamp-2 font-display font-extrabold leading-[1.08] text-[var(--tile-ink)] {tile.isTB
@@ -619,14 +642,16 @@
                 </div>
               {:else if tile.space.kind === "company"}
                 <div
-                  class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
+                  class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden {tile.isSelfTitled
+                    ? 'p-[2px] sm:p-[5px]'
+                    : ''}"
                   style={tile.rotateLogo ? "container-type: size;" : undefined}
                 >
                   <div
                     class="flex items-center justify-center overflow-hidden {tile.rotateLogo
                       ? '-rotate-90 shrink-0'
                       : 'h-full w-full'}"
-                    style={tile.rotateLogo ? "width: 88cqh; height: 82cqw;" : undefined}
+                    style={tile.rotateLogo ? "width: 90cqh; height: 84cqw;" : undefined}
                   >
                     <CompanyEmblem space={tile.space} />
                   </div>

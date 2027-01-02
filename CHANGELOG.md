@@ -7,6 +7,7 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 ## [0.1.22] — 2027-01-02
 ### Portaled Dropdowns (Fix Clipped Select Menus)
 - **Fixed:** Portaled `CustomSelect` desktop popovers and mobile bottom sheets to `document.body` via Svelte 5 `{@attach}` attachments with viewport-aware fixed positioning, upward auto-flip, and scroll/resize tracking so dropdowns are never clipped inside the **Change Room Setup** popup or other scrollable/animated modals.
+- **Changed:** Rebuilt all 22 Möbius Mid & Inner Ring logos one-by-one into non-square, varied brand identities (`22/22` unique `viewBox` ratios from `72×132` to `226×70`) spanning wordmarks, abbreviations (`SSB LIVE`, `KDC`, `MA`), calligraphic characters (`天`, `武`, `魔`, `道`), pure icons, shields, and horizontal lockups; updated `MobiusBoard` to render self-titled marks cleanly full-tile without duplicate labels (rotated cleanly on vertical side rails).
 
 ## [0.1.21] — 2027-01-02
 ### Möbius Citadel (4–8p Spiral Mode) & Unique Tarot Backs

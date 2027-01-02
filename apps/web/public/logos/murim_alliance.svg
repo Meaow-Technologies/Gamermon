@@ -1,15 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Clean Jianghu martial sect emblem: slim crossed jian swords inside open brush ring -->
-  <path d="M22 68 A40 40 0 1 1 68 22" fill="none" stroke="#312e81" stroke-width="6" stroke-linecap="round"/>
-  <path d="M98 52 A40 40 0 1 1 52 98" fill="none" stroke="#6d28d9" stroke-width="3.2" stroke-linecap="round" opacity="0.8"/>
-  <!-- Crossed slender Jian blades -->
-  <g stroke-linejoin="round">
-    <polygon points="28,94 82,28 94,20 88,34 34,98" fill="#1e1b4b"/>
-    <polygon points="92,94 38,28 26,20 32,34 86,98" fill="#475569"/>
-    <line x1="25" y1="80" x2="43" y2="98" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
-    <line x1="95" y1="80" x2="77" y2="98" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
-  </g>
-  <!-- Red silk tassel -->
-  <circle cx="60" cy="60" r="8" fill="#f8fafc" stroke="#1e1b4b" stroke-width="3"/>
-  <circle cx="60" cy="60" r="3" fill="#be123c"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 118" fill="none">
+  <!-- Tall Orthodox Martial Shieldless Monogram: 武 + Jian Sword + MA -->
+  <path d="M18 18c22-8 48-8 70 0v32c0 28-35 44-35 44S18 78 18 50V18Z" stroke="#1d4ed8" stroke-width="3.2" fill="none"/>
+  <!-- Bold 武 character rendered via crisp geometric brush strokes -->
+  <path d="M31 32h32M27 42h46M37 42v26M51 22v48M63 30c3 18 7 31 12 37M28 69c10-2 22-5 35-9" stroke="#0f172a" stroke-width="4.2" stroke-linecap="square"/>
+  <!-- Vertical slender Jian sword cutting spine -->
+  <path d="M53 6v98" stroke="#1e3a8a" stroke-width="2.6"/>
+  <path d="M44 26h18" stroke="#b45309" stroke-width="3.4" stroke-linecap="round"/>
+  <polygon points="53,3 57,10 49,10" fill="#1d4ed8"/>
+  <!-- Clean abbreviation stamp -->
+  <text x="53" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" letter-spacing="5" fill="#1e3a8a">MA</text>
 </svg>

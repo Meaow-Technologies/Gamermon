@@ -1,13 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Bold flat-geometric split-canvas Pangu Heaven-Splitting Axe -->
-  <path d="M10 62 H110" stroke="#dc2626" stroke-width="4" stroke-dasharray="10 4"/>
-  <!-- Double-bit primitive bronze & obsidian battleaxe -->
-  <rect x="55" y="12" width="10" height="98" rx="3" fill="#451a03"/>
-  <path d="M55 20 C24 14 14 34 14 48 C14 66 28 74 55 62 Z" fill="#b91c1c"/>
-  <path d="M65 20 C96 14 106 34 106 48 C106 66 92 74 65 62 Z" fill="#1c1917"/>
-  <!-- Sharp bone edge trims -->
-  <path d="M24 24 C16 34 16 52 24 64" fill="none" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
-  <path d="M96 24 C104 34 104 52 96 64" fill="none" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
-  <!-- Lashed leather bindings -->
-  <path d="M50 34 L70 42 M50 42 L70 34 M50 48 L70 54" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 88" fill="none">
+  <!-- Heavy mythic emblem: Pangu's bronze & obsidian double-bit creation axe cleaving sky/earth -->
+  <!-- Gold creation horizon slash -->
+  <line x1="6" y1="44" x2="122" y2="44" stroke="#d97706" stroke-width="4" stroke-linecap="round"/>
+  <!-- Vertical iron haft -->
+  <rect x="60" y="6" width="8" height="76" rx="1.5" fill="#18181b"/>
+  <!-- Left & right sweeping bronze axe blades -->
+  <path d="M58 22C34 22 18 14 10 8c4 22 4 50 0 72 8-6 24-14 48-14V22Z" fill="#78350f" stroke="#18181b" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M70 22c24 0 40-8 48-14-4 22-4 50 0 72-8-6-24-14-48-14V22Z" fill="#1e293b" stroke="#92400e" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Gleaming edge highlights -->
+  <path d="M18 17c3 16 3 38 0 54" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M110 17c-3 16-3 38 0 54" stroke="#e2e8f0" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Center bronze rivet -->
+  <circle cx="64" cy="44" r="6" fill="#f59e0b" stroke="#18181b" stroke-width="2.2"/>
 </svg>

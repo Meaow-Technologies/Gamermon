@@ -1,19 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <!-- Block-printed saffron & deep maroon Vedic Surya sun mandala -->
-  <g fill="#c2410c">
-    <path d="M60 6 L66 26 L54 26 Z"/>
-    <path d="M60 114 L66 94 L54 94 Z"/>
-    <path d="M6 60 L26 54 L26 66 Z"/>
-    <path d="M114 60 L94 54 L94 66 Z"/>
-    <path d="M22 22 L40 31 L31 40 Z"/>
-    <path d="M98 98 L80 89 L89 80 Z"/>
-    <path d="M98 22 L89 40 L80 31 Z"/>
-    <path d="M22 98 L31 80 L40 89 Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 78" fill="none">
+  <!-- Vintage Indian woodblock sun stamp + bold serif wordmark -->
+  <g transform="translate(88 38)">
+    <!-- Half-rising Surya sun rays -->
+    <g stroke="#d97706" stroke-width="2.6" stroke-linecap="round">
+      <line x1="0" y1="-10" x2="0" y2="-32"/>
+      <line x1="-10" y1="-9" x2="-22" y2="-28"/>
+      <line x1="10" y1="-9" x2="22" y2="-28"/>
+      <line x1="-19" y1="-6" x2="-39" y2="-20"/>
+      <line x1="19" y1="-6" x2="39" y2="-20"/>
+      <line x1="-26" y1="-2" x2="-52" y2="-10"/>
+      <line x1="26" y1="-2" x2="52" y2="-10"/>
+    </g>
+    <path d="M-24 0a24 24 0 0 1 48 0Z" fill="#c2410c"/>
+    <path d="M-14 0a14 14 0 0 1 28 0Z" fill="#fbbf24"/>
   </g>
-  <circle cx="60" cy="60" r="32" fill="#f59e0b" fill-opacity="0.2" stroke="#7c2d12" stroke-width="4.5"/>
-  <!-- Sacred geometric hexagram (union of Agni & Soma) -->
-  <polygon points="60,33 83,73 37,73" fill="none" stroke="#7c2d12" stroke-width="3.6" stroke-linejoin="round"/>
-  <polygon points="60,87 83,47 37,47" fill="none" stroke="#9a3412" stroke-width="3.6" stroke-linejoin="round"/>
-  <circle cx="60" cy="60" r="6.5" fill="#7c2d12"/>
-  <circle cx="60" cy="60" r="2.2" fill="#fef3c7"/>
+  <!-- Double letterpress rule -->
+  <line x1="10" y1="40" x2="166" y2="40" stroke="#7c2d12" stroke-width="2.5"/>
+  <!-- Bold block-printed wordmark -->
+  <text x="88" y="64" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" font-weight="700" letter-spacing="8" fill="#7c2d12">VEDAS</text>
+  <line x1="36" y1="71" x2="140" y2="71" stroke="#c2410c" stroke-width="1.4"/>
+  <circle cx="88" cy="71" r="2.8" fill="#d97706"/>
 </svg>

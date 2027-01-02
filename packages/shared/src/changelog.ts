@@ -42,6 +42,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Portaled the mobile CustomSelect bottom sheet to document.body as well so it always spans the full screen instead of being trapped inside animated modal stacking contexts.",
       },
+      {
+        kind: "changed",
+        text: "Redesigned all 22 Möbius Mid & Inner Ring logos one-by-one into authentic, non-square brand identities (22/22 unique viewBox aspect ratios from 72×132 tall Hades bident to 226×70 Emperor's Court diadem wordmark) mixing pure symbols, wordmarks, calligraphic Hanja characters (魔, 武, 道, 天), broadcast bugs (SSB LIVE), editorial bookplates (KDC), and heritage lockups — removing redundant duplicate labels from self-titled marks on MobiusBoard.",
+      },
     ],
     commits: [],
   },
