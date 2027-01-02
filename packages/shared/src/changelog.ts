@@ -66,6 +66,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` `{:else}` and `removedNotice` containers inside `App.svelte`'s `h-dvh overflow-hidden` route shell) and extended the mobile playing-page chat panel flush to the bottom action bar (`min-h-[11rem]`, zero bottom gap, tighter Band 3 padding).",
       },
+      {
+        kind: "added",
+        text: "Upgraded **12/15** Classic **Mythology** logos to bespoke studio-generated transparent WebPs (`delphi`, `troy`, `bifrost`, `lethe`, `mount_meru`, `valkyries`, `griffin`, `phoenix`, `ambrosia`, `mead_hall`, `hephaestus_forge`, `duat`), removing the 12 replaced SVGs and cleaning enclosed white counters for dark themes.",
+      },
     ],
     commits: [],
   },

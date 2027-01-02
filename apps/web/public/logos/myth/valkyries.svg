@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 104" fill="none">
-  <path d="M56 12C38 14 20 26 8 46c18-6 30-2 36 8-6-10 2-18 12-18s18 8 12 18c6-10 18-14 36-8C92 26 74 14 56 12Z" fill="#0f766e" stroke="#134e4a" stroke-width="2"/>
-  <path d="M56 16v74" stroke="#d97706" stroke-width="4" stroke-linecap="round"/>
-  <polygon points="56,4 63,18 49,18" fill="#0f172a"/>
-  <path d="M40 68l16-14 16 14" stroke="#1e161a" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-</svg>
