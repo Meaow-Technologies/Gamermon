@@ -295,11 +295,17 @@
         >
           {#if tile.space.kind === "company"}
             <div
-              class="flex min-h-0 min-w-0 items-center justify-center overflow-hidden {tile.rotateLogo
-                ? 'h-[68%] w-[90%] -rotate-90'
-                : 'h-full w-full'}"
+              class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
+              style={tile.rotateLogo ? "container-type: size;" : undefined}
             >
-              <CompanyEmblem space={tile.space} />
+              <div
+                class="flex items-center justify-center overflow-hidden {tile.rotateLogo
+                  ? '-rotate-90 shrink-0'
+                  : 'h-full w-full'}"
+                style={tile.rotateLogo ? "width: 88cqh; height: 82cqw;" : undefined}
+              >
+                <CompanyEmblem space={tile.space} />
+              </div>
             </div>
           {:else if tile.space.kind === "tax"}
             <div class="flex max-w-full flex-col items-center justify-center overflow-hidden text-center leading-tight">

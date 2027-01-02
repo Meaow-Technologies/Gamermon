@@ -7,11 +7,11 @@
   import { COMPANY_MONOGRAMS } from "./boardData.js";
 
   let { space, size = 28 }: { space: BoardSpace; size?: number } = $props();
-  const MISSING_LOGO_IDS = new Set(["aldi", "x"]);
   let imgFailed = $state(false);
 
   $effect(() => {
-    imgFailed = space.kind === "company" && MISSING_LOGO_IDS.has(space.id);
+    if (space.kind === "company") void space.id;
+    imgFailed = false;
   });
 </script>
 
@@ -102,52 +102,6 @@
     <ellipse cx="20" cy="20" rx="12" ry="6.5" transform="rotate(-32 20 20)" stroke={space.targetRing === 0 ? "#fbbf24" : "#38bdf8"} stroke-width="2" />
     <ellipse cx="20" cy="20" rx="12" ry="6.5" transform="rotate(32 20 20)" stroke={space.targetRing === 0 ? "#34d399" : "#c084fc"} stroke-width="2" />
     <circle cx="20" cy="20" r="3.5" fill={space.targetRing === 0 ? "#fef08a" : "#e9d5ff"} />
-  </svg>
-{:else if space.kind === "company" && (space.ring ?? 0) > 0}
-  <svg
-    viewBox="0 0 40 40"
-    fill="none"
-    aria-hidden="true"
-    class="h-full w-full object-contain"
-    style="max-width: {size}px; max-height: {size}px;"
-  >
-    <rect
-      x="2.5"
-      y="2.5"
-      width="35"
-      height="35"
-      rx="8"
-      fill="var(--sector-{space.group})"
-      fill-opacity="0.16"
-      stroke="var(--sector-{space.group})"
-      stroke-width="2"
-    />
-    {#if space.group === "immortal_sects"}
-      <path d="M20 8 L25 18 L32 20 L25 22 L20 32 L15 22 L8 20 L15 18 Z" stroke="var(--sector-{space.group})" stroke-width="1.8" fill="var(--sector-{space.group})" fill-opacity="0.22" />
-    {:else if space.group === "martial_guilds"}
-      <path d="M11 29 L29 11 M11 11 L29 29" stroke="var(--sector-{space.group})" stroke-width="2.4" stroke-linecap="round" />
-      <circle cx="20" cy="20" r="5" fill="var(--tile-bg)" stroke="var(--sector-{space.group})" stroke-width="1.8" />
-    {:else if space.group === "pantheons"}
-      <path d="M9 26 L12 13 L20 19 L28 13 L31 26 Z" stroke="var(--sector-{space.group})" stroke-width="2" stroke-linejoin="round" fill="var(--sector-{space.group})" fill-opacity="0.2" />
-    {:else if space.group === "arcane_orders"}
-      <path d="M7 20 Q20 8 33 20 Q20 32 7 20 Z" stroke="var(--sector-{space.group})" stroke-width="2" />
-      <circle cx="20" cy="20" r="4.5" fill="var(--sector-{space.group})" />
-    {:else if space.group === "mythic_gates"}
-      <rect x="11" y="9" width="18" height="22" rx="9" stroke="var(--sector-{space.group})" stroke-width="2.2" />
-      <path d="M20 12 V28 M14 20 H26" stroke="var(--sector-{space.group})" stroke-width="1.6" />
-    {:else if space.group === "primordial_thrones"}
-      <polygon points="20,6 32,20 20,34 8,20" stroke="var(--sector-{space.group})" stroke-width="2" fill="var(--sector-{space.group})" fill-opacity="0.18" />
-      <circle cx="20" cy="20" r="4" fill="var(--sector-{space.group})" />
-    {:else if space.group === "constellation_nebulas"}
-      <circle cx="20" cy="20" r="11" stroke="var(--sector-{space.group})" stroke-width="1.6" stroke-dasharray="3 2" />
-      <circle cx="20" cy="11" r="2.2" fill="var(--sector-{space.group})" />
-      <circle cx="28" cy="22" r="2.2" fill="var(--sector-{space.group})" />
-      <circle cx="12" cy="24" r="2.2" fill="var(--sector-{space.group})" />
-    {:else}
-      <circle cx="20" cy="20" r="11" stroke="var(--sector-{space.group})" stroke-width="2.2" />
-      <path d="M20 9 A5.5 5.5 0 0 1 20 20 A5.5 5.5 0 0 0 20 31" stroke="var(--sector-{space.group})" stroke-width="1.8" />
-      <circle cx="20" cy="14.5" r="2" fill="var(--sector-{space.group})" />
-    {/if}
   </svg>
 {:else if space.kind === "company"}
   {#if !imgFailed}

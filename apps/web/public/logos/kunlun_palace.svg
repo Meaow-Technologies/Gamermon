@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="klBg" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </radialGradient>
+    <linearGradient id="klPeak" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#klBg)" stroke="#67e8f9" stroke-width="4"/>
+  <!-- Jade Halo behind mountain peak -->
+  <circle cx="60" cy="48" r="28" fill="none" stroke="#99f6e4" stroke-width="2.5" opacity="0.65"/>
+  <circle cx="60" cy="48" r="21" fill="#f0fdfa" opacity="0.18"/>
+  <!-- Three sacred snow peaks of Kunlun -->
+  <polygon points="10,94 34,48 54,94" fill="#115e59" stroke="#5eead4" stroke-width="1.5"/>
+  <polygon points="66,94 86,48 110,94" fill="#115e59" stroke="#5eead4" stroke-width="1.5"/>
+  <polygon points="28,94 60,22 92,94" fill="url(#klPeak)" stroke="#0f766e" stroke-width="2"/>
+  <polygon points="60,22 50,46 60,42 70,46" fill="#ffffff"/>
+  <!-- Celestial Jade Sword rising along axis mundi -->
+  <path d="M60 12 L64 58 L60 66 L56 58 Z" fill="#fef08a" stroke="#0f766e" stroke-width="1.2"/>
+  <path d="M48 64 Q60 56 72 64" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+  <!-- Swirling mist base -->
+  <path d="M12 94 Q36 84 60 94 Q84 84 108 94 L108 106 Q60 112 12 106 Z" fill="#ecfeff" opacity="0.88"/>
+</svg>

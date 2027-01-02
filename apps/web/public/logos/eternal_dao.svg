@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="edaoBg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#451a03"/>
+      <stop offset="65%" stop-color="#171005"/>
+      <stop offset="100%" stop-color="#050403"/>
+    </radialGradient>
+    <linearGradient id="edaoGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#a16207"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#edaoBg)" stroke="url(#edaoGold)" stroke-width="4.5"/>
+  <!-- Eternal Ouroboros cosmic ring & Bagua octagon ticks -->
+  <circle cx="60" cy="60" r="44" fill="none" stroke="url(#edaoGold)" stroke-width="2.5" stroke-dasharray="10 4"/>
+  <circle cx="60" cy="60" r="36" fill="none" stroke="#fef08a" stroke-width="1.2" opacity="0.5"/>
+  <!-- Supreme Taijitu (Origin of All Things) -->
+  <circle cx="60" cy="60" r="30" fill="#0b0908" stroke="url(#edaoGold)" stroke-width="3.5"/>
+  <path d="M60 30 A30 30 0 0 1 60 90 A15 15 0 0 1 60 60 A15 15 0 0 0 60 30 Z" fill="#fef9c3"/>
+  <path d="M60 30 A30 30 0 0 0 60 90 A15 15 0 0 0 60 60 A15 15 0 0 1 60 30 Z" fill="#18120c"/>
+  <circle cx="60" cy="45" r="5" fill="#18120c" stroke="#facc15" stroke-width="1.5"/>
+  <circle cx="60" cy="75" r="5" fill="#fef9c3" stroke="#facc15" stroke-width="1.5"/>
+</svg>

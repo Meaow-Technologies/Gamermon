@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="vsBg" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#581c87"/>
+      <stop offset="55%" stop-color="#140724"/>
+      <stop offset="100%" stop-color="#020105"/>
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#vsBg)" stroke="#a855f7" stroke-width="4"/>
+  <!-- Eclipse ring & radiant violet corona -->
+  <circle cx="60" cy="60" r="34" fill="#e9d5ff" opacity="0.16"/>
+  <circle cx="60" cy="60" r="26" fill="#020105" stroke="#d8b4fe" stroke-width="3.5"/>
+  <circle cx="68" cy="54" r="22" fill="#090314"/>
+  <!-- Sovereign floating crown points -->
+  <polygon points="34,34 44,22 52,32 60,14 68,32 76,22 86,34 80,40 40,40" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.8" stroke-linejoin="round"/>
+  <!-- Piercing Outer God slit eyes -->
+  <path d="M36 66 Q48 56 56 66 Q48 72 36 66 Z" fill="#f0abfc"/>
+  <path d="M84 66 Q72 56 64 66 Q72 72 84 66 Z" fill="#f0abfc"/>
+  <circle cx="48" cy="65" r="2.2" fill="#090314"/>
+  <circle cx="72" cy="65" r="2.2" fill="#090314"/>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="vdBg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#2c0b05"/>
+    </radialGradient>
+    <linearGradient id="vdSun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#ea580c"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#vdBg)" stroke="#fbbf24" stroke-width="4"/>
+  <!-- 12-ray Vedic Surya Solar Mandala -->
+  <g fill="url(#vdSun)">
+    <polygon points="60,10 65,28 55,28"/>
+    <polygon points="60,110 65,92 55,92"/>
+    <polygon points="10,60 28,55 28,65"/>
+    <polygon points="110,60 92,55 92,65"/>
+    <polygon points="24,24 39,33 33,39"/>
+    <polygon points="96,96 81,87 87,81"/>
+    <polygon points="96,24 87,39 81,33"/>
+    <polygon points="24,96 33,81 39,87"/>
+  </g>
+  <!-- Sacred Sudarshana-style chakra disc -->
+  <circle cx="60" cy="60" r="30" fill="#431407" stroke="#fde047" stroke-width="3.5"/>
+  <circle cx="60" cy="60" r="23" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="3 2.5"/>
+  <!-- Sacred Shri / Star-Hexagram mandala geometry -->
+  <polygon points="60,36 80,71 40,71" fill="none" stroke="#fef08a" stroke-width="2.5"/>
+  <polygon points="60,84 80,49 40,49" fill="none" stroke="#fef08a" stroke-width="2.5"/>
+  <circle cx="60" cy="60" r="7" fill="url(#vdSun)"/>
+  <circle cx="60" cy="60" r="2.5" fill="#431407"/>
+</svg>

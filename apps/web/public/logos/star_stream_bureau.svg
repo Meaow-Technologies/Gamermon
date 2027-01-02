@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="ssBg" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <linearGradient id="ssCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#ssBg)" stroke="#38bdf8" stroke-width="4"/>
+  <!-- Orbital star stream rings -->
+  <ellipse cx="60" cy="60" rx="44" ry="18" transform="rotate(-26 60 60)" fill="none" stroke="#38bdf8" stroke-width="2.8" opacity="0.8"/>
+  <ellipse cx="60" cy="60" rx="44" ry="18" transform="rotate(26 60 60)" fill="none" stroke="#c084fc" stroke-width="2.4" opacity="0.72"/>
+  <!-- Dokkaebi Broadcast System Window Eye -->
+  <rect x="30" y="38" width="60" height="44" rx="8" fill="#0f172a" stroke="url(#ssCyan)" stroke-width="3.2"/>
+  <path d="M38 60 Q60 44 82 60 Q60 76 38 60 Z" fill="#0284c7" fill-opacity="0.35" stroke="#bae6fd" stroke-width="2"/>
+  <circle cx="60" cy="60" r="8" fill="#e0f2fe"/>
+  <circle cx="60" cy="60" r="3.5" fill="#0f172a"/>
+  <!-- Constellation corner stars -->
+  <circle cx="24" cy="28" r="3.2" fill="#fde047"/>
+  <circle cx="96" cy="92" r="3.2" fill="#fde047"/>
+  <circle cx="94" cy="30" r="2.2" fill="#e0f2fe"/>
+</svg>

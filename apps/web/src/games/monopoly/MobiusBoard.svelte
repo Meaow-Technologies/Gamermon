@@ -20,6 +20,7 @@
     currentPlayerId,
     unlockedRings = 1,
     diceEra = 1,
+    peekRing = $bindable<0 | 1 | 2 | null>(null),
     seatColorIndexById = {},
     highlightedPositions = [],
     selectedPositions = [],
@@ -36,6 +37,7 @@
     currentPlayerId: string;
     unlockedRings?: 1 | 2 | 3;
     diceEra?: 1 | 2 | 3;
+    peekRing?: 0 | 1 | 2 | null;
     seatColorIndexById?: Record<string, number>;
     highlightedPositions?: number[];
     selectedPositions?: number[];
@@ -60,7 +62,6 @@
   const seatIndexById = $derived(new Map(players.map((p, idx) => [p.id, idx])));
 
   // Zone-streaming: follow the acting player's ring automatically unless user taps radar to peek.
-  let peekRing = $state<0 | 1 | 2 | null>(null);
   let lastFollowedTurn = $state<string>("");
 
   const currentPlayerPos = $derived.by(() => {
@@ -465,19 +466,25 @@
                 : 'inset-0 p-[3px] sm:p-[5px]'}"
             >
               {#if tile.space.kind === "company" && viewRing > 0}
-                <div class="flex h-[58%] w-full items-center justify-center">
-                  <CompanyEmblem space={tile.space} size={viewRing === 2 ? 48 : 34} />
+                <div class="flex h-[68%] w-full items-center justify-center p-[1px]">
+                  <CompanyEmblem space={tile.space} size={viewRing === 2 ? 72 : 52} />
                 </div>
-                <span class="mt-0.5 line-clamp-2 w-full text-center font-display text-[7px] font-extrabold leading-[1.05] text-[var(--tile-ink)] sm:text-[8.5px] lg:text-[9.5px]">
+                <span class="mt-0.5 line-clamp-2 w-full text-center font-display text-[6.5px] font-extrabold leading-[1.05] text-[var(--tile-ink)] sm:text-[8.5px] lg:text-[9.5px]">
                   {tile.space.name}
                 </span>
               {:else if tile.space.kind === "company"}
                 <div
-                  class="flex min-h-0 min-w-0 items-center justify-center overflow-hidden {tile.rotateLogo
-                    ? 'h-[68%] w-[90%] -rotate-90'
-                    : 'h-full w-full'}"
+                  class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
+                  style={tile.rotateLogo ? "container-type: size;" : undefined}
                 >
-                  <CompanyEmblem space={tile.space} />
+                  <div
+                    class="flex items-center justify-center overflow-hidden {tile.rotateLogo
+                      ? '-rotate-90 shrink-0'
+                      : 'h-full w-full'}"
+                    style={tile.rotateLogo ? "width: 88cqh; height: 82cqw;" : undefined}
+                  >
+                    <CompanyEmblem space={tile.space} />
+                  </div>
                 </div>
               {:else if tile.space.kind === "warp_gate"}
                 <div class="flex h-full w-full flex-col items-center justify-center gap-0.5 text-center">
@@ -583,67 +590,6 @@
       {#if center}
         {@render center()}
       {/if}
-
-      <!-- Compact Corner 3-Ring SVG Radar (tap any ring to peek!) -->
-      <div class="pointer-events-auto absolute bottom-1.5 right-1.5 z-20 hidden rounded-[8px] border border-white/20 bg-black/75 p-1 shadow-lg backdrop-blur-sm sm:block">
-        <svg viewBox="0 0 84 84" class="h-[68px] w-[68px] lg:h-[78px] lg:w-[78px]" aria-label="3-ring Möbius radar">
-          <!-- Diagonal Escape Seam -->
-          <line x1="8" y1="8" x2="76" y2="76" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-opacity="0.55" />
-
-          <!-- Ring 0 (Outer) -->
-          <rect
-            x="8" y="8" width="68" height="68" rx="4"
-            fill="none"
-            stroke={viewRing === 0 ? "#10b981" : "rgba(16,185,129,0.5)"}
-            stroke-width={viewRing === 0 ? "3" : "1.8"}
-            class="cursor-pointer"
-            role="button"
-            tabindex="0"
-            onclick={() => (peekRing = 0)}
-            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 0; }}
-          />
-          <!-- Ring 1 (Mid) -->
-          <rect
-            x="19" y="19" width="46" height="46" rx="4"
-            fill="none"
-            stroke={unlockedRings >= 2 ? (viewRing === 1 ? "#a855f7" : "rgba(168,85,247,0.55)") : "rgba(148,163,184,0.3)"}
-            stroke-width={viewRing === 1 ? "3" : "1.8"}
-            stroke-dasharray={unlockedRings >= 2 ? undefined : "3 3"}
-            class="cursor-pointer"
-            role="button"
-            tabindex="0"
-            onclick={() => (peekRing = 1)}
-            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 1; }}
-          />
-          <!-- Ring 2 (Inner Core) -->
-          <rect
-            x="30" y="30" width="24" height="24" rx="4"
-            fill={viewRing === 2 ? "rgba(245,158,11,0.16)" : "none"}
-            stroke={unlockedRings >= 3 ? (viewRing === 2 ? "#f59e0b" : "rgba(245,158,11,0.6)") : "rgba(148,163,184,0.28)"}
-            stroke-width={viewRing === 2 ? "3" : "1.8"}
-            stroke-dasharray={unlockedRings >= 3 ? undefined : "3 3"}
-            class="cursor-pointer"
-            role="button"
-            tabindex="0"
-            onclick={() => (peekRing = 2)}
-            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 2; }}
-          />
-
-          <!-- Live Player Dots across ALL 3 rings -->
-          {#each radarDots as dot (dot.id)}
-            <circle
-              cx={dot.x}
-              cy={dot.y}
-              r={dot.active ? 4.1 : 3.0}
-              fill={dot.color}
-              stroke="#ffffff"
-              stroke-width={dot.active ? 1.5 : 0.9}
-            >
-              <title>{dot.name}</title>
-            </circle>
-          {/each}
-        </svg>
-      </div>
     </div>
 
     <!-- Optional Desktop 3-Ring Overview Overlay (toggled by Map button) -->

@@ -74,8 +74,16 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Fixed economy-aware auction opening curve to interpolate cleanly between the dynamic reserve floor and 100% of listed price (instead of AUCTION_MIN_OPENING_RATIO), restoring a dynamic +6.7% to +11.8% opening-above-floor spread and cutting Möbius 8p p90 tail from 165 to 110 rounds.",
       },
+      {
+        kind: "added",
+        text: "Authored 24 bespoke original vector SVG emblems in /logos/ covering every Möbius Mid Ring sect/pantheon (Heavenly Court, Buddhist Sect, Kunlun Palace, River Styx, Murim Alliance, Demonic Cult, Underworld, Olympus, Asgard, Vedas, Yggdrasil Root, Eden, Chronos Order, Star Stream Bureau), every Inner Core nebula (Chaos Void, Pangu Domain, Kim Dokja's Co., Void Sovereign, Secretive Conclave, Emperor's Court, Jade Palace, Eternal Dao), plus Aldi and X — 52/52 unique SVGs with zero monogram fallbacks.",
+      },
+      {
+        kind: "fixed",
+        text: "Moved the interactive 3-Ring Live Map out from behind the chat Send button into the desktop right rail (MobiusRadarCard.svelte) and fixed rotated vertical wordmark clipping (Visa, Zara, AliExpress, eBay, etc.) using container-query sizing on both classic and Möbius boards.",
+      },
     ],
-    commits: ["596ca69", "bb7ee00", "3aaaed7", "ec6565d"],
+    commits: ["596ca69", "bb7ee00", "3aaaed7", "ec6565d", "68aaa95"],
   },
   {
     version: "0.1.20",

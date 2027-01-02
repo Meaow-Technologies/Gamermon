@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="ecBg" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#854d0e"/>
+      <stop offset="100%" stop-color="#1c1104"/>
+    </radialGradient>
+    <linearGradient id="ecGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#ecBg)" stroke="url(#ecGold)" stroke-width="4.5"/>
+  <!-- Solar flare halo -->
+  <circle cx="60" cy="52" r="32" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0.65"/>
+  <!-- Imperial Primordial Dragon Throne Crown -->
+  <path d="M22 74 L28 36 L44 52 L60 22 L76 52 L92 36 L98 74 Z" fill="url(#ecGold)" stroke="#451a03" stroke-width="2.8" stroke-linejoin="round"/>
+  <!-- Flaming dragon pearl above crown -->
+  <circle cx="60" cy="18" r="6" fill="#ef4444" stroke="#fef08a" stroke-width="2"/>
+  <!-- Crown base & inlaid jade/ruby jewels -->
+  <rect x="22" y="74" width="76" height="14" rx="4" fill="#ca8a04" stroke="#451a03" stroke-width="2.5"/>
+  <circle cx="40" cy="81" r="3.5" fill="#10b981"/>
+  <circle cx="60" cy="81" r="4.5" fill="#dc2626"/>
+  <circle cx="80" cy="81" r="3.5" fill="#10b981"/>
+  <!-- Imperial seal banner -->
+  <path d="M32 96 H88" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/>
+</svg>

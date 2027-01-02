@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="ygBg" cx="50%" cy="48%" r="60%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </radialGradient>
+    <linearGradient id="ygWood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="50%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#ygBg)" stroke="#34d399" stroke-width="4"/>
+  <!-- Outer world-circle halo -->
+  <circle cx="60" cy="60" r="42" fill="none" stroke="#6ee7b7" stroke-width="2" stroke-dasharray="5 3" opacity="0.55"/>
+  <!-- Yggdrasil crown branches -->
+  <path d="M60 64 Q44 38 24 34 M60 56 Q50 28 42 20 M60 64 Q76 38 96 34 M60 56 Q70 28 78 20 M60 52 V18" fill="none" stroke="#a7f3d0" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- Mighty trunk & twisting Nine-Realms roots -->
+  <path d="M56 54 H64 L66 78 Q78 88 94 94 M60 76 V100 M54 78 Q42 88 26 94" fill="none" stroke="url(#ygWood)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Glowing realm leaves -->
+  <circle cx="26" cy="34" r="5" fill="#fef08a"/>
+  <circle cx="42" cy="20" r="4.5" fill="#6ee7b7"/>
+  <circle cx="60" cy="18" r="5.5" fill="#fde047"/>
+  <circle cx="78" cy="20" r="4.5" fill="#6ee7b7"/>
+  <circle cx="94" cy="34" r="5" fill="#fef08a"/>
+</svg>

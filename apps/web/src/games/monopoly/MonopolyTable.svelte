@@ -3,6 +3,7 @@
   import {
     CHANCE_CARDS,
     getBoardSizeFor,
+    getMobiusRing,
     getRentTaxRate,
     type GameEvent,
     type GameState,
@@ -24,6 +25,7 @@
   import DeedCard from "./DeedCard.svelte";
   import ManagePanel from "./ManagePanel.svelte";
   import MobiusBoard from "./MobiusBoard.svelte";
+  import MobiusRadarCard from "./MobiusRadarCard.svelte";
   import MonopolyBoard from "./MonopolyBoard.svelte";
   import { MonopolyMotion } from "./motion.svelte.js";
   import PhaseCard from "./PhaseCard.svelte";
@@ -94,6 +96,12 @@
   const gs = $derived(projected.state);
   const layout = $derived(gs.rules.boardLayout ?? "classic40");
   const isMobius = $derived(layout === "mobius64");
+  let mobiusPeekRing = $state<0 | 1 | 2 | null>(null);
+  const activePlayerRing = $derived.by(() => {
+    const p = gs.players.find((x) => x.id === projected.currentPlayerId);
+    if (!p) return 0;
+    return getMobiusRing(motion.visualPositions[p.id] ?? p.position);
+  });
   const isHost = $derived(room.hostId === viewerId);
   const isMyTurn = $derived(!isSpectator && gs.phase.kind !== "game_over" && projected.currentPlayerId === viewerId);
   const me = $derived(gs.players.find((p) => p.id === viewerId));
@@ -1529,6 +1537,7 @@
         currentPlayerId={projected.currentPlayerId}
         unlockedRings={gs.unlockedRings ?? 1}
         diceEra={gs.diceEra ?? 1}
+        bind:peekRing={mobiusPeekRing}
         {seatColorIndexById}
         {highlightedPositions}
         selectedPositions={[...offerProps, ...requestProps]}
@@ -1728,6 +1737,20 @@
         {incomingTradesCount}
       </span>
     </button>
+
+    {#if isMobius}
+      <div class="mt-2">
+        <MobiusRadarCard
+          players={gs.players}
+          currentPlayerId={projected.currentPlayerId}
+          unlockedRings={gs.unlockedRings ?? 1}
+          activeRing={activePlayerRing}
+          bind:peekRing={mobiusPeekRing}
+          {seatColorIndexById}
+          visualPositions={motion.visualPositions}
+        />
+      </div>
+    {/if}
 
     {#if gs.phase.kind === "game_over"}
       <button
