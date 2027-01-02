@@ -200,6 +200,25 @@ export type SandboxCommand = z.infer<typeof SandboxCommandSchema>;
 export type LobbyAction = z.infer<typeof LobbyActionSchema>;
 export type ClientEnvelope = z.infer<typeof ClientEnvelopeSchema>;
 
+export interface RoomSummaryPlayer {
+  name: string;
+  avatarUrl: string | null;
+  isBot: boolean;
+  isHost: boolean;
+  colorIndex: number;
+}
+
+export interface RoomSummarySettings {
+  rerollChargesEnabled: boolean;
+  rentTaxMode: "soft" | "off" | "harsh";
+  requireFullSetToBuild: boolean;
+  setCompletionBonusEnabled: boolean;
+  startingCash?: number;
+  turnTimerSeconds?: number;
+  speedDieEnabled?: boolean;
+  fieldDestructionCard?: boolean;
+}
+
 /** Room summary returned to the Lobby directory. */
 export interface RoomSummary {
   code: string;
@@ -208,9 +227,12 @@ export interface RoomSummary {
   hostName: string;
   playerCount: number;
   maxPlayers: number;
+  spectatorCount?: number;
   status: "lobby" | "playing" | "ended";
   isPrivate: boolean;
   createdAtMs: number;
+  players?: RoomSummaryPlayer[];
+  settings?: RoomSummarySettings;
 }
 
 export interface RoomSeat {

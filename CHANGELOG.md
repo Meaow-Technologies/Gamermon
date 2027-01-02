@@ -4,6 +4,12 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.18] — 2027-01-02
+### Rich Open Lobby Cards (Players, Mode & Rules)
+- **Added:** Extended `RoomSummary` with live `players` (name, avatar, `colorIndex`, `isBot`, `isHost`), `spectatorCount`, and `settings` (`Logic 1`/`Full Set`, `Set Bonus`, `Reroll Charges`, `Rent Tax`, `Speed Die`, and Custom cash/timer/Field Destruction).
+- **Change:** Redesigned Open Rooms cards in `MonopolyLobbyPage.svelte` with player seat chips, open-seat slots, spectator count, mode/status badges, and scannable rule chips.
+- **Fixed:** Synced `LobbyDirectoryDO` when players change seat colours (`pick_color`) so colour swatches stay live in Open Rooms.
+
 ## [0.1.17] — 2027-01-02
 ### 3D Vintage Casino Slot Machine & Loss Popup
 - **Added:** Built a custom GPU-composited 3D vintage brass & burgundy slot machine reveal (`CasinoRevealModal.svelte`, zero external images) with a glowing marquee, chasing bulbs, star crest, animated red-knob pull lever, lit picked-number pips, and a single spinning 3D hexagonal number drum (`1–6`) shown to everyone at the table.

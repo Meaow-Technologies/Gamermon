@@ -8,6 +8,7 @@
   } from "@gamermon/shared";
   import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
+  import { getSeatToken } from "../games/monopoly/art/tokens.js";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
@@ -68,6 +69,69 @@
     { id: "team2v2", label: "Teams 2v2", hint: "4p · Alternating" },
     { id: "custom", label: "Custom", hint: "Your rules" },
   ];
+
+  function modeLabel(m: string): string {
+    switch (m) {
+      case "classic":
+        return "Classic";
+      case "speed":
+        return "Speed";
+      case "showdown":
+        return "Showdown";
+      case "team2v2":
+        return "Teams 2v2";
+      case "custom":
+        return "Custom";
+      default:
+        return m;
+    }
+  }
+
+  function modeBadgeClass(m: string): string {
+    switch (m) {
+      case "speed":
+        return "border-amber-700/45 bg-amber-200/80 text-amber-950";
+      case "showdown":
+        return "border-rose-700/45 bg-rose-200/80 text-rose-950";
+      case "team2v2":
+        return "border-sky-700/45 bg-sky-200/80 text-sky-950";
+      case "custom":
+        return "border-violet-700/45 bg-violet-200/80 text-violet-950";
+      default:
+        return "border-paper-ink bg-paper-ink text-paper";
+    }
+  }
+
+  function formatRoomSettings(room: RoomSummary): string[] {
+    const s = room.settings;
+    if (!s) return [];
+    const chips: string[] = [
+      s.requireFullSetToBuild ? "Full Set" : "Logic 1",
+      s.setCompletionBonusEnabled ? "Set +1 Lv" : "No Set Bonus",
+      s.rerollChargesEnabled ? "Reroll On" : "Reroll Off",
+      s.rentTaxMode === "off"
+        ? "Tax Off"
+        : s.rentTaxMode === "harsh"
+          ? "Tax Harsh"
+          : "Tax Soft",
+    ];
+    if (s.speedDieEnabled) chips.push("Speed Die");
+    if (typeof s.startingCash === "number") {
+      const k = s.startingCash / 1000;
+      chips.push(`$${Number.isInteger(k) ? k : k.toFixed(1)}k Start`);
+    }
+    if (typeof s.turnTimerSeconds === "number") {
+      chips.push(`${s.turnTimerSeconds}s Turn`);
+    }
+    if (s.fieldDestructionCard) chips.push("Field Destruction");
+    return chips;
+  }
+
+  function emptySlotIndices(room: RoomSummary): number[] {
+    if (room.status !== "lobby") return [];
+    const count = Math.max(0, room.maxPlayers - room.playerCount);
+    return Array.from({ length: count }, (_, i) => i);
+  }
 
   $effect(() => {
     // Reconnect when user signs in/changes nickname so lobby chat stops showing "Visitor".
@@ -404,36 +468,106 @@
             </p>
           </div>
         {:else}
-          <div class="grid gap-3">
+          <div class="grid gap-3.5">
             {#each rooms as room (room.code)}
-              <div class="flex flex-col gap-3 rounded-[var(--radius-card)] border-2 border-line-strong bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div class="space-y-1">
+              <article class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
+                <!-- Card Header: Code + Mode + Status + Join CTA -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5 border-b-2 border-paper-rule px-4 py-3">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded bg-surface-2 px-2 py-0.5 font-mono text-xs font-extrabold tracking-widest">
+                    <span class="rounded-[var(--radius-control)] border border-paper-ink/25 bg-white px-2 py-0.5 font-mono text-xs font-extrabold tracking-widest text-paper-ink">
                       #{room.code}
                     </span>
-                    <span class="rounded border border-line px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-muted">
-                      {room.mode}
+                    <span class="rounded-[var(--radius-control)] border px-2 py-0.5 font-mono text-[10.5px] font-extrabold uppercase tracking-wider {modeBadgeClass(room.mode)}">
+                      {modeLabel(room.mode)}
                     </span>
-                    <span class="font-mono text-xs font-bold text-muted tabular-nums">
-                      {room.playerCount}/{room.maxPlayers}
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider {room.status === 'lobby'
+                      ? 'border-gain/50 bg-gain/12 text-gain'
+                      : 'border-amber-700/40 bg-amber-300/40 text-amber-950'}">
+                      <span class="h-1.5 w-1.5 rounded-full {room.status === 'lobby' ? 'bg-gain' : 'bg-amber-600'}"></span>
+                      {room.status === "lobby" ? "Waiting" : "In Progress"}
                     </span>
                   </div>
-                  <div class="text-sm font-semibold">
-                    Host: <span class="font-bold">{room.hostName}</span>
-                    <span class="ml-2 text-xs text-muted">
-                      {room.status === "lobby" ? "Waiting for players…" : "In progress (spectate)"}
-                    </span>
+
+                  <div class="flex items-center gap-2.5">
+                    <div class="text-right font-mono text-[11px] font-bold tabular-nums text-paper-ink/75">
+                      <span>{room.playerCount}/{room.maxPlayers} seats</span>
+                      {#if (room.spectatorCount ?? 0) > 0}
+                        <span class="ml-1.5 opacity-75">· {room.spectatorCount} watching</span>
+                      {/if}
+                    </div>
+                    <button
+                      type="button"
+                      class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink px-4 text-xs font-bold transition-opacity hover:opacity-90 {room.status === 'lobby'
+                        ? 'bg-gain text-white'
+                        : 'bg-paper-ink text-paper'}"
+                      onclick={() => joinRoomByCode(room.code)}
+                    >
+                      {room.status === "lobby" ? "Join →" : "Watch"}
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="min-h-11 rounded-[var(--radius-control)] border-2 border-line-strong bg-accent px-5 text-sm font-bold text-accent-ink hover:opacity-90"
-                  onclick={() => joinRoomByCode(room.code)}
-                >
-                  {room.status === "lobby" ? "Join" : "Watch"}
-                </button>
-              </div>
+
+                <!-- Players Grid / Seat Chips -->
+                <div class="space-y-2.5 px-4 py-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    {#if room.players && room.players.length > 0}
+                      {#each room.players as player, idx (`${room.code}-${idx}-${player.name}`)}
+                        <div class="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-paper-ink/30 bg-white/85 py-0.5 pl-1 pr-2.5 text-xs font-bold text-paper-ink">
+                          {#if player.avatarUrl}
+                            <img
+                              src={player.avatarUrl}
+                              alt={player.name}
+                              class="h-6 w-6 shrink-0 rounded-full object-cover ring-2"
+                              style="--tw-ring-color: {getSeatToken(player.colorIndex).color};"
+                            />
+                          {:else}
+                            <span
+                              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-paper-ink/40 font-mono text-[10px] font-black"
+                              style="background: {getSeatToken(player.colorIndex).color}; color: {getSeatToken(player.colorIndex).ink};"
+                            >
+                              {getSeatToken(player.colorIndex).glyph}
+                            </span>
+                          {/if}
+                          <span class="max-w-[9rem] truncate">{player.name}</span>
+                          {#if player.isHost}
+                            <span class="rounded bg-amber-300 px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase leading-none text-amber-950">
+                              Host
+                            </span>
+                          {/if}
+                          {#if player.isBot}
+                            <span class="rounded border border-paper-rule bg-paper-rule/30 px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase leading-none text-paper-ink/75">
+                              Bot
+                            </span>
+                          {/if}
+                        </div>
+                      {/each}
+                      {#each emptySlotIndices(room) as slotIdx (`${room.code}-empty-${slotIdx}`)}
+                        <span class="inline-flex min-h-8 items-center rounded-full border border-dashed border-paper-ink/30 bg-paper-rule/15 px-3 font-mono text-[10px] font-bold uppercase tracking-wider text-paper-ink/50">
+                          Open seat
+                        </span>
+                      {/each}
+                    {:else}
+                      <span class="text-sm font-semibold">
+                        Host: <span class="font-bold">{room.hostName}</span>
+                      </span>
+                    {/if}
+                  </div>
+
+                  <!-- Rules & Settings Chips -->
+                  {#if room.settings}
+                    <div class="flex flex-wrap items-center gap-1.5 border-t border-paper-rule/70 pt-2">
+                      <span class="mr-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-widest text-paper-ink/55">
+                        Rules:
+                      </span>
+                      {#each formatRoomSettings(room) as chip (chip)}
+                        <span class="rounded-[var(--radius-control)] border border-paper-rule bg-white/65 px-2 py-0.5 font-mono text-[10px] font-bold text-paper-ink/85">
+                          {chip}
+                        </span>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              </article>
             {/each}
           </div>
         {/if}

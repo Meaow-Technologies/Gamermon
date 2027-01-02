@@ -491,16 +491,39 @@ export class GameRoomDO extends DurableObject<Env> {
     if (!this.room || this.room.isDevSandbox) return;
     const hostSeat = this.room.seats.find((s) => s.id === this.room!.hostId) ?? this.room.seats[0];
     const shouldRemove = this.room.isPrivate || this.room.status === "ended";
+    const r = this.room;
     const summary: RoomSummary = {
-      code: this.room.code,
-      gameId: this.room.gameId,
-      mode: this.room.mode,
+      code: r.code,
+      gameId: r.gameId,
+      mode: r.mode,
       hostName: hostSeat?.name ?? "Host",
-      playerCount: this.room.seats.length,
-      maxPlayers: this.room.maxPlayers,
-      status: this.room.status,
-      isPrivate: this.room.isPrivate,
-      createdAtMs: this.room.createdAtMs,
+      playerCount: r.seats.length,
+      maxPlayers: r.maxPlayers,
+      spectatorCount: r.spectators?.length ?? 0,
+      status: r.status,
+      isPrivate: r.isPrivate,
+      createdAtMs: r.createdAtMs,
+      players: r.seats.map((s, idx) => ({
+        name: s.name,
+        avatarUrl: s.avatarUrl ?? null,
+        isBot: s.isBot,
+        isHost: s.id === r.hostId,
+        colorIndex: s.colorIndex ?? idx,
+      })),
+      settings: {
+        rerollChargesEnabled: r.rerollChargesEnabled,
+        rentTaxMode: r.rentTaxMode,
+        requireFullSetToBuild: r.requireFullSetToBuild,
+        setCompletionBonusEnabled: r.setCompletionBonusEnabled,
+        speedDieEnabled: r.mode === "speed" || Boolean(r.customRules?.speedDieEnabled),
+        ...(r.mode === "custom" && r.customRules
+          ? {
+              startingCash: r.customRules.startingCash,
+              turnTimerSeconds: r.customRules.turnTimerSeconds,
+              fieldDestructionCard: r.customRules.fieldDestructionCard,
+            }
+          : {}),
+      },
     };
     try {
       const stub = this.env.LOBBY_DIRECTORY.get(this.env.LOBBY_DIRECTORY.idFromName("global"));
@@ -1232,6 +1255,7 @@ export class GameRoomDO extends DurableObject<Env> {
         this.touchActivity(now);
         await this.persist();
         await this.scheduleNextAlarm(now);
+        await this.syncDirectory();
         this.broadcastState();
         return;
       }

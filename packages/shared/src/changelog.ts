@@ -18,13 +18,37 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.17";
+export const APP_VERSION = "0.1.18";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.18",
+    date: "January 2, 2027",
+    title: "Rich Open Lobby Cards (Players, Mode & Rules)",
+    summary:
+      "Upgraded the Open Rooms directory so every listed table shows who is seated (with avatars, chosen seat colours, Host/Bot badges, and open slots), spectator count, game mode, live status, and active rule settings before you join.",
+    kind: "patch",
+    compareFrom: "v0.1.17",
+    notes: [
+      {
+        kind: "added",
+        text: "Extended RoomSummary with live players (name, avatar, colorIndex, isBot, isHost), spectatorCount, and rule settings (Logic 1 / Full Set, Set Bonus, Reroll Charges, Rent Tax, Speed Die, and Custom starting cash / turn timer / Field Destruction).",
+      },
+      {
+        kind: "changed",
+        text: "Redesigned Open Rooms cards in MonopolyLobbyPage to match the cream-paper editorial aesthetic with mode/status badges, player avatar chips, open-seat placeholders, and a clean Rules row.",
+      },
+      {
+        kind: "fixed",
+        text: "Synced lobby directory updates when a player changes their seat colour (pick_color) so colour rings in Open Rooms stay live.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.17",
     date: "January 2, 2027",
