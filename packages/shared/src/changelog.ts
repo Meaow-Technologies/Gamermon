@@ -18,13 +18,38 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.15";
+export const APP_VERSION = "0.1.16";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.16",
+    date: "January 2, 2027",
+    title: "Fix Blank In-Development Pages & Stale-Chunk Recovery",
+    summary:
+      "Fixed Mafia, Cards Against Humanity, and Blitz showing an empty screen when an older tab requested a replaced lazy-loaded chunk after a deploy, and hardened every lazy route against silent load failures.",
+    kind: "patch",
+    compareFrom: "v0.1.15",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Bundled InDevPage and NotFoundPage statically inside App.svelte so Mafia, Cards Against Humanity, Blitz, and 404 pages always render instantaneously without fetching a separate lazy chunk.",
+      },
+      {
+        kind: "fixed",
+        text: "Added a bounded vite:preloadError auto-reload handler (30s sessionStorage cooldown) and a Reload Page {:catch} fallback on every remaining lazy-loaded route so deploys never leave an empty screen.",
+      },
+      {
+        kind: "changed",
+        text: "Added a thorough Core Systems Deep Dive to README.md covering the unbiased multi-factor dice algorithm, intelligent economy auction system, and dynamic reserve floor.",
+        commits: ["e37a542"],
+      },
+    ],
+    commits: ["e37a542"],
+  },
   {
     version: "0.1.15",
     date: "January 2, 2027",

@@ -4,6 +4,12 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.16] — 2027-01-02
+### Fix Blank In-Development Pages & Stale-Chunk Recovery
+- **Fixed:** Statically bundled `InDevPage` and `NotFoundPage` inside `App.svelte` so **Mafia**, **Cards Against Humanity**, **Blitz**, and 404 pages never blank out from stale lazy-loaded chunks.
+- **Fixed:** Added a bounded `vite:preloadError` auto-reload handler (30s `sessionStorage` cooldown) and `{:catch}` reload fallbacks across every remaining lazy-loaded route.
+- **Change:** Added a Core Systems Deep Dive to `README.md` covering unbiased multi-factor dice, economy-aware anonymous auctions, and the dynamic reserve floor (`e37a542`).
+
 ## [0.1.15] — 2027-01-02
 ### Bigger Mobile Board Tiles, Tap-Outside Popups & Release Notes Redesign
 - **Fixed:** Tapping anywhere outside a floating property deed card on mobile now closes it immediately while keeping direct tile switching.
