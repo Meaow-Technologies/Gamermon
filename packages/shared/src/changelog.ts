@@ -18,7 +18,7 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.18";
+export const APP_VERSION = "0.1.17";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
@@ -26,35 +26,11 @@ export const APP_VERSION = "0.1.18";
  */
 export const RELEASES: readonly ReleaseEntry[] = [
   {
-    version: "0.1.18",
-    date: "January 2, 2027",
-    title: "Rich Open Lobby Cards (Players, Mode & Rules)",
-    summary:
-      "Upgraded the Open Rooms directory so every listed table shows who is seated (with avatars, chosen seat colours, Host/Bot badges, and open slots), spectator count, game mode, live status, and active rule settings before you join.",
-    kind: "patch",
-    compareFrom: "v0.1.17",
-    notes: [
-      {
-        kind: "added",
-        text: "Extended RoomSummary with live players (name, avatar, colorIndex, isBot, isHost), spectatorCount, and rule settings (Logic 1 / Full Set, Set Bonus, Reroll Charges, Rent Tax, Speed Die, and Custom starting cash / turn timer / Field Destruction).",
-      },
-      {
-        kind: "changed",
-        text: "Redesigned Open Rooms cards in MonopolyLobbyPage to match the cream-paper editorial aesthetic with mode/status badges, player avatar chips, open-seat placeholders, and a clean Rules row.",
-      },
-      {
-        kind: "fixed",
-        text: "Synced lobby directory updates when a player changes their seat colour (pick_color) so colour rings in Open Rooms stay live.",
-      },
-    ],
-    commits: [],
-  },
-  {
     version: "0.1.17",
     date: "January 2, 2027",
-    title: "3D Vintage Casino Slot Machine & Loss Popup",
+    title: "3D Vintage Casino Slot Machine & Rich Open Lobby Cards",
     summary:
-      "Replaced the plain casino outcome notice with a fresh GPU-composited 3D vintage brass & burgundy slot machine animation featuring an animated pull lever, a single spinning hexagonal number drum, and a bold red loss popup.",
+      "Replaced the plain casino outcome notice with a fresh GPU-composited 3D vintage brass & burgundy slot machine animation (with animated pull lever, single spinning drum, and bold red loss popup), and upgraded Open Rooms cards to display players, avatars, seat colours, mode, status, spectator count, and rule settings.",
     kind: "patch",
     compareFrom: "v0.1.16",
     notes: [
@@ -70,8 +46,20 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "added",
         text: "Added casino spin sound effects in sound.ts and included betAmount inside the engine's casino_result event payload.",
       },
+      {
+        kind: "added",
+        text: "Extended RoomSummary with live players (name, avatar, colorIndex, isBot, isHost), spectatorCount, and rule settings (Logic 1 / Full Set, Set Bonus, Reroll Charges, Rent Tax, Speed Die, and Custom starting cash / turn timer / Field Destruction).",
+      },
+      {
+        kind: "changed",
+        text: "Redesigned Open Rooms cards in MonopolyLobbyPage to match the cream-paper editorial aesthetic with mode/status badges, player avatar chips, open-seat placeholders, and a clean Rules row.",
+      },
+      {
+        kind: "fixed",
+        text: "Synced lobby directory updates when a player changes their seat colour (pick_color) so colour rings in Open Rooms stay live.",
+      },
     ],
-    commits: [],
+    commits: ["9131a14", "f379feb"],
   },
   {
     version: "0.1.16",
