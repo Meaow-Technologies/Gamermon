@@ -28,6 +28,7 @@
   import PropertiesPanel from "./PropertiesPanel.svelte";
   import RulesPanel from "./RulesPanel.svelte";
   import BankruptRevealModal from "./BankruptRevealModal.svelte";
+  import CasinoRevealModal from "./CasinoRevealModal.svelte";
   import TarotRevealModal from "./TarotRevealModal.svelte";
   import TradePanel from "./TradePanel.svelte";
   import WinReportModal from "./WinReportModal.svelte";
@@ -260,6 +261,7 @@
       else if (ev.type === "rent_paid" || ev.type === "tax_paid") playSfx("rent", sfxEnabled);
       else if (ev.type === "building_built" || ev.type === "set_bonus_awarded") playSfx("build", sfxEnabled);
       else if (ev.type === "chance_drawn") playSfx("mystery", sfxEnabled);
+      else if (ev.type === "casino_result") playSfx("casino", sfxEnabled);
       else if (ev.type === "auction_bid" || ev.type === "sealed_auction_submitted") playSfx("auction", sfxEnabled);
     }
   });
@@ -2329,6 +2331,23 @@
       description={motion.mysteryReveal.description}
       drawerName={motion.mysteryReveal.drawerName}
       onDismiss={() => motion.dismissMysteryReveal()}
+    />
+  {/key}
+{/if}
+
+<!-- 3D Vintage Brass & Burgundy Casino Machine Reveal (shown to EVERYONE!) -->
+{#if motion.casinoReveal}
+  {#key motion.casinoReveal.id}
+    <CasinoRevealModal
+      playerName={motion.casinoReveal.playerName}
+      betAmount={motion.casinoReveal.betAmount}
+      picks={motion.casinoReveal.picks}
+      rolled={motion.casinoReveal.rolled}
+      wonDie={motion.casinoReveal.wonDie}
+      diePayout={motion.casinoReveal.diePayout}
+      wonJackpot={motion.casinoReveal.wonJackpot}
+      jackpotPayout={motion.casinoReveal.jackpotPayout}
+      onDismiss={() => motion.dismissCasinoReveal()}
     />
   {/key}
 {/if}

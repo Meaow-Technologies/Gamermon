@@ -37,7 +37,7 @@ function tone(freq: number, dur: number, type: OscillatorType = "triangle", vol 
   osc.stop(now + dur + 0.02);
 }
 
-export type SfxKind = "dice" | "buy" | "rent" | "build" | "turn" | "mystery" | "auction" | "error";
+export type SfxKind = "dice" | "buy" | "rent" | "build" | "turn" | "mystery" | "auction" | "casino" | "casino_loss" | "error";
 
 export function playSfx(kind: SfxKind, enabled: boolean): void {
   if (!enabled) return;
@@ -72,6 +72,17 @@ export function playSfx(kind: SfxKind, enabled: boolean): void {
       break;
     case "auction":
       tone(740, 0.07, "square", 0.05, 0);
+      break;
+    case "casino":
+      tone(220, 0.05, "square", 0.045, 0);
+      tone(330, 0.04, "triangle", 0.04, 0.08);
+      tone(440, 0.04, "triangle", 0.04, 0.16);
+      tone(523, 0.05, "triangle", 0.04, 0.25);
+      tone(659, 0.05, "triangle", 0.045, 0.36);
+      break;
+    case "casino_loss":
+      tone(262, 0.12, "sawtooth", 0.04, 0);
+      tone(196, 0.22, "sawtooth", 0.04, 0.12);
       break;
     case "error":
       tone(190, 0.16, "sawtooth", 0.05, 0);

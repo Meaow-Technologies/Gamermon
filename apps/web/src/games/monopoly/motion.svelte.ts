@@ -39,6 +39,18 @@ export interface BankruptReveal {
   propCount: number;
 }
 
+export interface CasinoReveal {
+  id: number;
+  playerName: string;
+  betAmount: number;
+  picks: number[];
+  rolled: number;
+  wonDie: boolean;
+  diePayout: number;
+  wonJackpot: boolean;
+  jackpotPayout: number;
+}
+
 export interface ActiveThrow {
   id: number;
   rollerName: string;
@@ -82,6 +94,7 @@ export class MonopolyMotion {
   banner = $state<DramaBanner | null>(null);
   mysteryReveal = $state<MysteryReveal | null>(null);
   bankruptReveal = $state<BankruptReveal | null>(null);
+  casinoReveal = $state<CasinoReveal | null>(null);
 
   private initialized = false;
   private lastSeq = 0;
@@ -94,6 +107,7 @@ export class MonopolyMotion {
   private bannerTimer: ReturnType<typeof setTimeout> | null = null;
   private mysteryTimer: ReturnType<typeof setTimeout> | null = null;
   private bankruptTimer: ReturnType<typeof setTimeout> | null = null;
+  private casinoTimer: ReturnType<typeof setTimeout> | null = null;
   private shakeTimer: ReturnType<typeof setTimeout> | null = null;
 
   private schedule(fn: () => void, ms: number): ReturnType<typeof setTimeout> {
@@ -449,14 +463,33 @@ export class MonopolyMotion {
         }
 
         case "casino_result": {
+          const betAmount = Number(d.betAmount ?? 1000);
+          const picks = Array.isArray(d.picks) ? d.picks.map(Number) : [];
+          const rolled = Number(d.rolled ?? 1);
+          const wonDie = Boolean(d.wonDie);
+          const wonJackpot = Boolean(d.wonJackpot);
           const diePayout = Number(d.diePayout ?? 0);
           const jackpotPayout = Number(d.jackpotPayout ?? 0);
           const totalWin = diePayout + jackpotPayout;
-          if (pid && totalWin > 0) this.pushCashFloat(pid, `+${fmtCash(totalWin)}`, "gain");
-          if (d.wonJackpot) {
+          this.showCasinoReveal(
+            playerName(pid),
+            betAmount,
+            picks,
+            rolled,
+            wonDie,
+            diePayout,
+            wonJackpot,
+            jackpotPayout,
+          );
+          if (pid && totalWin > 0) {
+            this.pushCashFloat(pid, `+${fmtCash(totalWin)}`, "gain");
+          } else if (pid) {
+            this.pushCashFloat(pid, `-${fmtCash(betAmount)}`, "loss");
+          }
+          if (wonJackpot) {
             this.showBanner("JACKPOT!", `${playerName(pid)} won ${fmtCash(jackpotPayout)}!`, "gold");
             this.triggerShake(reduced);
-          } else if (d.wonDie) {
+          } else if (wonDie) {
             this.showBanner("CASINO WIN!", `+${fmtCash(diePayout)}`, "gain");
           }
           break;
@@ -684,6 +717,47 @@ export class MonopolyMotion {
     this.bankruptReveal = null;
   }
 
+  private showCasinoReveal(
+    playerName: string,
+    betAmount: number,
+    picks: number[],
+    rolled: number,
+    wonDie: boolean,
+    diePayout: number,
+    wonJackpot: boolean,
+    jackpotPayout: number,
+  ): void {
+    if (this.casinoTimer) {
+      clearTimeout(this.casinoTimer);
+      this.timers.delete(this.casinoTimer);
+    }
+    const id = this.nextId++;
+    this.casinoReveal = {
+      id,
+      playerName,
+      betAmount,
+      picks,
+      rolled,
+      wonDie,
+      diePayout,
+      wonJackpot,
+      jackpotPayout,
+    };
+    this.casinoTimer = this.schedule(() => {
+      if (this.casinoReveal?.id === id) this.casinoReveal = null;
+      this.casinoTimer = null;
+    }, 4800);
+  }
+
+  dismissCasinoReveal(): void {
+    if (this.casinoTimer) {
+      clearTimeout(this.casinoTimer);
+      this.timers.delete(this.casinoTimer);
+      this.casinoTimer = null;
+    }
+    this.casinoReveal = null;
+  }
+
   private triggerShake(reduced: boolean): void {
     if (reduced) return;
     if (this.shakeTimer) {
@@ -709,6 +783,7 @@ export class MonopolyMotion {
     this.bannerTimer = null;
     this.mysteryTimer = null;
     this.bankruptTimer = null;
+    this.casinoTimer = null;
     this.shakeTimer = null;
   }
 }

@@ -4,6 +4,12 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.17] — 2027-01-02
+### 3D Vintage Casino Slot Machine & Loss Popup
+- **Added:** Built a custom GPU-composited 3D vintage brass & burgundy slot machine reveal (`CasinoRevealModal.svelte`, zero external images) with a glowing marquee, chasing bulbs, star crest, animated red-knob pull lever, lit picked-number pips, and a single spinning 3D hexagonal number drum (`1–6`) shown to everyone at the table.
+- **Added:** Bold red `-$1,000` (dynamic `betAmount`) shaking loss popup + board cash float on missed casino spins, plus green/gold win and jackpot popups.
+- **Added:** Added synthesized casino spin SFX and included `betAmount` in the engine's `casino_result` event payload.
+
 ## [0.1.16] — 2027-01-02
 ### Fix Blank In-Dev Pages, Caching, WebP Assets & Server Speedups
 - **Fixed:** Statically bundled `InDevPage` and `NotFoundPage` inside `App.svelte` so **Mafia**, **Cards Against Humanity**, **Blitz**, and 404 pages never blank out from stale lazy-loaded chunks.

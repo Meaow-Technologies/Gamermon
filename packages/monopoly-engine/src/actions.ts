@@ -2580,6 +2580,7 @@ export function playCasino(
   state.phase = { kind: "post_roll" };
   return ok([
     emitEvent(state, nowMs, "casino_result", parts.join(" "), player.id, {
+      betAmount: bet,
       picks: uniquePicks,
       rolled,
       wonDie,

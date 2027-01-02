@@ -18,13 +18,37 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.16";
+export const APP_VERSION = "0.1.17";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.17",
+    date: "January 2, 2027",
+    title: "3D Vintage Casino Slot Machine & Loss Popup",
+    summary:
+      "Replaced the plain casino outcome notice with a fresh GPU-composited 3D vintage brass & burgundy slot machine animation featuring an animated pull lever, a single spinning hexagonal number drum, and a bold red loss popup.",
+    kind: "patch",
+    compareFrom: "v0.1.16",
+    notes: [
+      {
+        kind: "added",
+        text: "Added CasinoRevealModal: a custom pure CSS-3D vintage brass & burgundy slot machine (zero external image assets) with a star finial crest, glowing neon marquee, chasing bulbs, animated red-knob pull lever, lit number pips for the player's picks, and a single 3D cylindrical reel drum that spins onto the rolled number (1–6) for everyone at the table.",
+      },
+      {
+        kind: "added",
+        text: "Added a prominent red -$1,000 loss popup (dynamic with betAmount) with shake animation and red board cash float when a player misses their casino pick, plus green/gold win & jackpot popups.",
+      },
+      {
+        kind: "added",
+        text: "Added casino spin sound effects in sound.ts and included betAmount inside the engine's casino_result event payload.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.16",
     date: "January 2, 2027",
