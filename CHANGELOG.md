@@ -4,6 +4,11 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.19] — 2027-01-02
+### Align Casino Result Popup & Dev Preview Handle
+- **Fixed:** Positioned the 3D casino pull lever outside flex flow so the cabinet body, header pill, win/loss popup, and close hint align dead-center (with safe mobile width clamping).
+- **Fixed:** Used the signed-in player's display handle instead of raw `actorId` inside `/dev` Animation Lab previews.
+
 ## [0.1.18] — 2027-01-02
 ### Animation Lab in `/dev` Console
 - **Added:** Added an **Animation Lab** tab to the server-gated `/dev` console (`DevSandboxPage.svelte`) to trigger and test `CasinoRevealModal` (custom roll/picks/bet + Loss/Win/Jackpot presets), `TarotRevealModal` (all cards + random), `BankruptRevealModal` (bank sob & 3-beat creditor inheritance), and `Dice3D` (2d6/Doubles/Speed/Triple) with optional SFX.

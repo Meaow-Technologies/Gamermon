@@ -18,13 +18,33 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.18";
+export const APP_VERSION = "0.1.19";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.19",
+    date: "January 2, 2027",
+    title: "Align Casino Result Popup & Dev Preview Handle",
+    summary:
+      "Fixed the horizontal offset between the 3D casino slot machine cabinet and its centered header pill / win-loss popup caused by the right-side lever taking flex layout width, and displayed real handles inside the /dev Animation Lab.",
+    kind: "patch",
+    compareFrom: "v0.1.18",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Positioned the 3D casino pull lever outside flex flow so the cabinet, marquee, single reel drum, win/loss popup, and close hint all share the exact same center axis (with responsive width on narrow phones).",
+      },
+      {
+        kind: "fixed",
+        text: "Updated /dev Animation Lab previews to display the signed-in user's handle instead of their raw player ID.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.18",
     date: "January 2, 2027",

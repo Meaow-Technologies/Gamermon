@@ -17,6 +17,7 @@
   import BankruptRevealModal from "../games/monopoly/BankruptRevealModal.svelte";
   import CasinoRevealModal from "../games/monopoly/CasinoRevealModal.svelte";
   import TarotRevealModal from "../games/monopoly/TarotRevealModal.svelte";
+  import { auth } from "../lib/auth.svelte.js";
   import { prefs, setEdition, toggleTheme } from "../lib/preferences.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import type { SimResult } from "../lib/simWorker.js";
@@ -98,7 +99,7 @@
     const jackpotPayout = wonJackpot ? 12500 : 0;
     casinoPreview = {
       id: animSeq++,
-      playerName: actorId ?? "Mr. Meaow46",
+      playerName: auth.user?.handle ?? "Developer",
       betAmount,
       picks,
       rolled,
@@ -122,7 +123,7 @@
       cardId: card.id,
       title: card.title,
       description: card.description,
-      drawerName: actorId ?? "Mr. Meaow46",
+      drawerName: auth.user?.handle ?? "Developer",
     };
     playSfx("mystery", sfxEnabled);
   }
@@ -130,7 +131,7 @@
   function triggerBankrupt(toCreditor: boolean): void {
     bankruptPreview = {
       id: animSeq++,
-      playerName: actorId ?? "Astor",
+      playerName: auth.user?.handle ?? "Astor",
       creditorName: toCreditor ? "Vega" : null,
       inherited: toCreditor,
       cashTransferred: toCreditor ? 2450 : 0,

@@ -96,16 +96,16 @@
     onclick={(e) => e.stopPropagation()}
   >
     <!-- Header label above machine -->
-    <div class="mb-2.5 flex items-center gap-2 rounded-full border border-amber-300/40 bg-black/65 px-3.5 py-1 font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-amber-200 shadow-lg">
-      <span>{playerName}</span>
+    <div class="mb-3 flex max-w-full items-center gap-2 rounded-full border border-amber-300/40 bg-black/65 px-3.5 py-1 font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-amber-200 shadow-lg">
+      <span class="max-w-[11rem] truncate">{playerName}</span>
       <span class="opacity-45">·</span>
-      <span class="text-amber-400">Casino Spin</span>
+      <span class="shrink-0 text-amber-400">Casino Spin</span>
     </div>
 
-    <!-- 3D Cabinet Wrapper -->
-    <div class="gm-casino-cabinet-wrap relative flex items-center">
+    <!-- 3D Cabinet Wrapper (lever is positioned absolutely so the cabinet stays dead-center!) -->
+    <div class="gm-casino-cabinet-wrap relative flex items-center justify-center">
       <!-- Main Vintage Brass & Burgundy Cabinet -->
-      <div class="gm-casino-cabinet relative flex w-[17.25rem] flex-col items-center sm:w-[19rem]">
+      <div class="gm-casino-cabinet relative flex w-[min(17.25rem,calc(100vw-4.75rem))] flex-col items-center sm:w-[19rem]">
         <!-- Star Finial Crest -->
         <div class="gm-casino-star -mb-2 z-20 flex h-8 w-8 items-center justify-center">
           <svg viewBox="0 0 36 36" class="h-8 w-8 drop-shadow-[0_2px_6px_rgba(251,191,36,0.65)]" aria-hidden="true">
@@ -252,8 +252,8 @@
         </div>
       </div>
 
-      <!-- 3D Pull Lever (Right Side of Cabinet) -->
-      <div class="gm-lever-mount relative -ml-1.5 flex h-[9.5rem] w-9 items-end justify-start pb-3" aria-hidden="true">
+      <!-- 3D Pull Lever (positioned outside flex flow so cabinet & result stay perfectly centered) -->
+      <div class="gm-lever-mount pointer-events-none absolute left-[calc(100%-0.3rem)] top-[48%] flex h-[9.5rem] w-9 -translate-y-1/2 items-end justify-start pb-3" aria-hidden="true">
         <!-- Brass Pivot Socket -->
         <div class="gm-lever-socket relative z-10 h-11 w-5 rounded-r-[8px] border-2 border-l-0 border-amber-950"></div>
         <!-- Animated 3D Shaft + Red Ball Knob -->
@@ -267,7 +267,7 @@
     </div>
 
     <!-- Result Popup Banner (Red -$1,000 loss popup / Green or Gold win popup!) -->
-    <div class="mt-3.5 min-h-[4.25rem] flex items-center justify-center">
+    <div class="mt-4 flex min-h-[4.75rem] w-full items-center justify-center">
       {#if resultShown}
         {#if didLose}
           <div class="gm-casino-pop gm-casino-loss-popup flex flex-col items-center rounded-[10px] border-2 border-red-400 bg-red-950/95 px-6 py-2.5 text-center shadow-[0_12px_36px_rgba(220,38,38,0.55)]">
@@ -306,7 +306,7 @@
 
     <button
       type="button"
-      class="mt-2 font-mono text-[10.5px] font-bold uppercase tracking-widest text-white/55 transition-colors hover:text-white"
+      class="mt-3 font-mono text-[10.5px] font-bold uppercase tracking-widest text-white/55 transition-colors hover:text-white"
       onclick={onDismiss}
     >
       Tap anywhere to close
