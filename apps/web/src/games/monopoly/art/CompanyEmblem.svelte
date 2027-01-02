@@ -3,11 +3,37 @@
    * Real-life company logo SVGs (served locally from /logos/<id>.svg) with graceful
    * monogram fallback, plus responsive fluid SVGs for corners, Mystery, and Tax tiles.
    */
+  import { APP_VERSION } from "@gamermon/shared";
   import type { BoardSpace } from "./boardData.js";
   import { COMPANY_MONOGRAMS } from "./boardData.js";
 
+  /** Bump whenever any logo file is replaced in-place to bypass browser/edge caches. */
+  const LOGO_REV = `${APP_VERSION}-r3`;
+
+  /** Bespoke studio-generated transparent WebP logo assets (tight-cropped to real aspect ratios). */
+  const WEBP_LOGOS = new Set([
+    "chaos_void",
+    "pangu_domain",
+    "kim_dokja_company",
+    "secretive_conclave",
+    "emperors_court",
+    "eternal_dao",
+    "heavenly_court",
+    "river_styx",
+    "underworld",
+    "olympus",
+    "yggdrasil_root",
+    "star_stream_bureau",
+  ]);
+
   let { space, size = 28 }: { space: BoardSpace; size?: number } = $props();
   let imgFailed = $state(false);
+
+  const logoSrc = $derived.by(() => {
+    if (space.kind !== "company") return "";
+    const ext = WEBP_LOGOS.has(space.id) ? "webp" : "svg";
+    return `/logos/${space.id}.${ext}?v=${LOGO_REV}`;
+  });
 
   $effect(() => {
     if (space.kind === "company") void space.id;
@@ -106,7 +132,7 @@
 {:else if space.kind === "company"}
   {#if !imgFailed}
     <img
-      src="/logos/{space.id}.svg"
+      src={logoSrc}
       alt={space.name}
       loading="eager"
       decoding="async"

@@ -18,13 +18,41 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.22";
+export const APP_VERSION = "0.1.23";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.23",
+    date: "January 2, 2027",
+    title: "Restore Walmart, Bust Logo Cache & 12 Studio-Generated Brand Logos",
+    summary:
+      "Restored Walmart on Möbius tile #3 (removing Aldi), fixed stale 7-day /logos/* caching with versioned query strings, replaced 12 Möbius Mid & Inner Ring emblems with bespoke studio-generated transparent WebP brand assets, and fixed clipped/rough artwork on the remaining 10 vectors (including unclipped CHRONOS).",
+    kind: "patch",
+    compareFrom: "v0.1.22",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Restored Walmart at position #3 in Möbius Citadel (replacing Aldi) and deleted the unused aldi.svg and monogram entry.",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed browsers and Cloudflare edge serving stale cached logos by versioning every /logos/* URL in CompanyEmblem (?v=0.1.23-r3) and tightening /logos/* Cache-Control in _headers from 7d/30d SWR to 1h/24h SWR.",
+      },
+      {
+        kind: "added",
+        text: "Generated 12 bespoke transparent-background WebP brand logos from scratch with diverse real-world aspect ratios (0.16 to 3.61): Chaos Void, Pangu Domain, Kim Dokja's Co. (KDC), Secretive Conclave, Emperor's Court, Eternal Dao, Heavenly Court, River Styx, Underworld (tall Hades bident), Olympus, Yggdrasil Root, and Star Stream Bureau (SSB LIVE).",
+      },
+      {
+        kind: "fixed",
+        text: "Visually rendered and fixed the remaining 10 Ring 1/2 SVG emblems (unclipped CHRONOS, sharp horned Demonic Cult 魔, clean Murim Alliance 武/MA, layered Buddhist Sect lotus, feathered Eden seraphic wings, interlaced Asgard Valknut, and padded Void Sovereign) and improved label readability on non-self-titled MobiusBoard tiles.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.22",
     date: "January 2, 2027",

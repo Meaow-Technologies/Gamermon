@@ -621,21 +621,21 @@
                     class="flex shrink-0 items-center justify-center {tile.isTB
                       ? viewRing === 2
                         ? 'h-[86%] max-w-[44%]'
-                        : 'h-[68%] w-full sm:h-[84%] sm:w-auto sm:max-w-[46%]'
+                        : 'h-[62%] w-full sm:h-[84%] sm:w-auto sm:max-w-[44%]'
                       : viewRing === 2
-                        ? 'h-[66%] max-h-[96px] w-full'
-                        : 'h-[68%] max-h-[68px] w-full'}"
+                        ? 'h-[64%] max-h-[96px] w-full'
+                        : 'h-[64%] max-h-[72px] w-full'}"
                   >
-                    <CompanyEmblem space={tile.space} size={viewRing === 2 ? 96 : 68} />
+                    <CompanyEmblem space={tile.space} size={viewRing === 2 ? 96 : 72} />
                   </div>
                   <span
-                    class="line-clamp-2 font-display font-extrabold leading-[1.08] text-[var(--tile-ink)] {tile.isTB
+                    class="line-clamp-2 font-display font-black leading-[1.06] tracking-[-0.01em] text-[var(--tile-ink)] {tile.isTB
                       ? viewRing === 2
-                        ? 'text-left text-[8px] sm:text-[11px] lg:text-[12.5px]'
-                        : 'w-full text-center text-[6.5px] sm:w-auto sm:text-left sm:text-[8.5px] lg:text-[10px]'
+                        ? 'text-left text-[8.5px] sm:text-[11px] lg:text-[12.5px]'
+                        : 'w-full text-center text-[7px] sm:w-auto sm:text-left sm:text-[9px] lg:text-[10.5px]'
                       : viewRing === 2
-                        ? 'w-full text-center text-[7px] sm:text-[9.5px] lg:text-[10.5px]'
-                        : 'w-full text-center text-[6.5px] sm:text-[8px] lg:text-[9px]'}"
+                        ? 'w-full text-center text-[7.5px] sm:text-[9.5px] lg:text-[11px]'
+                        : 'w-full text-center text-[7px] sm:text-[8.5px] lg:text-[9.5px]'}"
                   >
                     {tile.space.name}
                   </span>

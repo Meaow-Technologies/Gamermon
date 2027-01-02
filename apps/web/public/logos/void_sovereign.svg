@@ -1,13 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172 74" fill="none">
-  <!-- Stark luxury eclipse monogram + wide-spaced VOID -->
-  <g transform="translate(39 37)">
-    <!-- Broken crown peak above eclipse -->
-    <path d="M-12-26l4 6 8-10 8 10 4-6" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <!-- Gold corona ring -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 74" fill="none">
+  <!-- Stark luxury eclipse monogram + wide-spaced VOID SOVEREIGN -->
+  <g transform="translate(39 38)">
+    <path d="M-12-26l4 6 8-10 8 10 4-6" stroke="#b45309" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <circle r="21" stroke="#d97706" stroke-width="3.2" stroke-dasharray="92 22" fill="none"/>
-    <!-- Total eclipse black disc -->
     <circle cx="1.5" cy="1" r="18" fill="#09090b"/>
   </g>
-  <text x="72" y="41" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" letter-spacing="6.5" fill="#09090b">VOID</text>
-  <text x="74" y="54" font-family="monospace" font-size="8.2" font-weight="700" letter-spacing="3.2" fill="#b45309">SOVEREIGN</text>
+  <text x="72" y="42" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" letter-spacing="6" fill="#09090b">VOID</text>
+  <text x="74" y="55" font-family="monospace" font-size="8.4" font-weight="700" letter-spacing="3" fill="#b45309">SOVEREIGN</text>
 </svg>

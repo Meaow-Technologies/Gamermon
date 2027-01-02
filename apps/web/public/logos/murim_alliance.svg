@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 118" fill="none">
-  <!-- Tall Orthodox Martial Shieldless Monogram: 武 + Jian Sword + MA -->
-  <path d="M18 18c22-8 48-8 70 0v32c0 28-35 44-35 44S18 78 18 50V18Z" stroke="#1d4ed8" stroke-width="3.2" fill="none"/>
-  <!-- Bold 武 character rendered via crisp geometric brush strokes -->
-  <path d="M31 32h32M27 42h46M37 42v26M51 22v48M63 30c3 18 7 31 12 37M28 69c10-2 22-5 35-9" stroke="#0f172a" stroke-width="4.2" stroke-linecap="square"/>
-  <!-- Vertical slender Jian sword cutting spine -->
-  <path d="M53 6v98" stroke="#1e3a8a" stroke-width="2.6"/>
-  <path d="M44 26h18" stroke="#b45309" stroke-width="3.4" stroke-linecap="round"/>
-  <polygon points="53,3 57,10 49,10" fill="#1d4ed8"/>
-  <!-- Clean abbreviation stamp -->
-  <text x="53" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" letter-spacing="5" fill="#1e3a8a">MA</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 122" fill="none">
+  <!-- Dignified Murim Alliance shield crest + clean Jian sword + crisp 武 + MA -->
+  <path d="M16 18c24-9 56-9 80 0v32c0 30-40 48-40 48S16 80 16 50V18Z" stroke="#1d4ed8" stroke-width="3.6" fill="none"/>
+  <path d="M22 23c20-7 48-7 68 0v26c0 24-34 40-34 40S22 73 22 49V23Z" stroke="#93c5fd" stroke-width="1.2" fill="none"/>
+  <!-- Slender upright Jian sword behind crest center -->
+  <line x1="56" y1="6" x2="56" y2="104" stroke="#1e3a8a" stroke-width="2.8"/>
+  <polygon points="56,2 60,11 52,11" fill="#1d4ed8"/>
+  <path d="M44 26h24" stroke="#b45309" stroke-width="3.6" stroke-linecap="round"/>
+  <!-- Balanced martial Hanja 武 -->
+  <text x="56" y="74" text-anchor="middle" font-family="'Noto Serif CJK SC', 'Noto Serif CJK KR', 'Source Han Serif', 'Songti SC', 'Yu Mincho', 'SimSun', 'Batang', serif" font-size="48" font-weight="900" fill="#0f172a">武</text>
+  <text x="56" y="118" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13.5" font-weight="900" letter-spacing="5" fill="#1e3a8a">MA</text>
 </svg>

@@ -241,10 +241,10 @@ export const MOBIUS_SPACES: readonly BoardSpace[] = [
   },
   { position: 2, kind: "chance", name: "Mystery", ring: 0 },
   {
-    position: 3, kind: "company", id: "aldi", name: "Aldi", group: "supermarkets",
+    position: 3, kind: "company", id: "walmart", name: "Walmart", group: "supermarkets",
     price: 600, mortgageValue: 300, buildCost: 500,
     rentTable: [40, 200, 600, 1800, 3200, 4500], ring: 0,
-    profile: { founded: 1946, sector: "Supermarkets", headquarters: "Essen, Germany" },
+    profile: { founded: 1962, sector: "Supermarkets", headquarters: "Bentonville, USA" },
   },
   { position: 4, kind: "tax", name: "Income Tax", amount: 1000, ring: 0 },
   {

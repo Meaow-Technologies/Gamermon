@@ -4,6 +4,13 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.23] — 2027-01-02
+### Restore Walmart, Bust Logo Cache & 12 Studio-Generated Brand Logos
+- **Fixed:** Restored **Walmart** at position `#3` in Möbius Citadel (`packages/monopoly-engine/src/mobius.ts`), removing `Aldi` and `aldi.svg`.
+- **Fixed:** Added cache-busting `?v=` query strings in `CompanyEmblem.svelte` and tightened `/logos/*` caching in `_headers` (`1h` / `24h` SWR) so updated logos appear immediately instead of serving stale cached files.
+- **Added:** Replaced **12** Möbius Mid & Inner Ring emblems with bespoke, flood-fill-cutout, tight-cropped **transparent WebP** brand assets (`0.16` to `3.61` real aspect ratios): `chaos_void`, `pangu_domain`, `kim_dokja_company`, `secretive_conclave`, `emperors_court`, `eternal_dao`, `heavenly_court`, `river_styx`, `underworld`, `olympus`, `yggdrasil_root`, `star_stream_bureau`.
+- **Fixed:** Visually rendered and fixed the remaining **10** Ring 1/2 SVGs (`chronos_order` unclipped `S`, `demonic_cult` horned `魔`, `murim_alliance` clean `武`/`MA`, `buddhist_sect` layered lotus, `eden` feathered wings, `asgard` interlaced Valknut, `void_sovereign` padding) and boosted label readability in `MobiusBoard.svelte`.
+
 ## [0.1.22] — 2027-01-02
 ### Portaled Dropdowns (Fix Clipped Select Menus)
 - **Fixed:** Portaled `CustomSelect` desktop popovers and mobile bottom sheets to `document.body` via Svelte 5 `{@attach}` attachments with viewport-aware fixed positioning, upward auto-flip, and scroll/resize tracking so dropdowns are never clipped inside the **Change Room Setup** popup or other scrollable/animated modals.

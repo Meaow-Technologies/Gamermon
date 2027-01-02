@@ -72,7 +72,6 @@ export function getSectorVar(group: PropertyGroupId): string {
 /** Short 2-3 letter monogram fallback / badge for stylized original company tiles. */
 export const COMPANY_MONOGRAMS: Record<string, string> = {
   lidl: "LD",
-  aldi: "AL",
   walmart: "WM",
   visa: "VS",
   nike: "NK",
