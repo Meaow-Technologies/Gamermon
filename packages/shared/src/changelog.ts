@@ -30,7 +30,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
     date: "January 2, 2027",
     title: "Restore Walmart, Bust Logo Cache & 12 Studio-Generated Brand Logos",
     summary:
-      "Restored Walmart on Möbius tile #3 (removing Aldi), fixed stale 7-day /logos/* caching with versioned query strings, replaced 12 Möbius Mid & Inner Ring emblems with bespoke studio-generated transparent WebP brand assets, and fixed clipped/rough artwork on the remaining 10 vectors (including unclipped CHRONOS).",
+      "Restored Walmart on Möbius tile #3 (removing Aldi), added automatic SHA-256 build-time content hashes (?h=<8-char>) for all public static assets while keeping 7d/30d SWR caching, replaced 12 Möbius Mid & Inner Ring emblems with bespoke studio-generated transparent WebP brand assets, and fixed clipped/rough artwork on the remaining 10 vectors (including unclipped CHRONOS).",
     kind: "patch",
     compareFrom: "v0.1.22",
     notes: [

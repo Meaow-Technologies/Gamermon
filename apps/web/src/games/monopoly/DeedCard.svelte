@@ -282,7 +282,7 @@
         {#if space.kind === "go"}
           Pass GO to collect {fmtCash(rules.goSalary)} salary (+{fmtCash(rules.goLandingBonus)} exact landing bonus) and earn a Reroll Charge while salary is active.
         {:else if space.kind === "casino"}
-          Bet {fmtCash(rules.casinoBetAmount)}, pick 1–3 numbers (1–6) for 6× / 3× / 2× payout plus a 1-in-20 shot at the progressive jackpot.
+          Bet {fmtCash(rules.casinoBetAmount)}, pick 1–3 numbers (1–6) for 6× / 3× / 2× payout plus a 1-in-{rules.casinoJackpotOdds} shot at the progressive jackpot.
         {:else if space.kind === "chance"}
           {#if rules.boardLayout === "mobius64"}
             Draw from the 31-card Möbius Tarot deck (publicly revealed!). Includes ring shortcuts, exile to Outer Rim, Nebula swaps, Cataclysm, Potlatch Pact, and Surprise Auction.

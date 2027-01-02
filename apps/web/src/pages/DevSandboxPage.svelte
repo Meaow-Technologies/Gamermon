@@ -765,23 +765,28 @@
           </div>
         </div>
 
+        <h3 class="font-display text-lg font-bold">Classic Board (40 tiles)</h3>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {#each BOARD_SPACES as space}
             <div class="flex flex-col items-center gap-1.5 rounded-[var(--radius-control)] border-2 border-line bg-[var(--tile-bg)] p-3 text-center text-[var(--tile-ink)]">
-              <CompanyEmblem {space} size={36} />
+              <div class="flex h-12 w-full items-center justify-center overflow-hidden">
+                <CompanyEmblem {space} size={40} />
+              </div>
               <div class="text-xs font-bold leading-tight">{space.name}</div>
               <div class="font-mono text-[10px] opacity-60">#{space.position}</div>
             </div>
           {/each}
         </div>
 
-        <h3 class="pt-2 font-display text-lg font-bold">Möbius Citadel Ring 1 &amp; 2 Crests (32–63)</h3>
+        <h3 class="pt-2 font-display text-lg font-bold">Möbius-Only Tiles (X + Ring 1 &amp; 2 Crests)</h3>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {#each MOBIUS_SPACES.slice(32) as space (space.position)}
+          {#each [MOBIUS_SPACES[19]!, ...MOBIUS_SPACES.slice(32)] as space (space.position)}
             <div class="flex flex-col items-center gap-1.5 rounded-[var(--radius-control)] border-2 border-line bg-[var(--tile-bg)] p-3 text-center text-[var(--tile-ink)]">
-              <CompanyEmblem {space} size={36} />
+              <div class="flex h-12 w-full items-center justify-center overflow-hidden">
+                <CompanyEmblem {space} size={44} />
+              </div>
               <div class="text-xs font-bold leading-tight">{space.name}</div>
-              <div class="font-mono text-[10px] opacity-60">R{space.ring ?? 1} · #{space.position}</div>
+              <div class="font-mono text-[10px] opacity-60">R{space.ring ?? 0} · #{space.position}</div>
             </div>
           {/each}
         </div>

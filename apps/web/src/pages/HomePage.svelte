@@ -120,7 +120,7 @@
                   ? 'border-gain bg-gain/10 text-gain'
                   : 'border-paper-ink/40 bg-paper-rule/35 text-paper-ink/80'}"
               >
-                {game.status === "playable" ? "Monopoly First" : "In Development"}
+                {game.status === "playable" ? "Playable" : "In Development"}
               </span>
             </div>
             <p class="text-sm font-semibold opacity-90">{game.tagline}</p>

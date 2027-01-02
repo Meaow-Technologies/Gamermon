@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * Real-life company logo SVGs (served locally from /logos/<id>.svg) with graceful
-   * monogram fallback, plus responsive fluid SVGs for corners, Mystery, and Tax tiles.
+   * Company & mythic faction logos (39 SVGs + 12 studio-generated transparent WebPs) served from
+   * /logos/ with automatic build-time SHA-256 `?h=` cache-busting via `assetUrl()`, plus
+   * graceful monogram fallback and crisp fluid SVGs for corners, Mystery, Warp Gates, and Tax tiles.
    */
   import { assetUrl } from "../../../lib/assetUrl.js";
   import type { BoardSpace } from "./boardData.js";
