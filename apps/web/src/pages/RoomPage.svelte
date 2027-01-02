@@ -564,7 +564,7 @@
 </script>
 
 {#if errorMsg}
-  <div class="mx-auto max-w-4xl px-4 pt-2">
+  <div class="mx-auto w-full max-w-4xl shrink-0 px-4 pt-2">
     <div class="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border-2 border-loss bg-loss/10 px-3 py-1.5 text-xs font-bold text-loss">
       <span>{errorMsg}</span>
       <button type="button" class="font-bold" onclick={() => (errorMsg = null)}>✕</button>

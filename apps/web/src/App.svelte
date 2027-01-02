@@ -49,12 +49,12 @@
   });
 </script>
 
-<div class="flex min-h-screen flex-col bg-canvas text-foreground">
+<div class="flex flex-col bg-canvas text-foreground {playRoomCode ? 'h-dvh overflow-hidden' : 'min-h-dvh'}">
   {#if !playRoomCode}
     <Navbar />
   {/if}
 
-  <main class="flex-1">
+  <main class={playRoomCode ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "flex-1"}>
     {#snippet chunkLoadError(label: string)}
       <div class="mx-auto flex min-h-[calc(100dvh-10rem)] max-w-md items-center px-4 py-12 text-center">
         <div class="retro-shadow w-full space-y-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-6 text-paper-ink">

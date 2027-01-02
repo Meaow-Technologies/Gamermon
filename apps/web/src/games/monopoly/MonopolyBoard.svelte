@@ -396,8 +396,8 @@
       </button>
     {/each}
 
-    <!-- Persistent GPU-composited player bead overlay (smoothly glides across tiles, never snaps/remounts!) -->
-    <div class="pointer-events-none absolute inset-[1.5px] z-20 overflow-visible sm:inset-[2px]" aria-hidden="true">
+    <!-- Persistent GPU-composited player bead overlay (overflow-hidden stops translated inset-0 layers from inflating scrollWidth!) -->
+    <div class="pointer-events-none absolute inset-[1.5px] z-20 overflow-hidden sm:inset-[2px]" aria-hidden="true">
       {#each activeTokens as item (item.player.id)}
         <div
           class="absolute inset-0 will-change-transform"

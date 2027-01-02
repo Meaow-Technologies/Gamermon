@@ -4,6 +4,14 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.25] — 2027-01-02
+### Mobile Playing Page Rework & Zero-Overflow Layout
+- **Fixed:** Fixed the mobile `100vh` vs `100dvh` height mismatch (`index.html`, `App.svelte`, `RoomPage.svelte`) that caused blank gaps above the bottom action bar on Android Chrome/Safari.
+- **Fixed:** Fixed phantom horizontal/vertical scrollbars on Classic (`MonopolyBoard.svelte`) and Möbius (`MobiusBoard.svelte`) boards by changing player bead overlay containers from `overflow-visible` to `overflow-hidden`.
+- **Changed:** Reworked `MonopolyTable.svelte` on mobile into a pinned 3-band flex layout (pinned top bar + compact player strip / full-width board + live chat & events / pinned in-flow bottom bar) so chat messages, chat input, and `Roll Dice` stay visible at `360×660`, `390×844`, and taller phones with zero scrolling needed.
+- **Fixed:** Removed floating left/right `<` and `>` pull tabs that overlapped board tiles; moved Spectators (`👁`) into the top bar and `Tools` (with status badge) into the bottom bar.
+- **Fixed:** Centered mobile floating `DeedCard`, bumped chat `<input>` to `text-base` (prevents iOS Safari auto-zoom), added `.gm-no-scrollbar`, and cleaned up unused edge-touch handlers.
+
 ## [0.1.24] — 2027-01-02
 ### Mythology & Xianxia Classic Board Editions
 - **Added:** Two full 40-tile Classic board themes — **Mythology** (parchment, terracotta & Olympian bronze) and **Xianxia** (rice-paper, jade-celadon & cinnabar ink) — keeping all Classic mechanics, prices, and rents identical while theming all 28 properties, sector titles, and palettes.

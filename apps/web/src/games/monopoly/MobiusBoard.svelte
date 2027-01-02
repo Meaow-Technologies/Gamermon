@@ -718,8 +718,8 @@
           </button>
         {/each}
 
-        <!-- Persistent GPU-composited player bead overlay for active ring -->
-        <div class="pointer-events-none absolute inset-0 z-20 overflow-visible" aria-hidden="true">
+        <!-- Persistent GPU-composited player bead overlay for active ring (overflow-hidden prevents phantom scrollWidth!) -->
+        <div class="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
           {#each visibleTokens as item (item.player.id)}
             <div
               class="absolute inset-0 will-change-transform"

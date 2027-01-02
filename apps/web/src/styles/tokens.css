@@ -206,6 +206,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.gm-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.gm-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Clean flat editorial in Modern; bold crisp offset ink shadow in Vintage/Mythology/Xianxia */
 [data-edition="vintage"] .retro-shadow {
   box-shadow: 4px 4px 0 #1d1233;

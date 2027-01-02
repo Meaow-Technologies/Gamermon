@@ -18,13 +18,45 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.24";
+export const APP_VERSION = "0.1.25";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.25",
+    date: "January 2, 2027",
+    title: "Mobile Playing Page Rework & Zero-Overflow Layout",
+    summary:
+      "Reworked the mobile Monopoly table into a pinned 3-band flex viewport matching 100dvh, fixed the phantom horizontal scrollbar caused by player bead overlays, moved floating side pull tabs into the top/bottom bars so they never overlap board tiles, and tuned heights so the player strip, board, live chat messages, chat input, and action bar all fit cleanly at 360×660 and above.",
+    kind: "patch",
+    compareFrom: "v0.1.24",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Fixed the mobile `100vh` vs `100dvh` height mismatch (`index.html`, `App.svelte`, `RoomPage.svelte`) that caused blank gaps above the bottom action bar on Android Chrome and Safari toolbars.",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed phantom horizontal/vertical scrollbars on both Classic (`MonopolyBoard.svelte`) and Möbius (`MobiusBoard.svelte`) boards by changing player bead overlay containers from `overflow-visible` to `overflow-hidden` so translated `inset-0` layers never inflate parent `scrollWidth`.",
+      },
+      {
+        kind: "changed",
+        text: "Reworked `MonopolyTable.svelte` on mobile into a pinned 3-band flex layout (Band 1 pinned top bar + compact player strip; Band 2 full-width board + live chat & events with `min-h-[9.5rem]`; Band 3 in-flow bottom action bar) so chat messages and the input box stay visible above the fold at `360×660`, `390×844`, and taller phones without scrolling.",
+      },
+      {
+        kind: "fixed",
+        text: "Removed floating left/right `<` and `>` pull tabs that overlapped board tiles on phones, moving Spectators (`👁`) into the top control bar and `Tools` (with trade/mortgage/upgrade status dot) into the bottom action bar while keeping swipe-to-close on both drawers.",
+      },
+      {
+        kind: "fixed",
+        text: "Centered the mobile floating `DeedCard` cleanly (`inset-0 flex items-center justify-center`), bumped mobile chat `<input>` text to `text-base` to stop iOS Safari auto-zoom, added `.gm-no-scrollbar` for the horizontal player strip, and removed unused edge-touch handlers.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.24",
     date: "January 2, 2027",
