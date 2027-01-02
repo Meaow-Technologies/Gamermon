@@ -149,7 +149,12 @@ export class GameRoomDO extends DurableObject<Env> {
     };
   }
 
-  private async refreshDeployMeta(): Promise<{ deployKey: string; clientBuildId: string; isRealDeploy: boolean }> {
+  private async refreshDeployMeta(): Promise<{
+    deployKey: string;
+    cfVersionId: string;
+    clientBuildId: string;
+    isRealDeploy: boolean;
+  }> {
     const assetBuildId = await readAssetBuildId(this.env.ASSETS);
     const cfVersionId = this.env.CF_VERSION_METADATA?.id?.trim() ?? "";
     // If version.json transiently failed to load while CF_VERSION_METADATA matches the stored
@@ -164,7 +169,7 @@ export class GameRoomDO extends DurableObject<Env> {
         ? `${cfVersionId}:${assetBuildId ?? ""}`
         : "dev";
     this.clientBuildId = clientBuildId;
-    return { deployKey, clientBuildId, isRealDeploy };
+    return { deployKey, cfVersionId, clientBuildId, isRealDeploy };
   }
 
   private isUpdating(nowMs: number): boolean {
@@ -203,7 +208,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.deployVersion = (await this.ctx.storage.get<string>("deployVersion")) ?? "";
     this.pendingSeatInvite = (await this.ctx.storage.get<typeof this.pendingSeatInvite>("pendingSeatInvite")) ?? null;
 
-    const { deployKey, isRealDeploy } = await this.refreshDeployMeta();
+    const { deployKey, cfVersionId, isRealDeploy } = await this.refreshDeployMeta();
     this.loaded = true;
 
     if (!this.room || this.room.status === "ended") return;
@@ -243,14 +248,22 @@ export class GameRoomDO extends DurableObject<Env> {
         : { changed: false, notes: [] as string[] };
     if (migration.changed) needsPersist = true;
 
-    // 2. Detect a newly deployed Worker or frontend bundle and safely sync active games with a 5s pause.
+    // 2. Only pause active games for genuine rule/timer migrations (`notes.length > 0`) or a
+    //    real Cloudflare Worker deployment rollover (`cfVersionId` actually changed). Silent
+    //    schema backfills (e.g. `diceEra`/`unlockedRings`) and transient `version.json` drift
+    //    must NEVER falsely freeze an ongoing game mid-turn.
+    const prevCfVersionId = this.deployVersion.includes(":")
+      ? this.deployVersion.slice(0, this.deployVersion.indexOf(":"))
+      : "";
+    const cfVersionChanged =
+      cfVersionId !== "" && prevCfVersionId !== "" && cfVersionId !== prevCfVersionId;
     const versionChanged = isRealDeploy && this.deployVersion !== "" && this.deployVersion !== deployKey;
     const shouldPauseForUpdate =
       this.room.status === "playing" &&
       this.gameState !== null &&
       !this.gameState.paused &&
       !this.isUpdating(now) &&
-      (migration.changed || versionChanged);
+      (migration.notes.length > 0 || cfVersionChanged);
 
     if (shouldPauseForUpdate) {
       this.room.updatingUntilMs = now + LIVE_UPDATE_PAUSE_MS;

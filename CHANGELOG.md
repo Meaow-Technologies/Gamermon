@@ -10,6 +10,8 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 - **Added:** `34` new non-square bespoke SVG emblems in `apps/web/public/logos/myth/` (`15`) and `apps/web/public/logos/xianxia/` (`19`), visually verified (fixed `BIFRÖST`, `LETHE`, `PENGLAI ISLE`, and `MERU`). Reuses all `22` existing studio WebP/SVG mythic & Xianxia assets (`56/56` slots mapped).
 - **Added:** Host-selectable `boardEdition` (`modern` | `vintage` | `mythology` | `xianxia`) across Create Room, Change Room Setup, Open Rooms badges, `GameRoomDO`, `BoardPreview`, `MonopolyBoard`, `DeedCard`, `/dev`, and the in-game corner gear cycler.
 - **Fixed:** Updated `BoardPreview.svelte` from `23` → **`24` Mystery cards**.
+- **Fixed:** Fixed mobile in-game chat getting crushed under the board (`flex-1` removed from mobile board `<section>`, `min-h-dvh` on mobile, `min-h-[11rem]` on chat box, and moved `Chat only`/`All feed` into a slim header bar).
+- **Fixed:** Fixed spurious `"Live update applied — game paused for 5 seconds"` pauses in `GameRoomDO.ts` by only pausing for real migrations (`notes.length > 0`) or genuine `CF_VERSION_METADATA.id` changes.
 
 ## [0.1.23] — 2027-01-02
 ### Restore Walmart, Bust Logo Cache & 12 Studio-Generated Brand Logos

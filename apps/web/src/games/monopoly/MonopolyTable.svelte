@@ -885,7 +885,7 @@
     </span>
   </div>
 {/if}
-<div class="mx-auto flex h-dvh w-full max-w-[1600px] flex-col gap-1.5 overflow-hidden px-1.5 pb-[calc(4.35rem+env(safe-area-inset-bottom))] pt-1.5 sm:px-2.5 lg:flex-row lg:items-center lg:justify-center lg:gap-3 lg:px-4 lg:py-2">
+<div class="mx-auto flex min-h-dvh w-full max-w-[1600px] flex-col gap-1.5 px-1.5 pb-[calc(4.35rem+env(safe-area-inset-bottom))] pt-1.5 sm:px-2.5 lg:h-dvh lg:flex-row lg:items-center lg:justify-center lg:gap-3 lg:overflow-hidden lg:px-4 lg:py-2">
   <!-- MOBILE TOP CONTROL BAR (status pill + pause + mute + gear, matching crisp mobile layout!) -->
   <div class="flex shrink-0 items-center gap-1.5 lg:hidden">
     <div class="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-[var(--radius-control)] border border-line-strong bg-surface px-2.5 font-mono text-[11px] font-bold tabular-nums">
@@ -1097,7 +1097,7 @@
   </aside>
 
   <!-- CENTER: GIANT Board (Classic 11×11 or Zone-Streaming Möbius Citadel) + Non-overlapping Center Stage + 3D Thrown Dice -->
-  <section class="w-full flex-1 lg:max-w-[min(calc(100dvh-1rem),56rem)] xl:max-w-[min(calc(100dvh-1rem),62rem)]">
+  <section class="w-full shrink-0 lg:flex-1 lg:max-w-[min(calc(100dvh-1rem),56rem)] xl:max-w-[min(calc(100dvh-1rem),62rem)]">
     {#snippet boardCenter()}
         <!-- TRUE 3D THROWN DICE OVERLAY (covers center while rolling; tap to skip!) -->
         {#if motion.activeThrow}
@@ -1591,25 +1591,30 @@
     {/if}
   </section>
 
-  <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (fills 100% of remaining height!) -->
-  <div class="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-surface lg:hidden">
-    <!-- Top-right floating "Chat only" toggle pill -->
-    <button
-      type="button"
-      class="absolute right-2 top-1.5 z-10 flex items-center gap-1 rounded-[var(--radius-control)] border px-2 py-1 font-mono text-[9.5px] font-bold transition-colors {chatOnly
-        ? 'border-accent bg-accent text-accent-ink'
-        : 'border-line-strong bg-surface-2/95 text-foreground'}"
-      onclick={() => (chatOnly = !chatOnly)}
-    >
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-      <span>{chatOnly ? "All feed" : "Chat only"}</span>
-    </button>
+  <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (never crushed by the board!) -->
+  <div class="relative flex min-h-[11rem] w-full flex-1 flex-col overflow-hidden rounded-[var(--radius-control)] border border-line-strong bg-surface lg:hidden">
+    <!-- Slim header bar keeps toggle button from overlapping messages -->
+    <div class="flex shrink-0 items-center justify-between border-b border-line bg-surface-2/50 px-2.5 py-1">
+      <span class="font-mono text-[9.5px] font-bold uppercase tracking-wider text-muted">
+        {chatOnly ? "Chat only" : "Chat & Events"}
+      </span>
+      <button
+        type="button"
+        class="flex items-center gap-1 rounded-[var(--radius-control)] border px-2 py-0.5 font-mono text-[9.5px] font-bold transition-colors {chatOnly
+          ? 'border-accent bg-accent text-accent-ink'
+          : 'border-line-strong bg-surface text-foreground'}"
+        onclick={() => (chatOnly = !chatOnly)}
+      >
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>{chatOnly ? "All feed" : "Chat only"}</span>
+      </button>
+    </div>
 
     <div
       bind:this={mobileFeedEl}
-      class="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 pb-2 pt-2 pr-20 text-[13.5px] leading-[1.4]"
+      class="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 py-2 text-[13.5px] leading-[1.4]"
     >
       {#if unifiedFeed.length === 0}
         <div class="flex h-full items-center justify-center text-[13px] text-muted">

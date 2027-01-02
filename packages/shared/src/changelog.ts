@@ -54,6 +54,14 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Fixed BoardPreview.svelte displaying '23 Mystery cards' instead of '24 Mystery cards'.",
       },
+      {
+        kind: "fixed",
+        text: "Fixed mobile in-game chat collapsing to a sliver beneath the board (removed competing flex-1 on the board wrapper, set min-h-[11rem] and min-h-dvh on mobile, and moved the Chat only toggle into a slim header bar so messages are never overlapped).",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed spurious 'Live update applied — game paused for 5 seconds' banners during active matches by only pausing on real rule/timer migrations (notes.length > 0) or genuine CF_VERSION_METADATA.id rollovers — never on silent schema backfills or transient version.json drift.",
+      },
     ],
     commits: [],
   },
