@@ -62,6 +62,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "added",
         text: "Completed all **22/22** Möbius Citadel Ring 1 & Ring 2 studio-generated transparent WebP brand emblems (added `buddhist_sect`, `kunlun_palace`, `murim_alliance`, `demonic_cult`, `asgard`, `vedas`, `eden`, `chronos_order`, `void_sovereign`, and `jade_palace`), removing the 10 replaced SVGs and upgrading shared slots across both Classic **Mythology** and **Xianxia** boards (`29` SVGs + `22` WebPs total).",
       },
+      {
+        kind: "fixed",
+        text: "Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` `{:else}` and `removedNotice` containers inside `App.svelte`'s `h-dvh overflow-hidden` route shell) and increased desktop **Room Chat** height from `30rem` to `34rem` to fill the lower gap beside **Lobby Roster** while keeping message scrolling capped.",
+      },
     ],
     commits: [],
   },

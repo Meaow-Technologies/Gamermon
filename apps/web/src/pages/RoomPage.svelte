@@ -600,8 +600,8 @@
 {/if}
 
 {#if removedNotice}
-  <div class="mx-auto max-w-md px-4 py-16">
-    <div class="retro-shadow space-y-4 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-6 text-center text-paper-ink">
+  <div class="flex h-full min-h-0 flex-1 items-start justify-center overflow-y-auto px-4 py-16">
+    <div class="retro-shadow w-full max-w-md space-y-4 rounded-[var(--radius-card)] border-2 border-loss bg-paper p-6 text-center text-paper-ink">
       <div class="font-mono text-[11px] font-extrabold uppercase tracking-widest text-loss">
         {removedNotice.kind === "room_closed"
           ? "Room Closed by Host"
@@ -686,7 +686,7 @@
     onSendChat={sendChatText}
   />
 {:else}
-  <div class="flex min-h-screen flex-col bg-canvas text-foreground">
+  <div class="flex h-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-canvas text-foreground">
     <Navbar />
 
     <div class="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
@@ -1041,7 +1041,7 @@
 
         <!-- ROOM CHAT + SPECTATORS -->
         <aside class="space-y-4 lg:col-span-4">
-          <div class="retro-shadow flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink lg:h-[30rem] lg:max-h-[30rem]">
+          <div class="retro-shadow flex h-80 max-h-80 flex-col overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink lg:h-[34rem] lg:max-h-[34rem]">
             <div class="shrink-0 border-b-2 border-paper-ink bg-paper px-4 py-2.5">
               <div class="font-mono text-[9.5px] font-bold uppercase tracking-widest text-paper-ink/60">Live Table</div>
               <div class="font-display text-base font-bold leading-tight">Room Chat</div>
