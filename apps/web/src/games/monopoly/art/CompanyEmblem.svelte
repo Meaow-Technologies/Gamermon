@@ -24,17 +24,27 @@
     "star_stream_bureau",
   ]);
 
-  let { space, size = 28 }: { space: BoardSpace; size?: number } = $props();
+  let {
+    space,
+    size = 28,
+    logoFileOverride = null,
+  }: {
+    space: BoardSpace;
+    size?: number;
+    logoFileOverride?: string | null;
+  } = $props();
   let imgFailed = $state(false);
 
   const logoSrc = $derived.by(() => {
     if (space.kind !== "company") return "";
+    if (logoFileOverride) return assetUrl(`/logos/${logoFileOverride}`);
     const ext = WEBP_LOGOS.has(space.id) ? "webp" : "svg";
     return assetUrl(`/logos/${space.id}.${ext}`);
   });
 
   $effect(() => {
     if (space.kind === "company") void space.id;
+    void logoFileOverride;
     imgFailed = false;
   });
 </script>

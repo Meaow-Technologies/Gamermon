@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import type { BoardEdition } from "@gamermon/shared";
   import { calculateRent, type PlayerState, type PropertyState } from "@gamermon/monopoly-engine";
   import { BOARD_SPACES, fmtCash, getGridCoords } from "./art/boardData.js";
+  import { getThemedSkin, resolveThemedSpace } from "./art/boardEditions.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import { getSeatToken } from "./art/tokens.js";
   import type { TileFx } from "./motion.svelte.js";
@@ -10,6 +12,7 @@
     players,
     properties,
     currentPlayerId,
+    edition = "modern",
     seatColorIndexById = {},
     highlightedPositions = [],
     selectedPositions = [],
@@ -24,6 +27,7 @@
     players: PlayerState[];
     properties: Record<number, PropertyState>;
     currentPlayerId: string;
+    edition?: BoardEdition;
     seatColorIndexById?: Record<string, number>;
     highlightedPositions?: number[];
     selectedPositions?: number[];
@@ -136,14 +140,20 @@
   });
 
   const tiles = $derived(
-    BOARD_SPACES.map((space) => {
+    BOARD_SPACES.map((rawSpace) => {
+      const space = resolveThemedSpace(rawSpace, edition);
+      const skin = getThemedSkin(rawSpace.position, edition);
       const coords = getGridCoords(space.position);
       const prop = space.kind === "company" ? properties[space.position] : undefined;
       const ownerIdx = prop?.ownerId ? (seatIndexById.get(prop.ownerId) ?? -1) : -1;
       const fx = tileFx[space.position];
       const isTB = coords.edge === "top" || coords.edge === "bottom";
       const bandTextDark = space.kind === "company" && space.group === "marketplaces";
-      const rotateLogo = space.kind === "company" && isTB && ROTATE_ON_TB.has(space.id);
+      const isSelfTitled = Boolean(skin?.selfTitled);
+      const rotateLogo =
+        space.kind === "company" &&
+        isTB &&
+        (skin ? isSelfTitled : ROTATE_ON_TB.has(space.id));
       let bandLabel = "";
       let bandTitle = space.name;
       if (space.kind === "company") {
@@ -172,6 +182,8 @@
         fx,
         bandTextDark,
         rotateLogo,
+        logoFileOverride: skin?.logoFile ?? null,
+        showLabel: Boolean(skin && !isSelfTitled),
         bandLabel,
         bandTitle,
         stars:
@@ -197,6 +209,7 @@
 </script>
 
 <div
+  data-edition={edition}
   class="retro-shadow relative w-full rounded-[var(--radius-card)] border-2 border-line-strong bg-[var(--board-outer)] p-1 sm:p-1.5 {shaking
     ? 'gm-board-shake'
     : ''}"
@@ -294,19 +307,30 @@
             : 'inset-0 p-[2px] sm:p-[4px]'}"
         >
           {#if tile.space.kind === "company"}
-            <div
-              class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
-              style={tile.rotateLogo ? "container-type: size;" : undefined}
-            >
-              <div
-                class="flex items-center justify-center overflow-hidden {tile.rotateLogo
-                  ? '-rotate-90 shrink-0'
-                  : 'h-full w-full'}"
-                style={tile.rotateLogo ? "width: 88cqh; height: 82cqw;" : undefined}
-              >
-                <CompanyEmblem space={tile.space} />
+            {#if tile.showLabel}
+              <div class="flex h-full w-full flex-col items-center justify-center gap-[1px] overflow-hidden p-[1px]">
+                <div class="flex h-[68%] w-full items-center justify-center overflow-hidden">
+                  <CompanyEmblem space={tile.space} logoFileOverride={tile.logoFileOverride} />
+                </div>
+                <span class="hidden w-full truncate text-center font-display text-[6px] font-black leading-none text-[var(--tile-ink)] sm:block lg:text-[7.5px]">
+                  {tile.space.name}
+                </span>
               </div>
-            </div>
+            {:else}
+              <div
+                class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
+                style={tile.rotateLogo ? "container-type: size;" : undefined}
+              >
+                <div
+                  class="flex items-center justify-center overflow-hidden {tile.rotateLogo
+                    ? '-rotate-90 shrink-0'
+                    : 'h-full w-full'}"
+                  style={tile.rotateLogo ? "width: 88cqh; height: 82cqw;" : undefined}
+                >
+                  <CompanyEmblem space={tile.space} logoFileOverride={tile.logoFileOverride} />
+                </div>
+              </div>
+            {/if}
           {:else if tile.space.kind === "tax"}
             <div class="flex max-w-full flex-col items-center justify-center overflow-hidden text-center leading-tight">
               <span class="hidden text-[7px] font-extrabold uppercase tracking-tight text-white sm:block lg:text-[9.5px]">

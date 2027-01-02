@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 106" fill="none">
+  <polygon points="64,6 104,70 24,70" fill="#7c2d12" stroke="#1e161a" stroke-width="2.5" stroke-linejoin="round"/>
+  <polygon points="64,6 82,34 46,34" fill="#d97706"/>
+  <ellipse cx="64" cy="72" rx="48" ry="8" stroke="#1e161a" stroke-width="2.4" fill="#fef3c7"/>
+  <circle cx="64" cy="72" r="12" stroke="#b45309" stroke-width="1.6" fill="none"/>
+  <text x="64" y="100" text-anchor="middle" font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="4" fill="#7c2d12">MERU</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 104" fill="none">
+  <!-- Vermilion Bird soaring flame emblem -->
+  <path d="M60 12C42 22 14 26 8 44c18-4 32 2 38 14-8 10-12 24-6 36 10-10 16-16 20-16s10 6 20 16c6-12 2-26-6-36 6-12 20-18 38-14C106 26 78 22 60 12Z" fill="#b42318"/>
+  <path d="M60 28c6 12 8 24 0 38-8-14-6-26 0-38Z" fill="#f59e0b"/>
+  <circle cx="60" cy="24" r="3" fill="#fef08a"/>
+</svg>

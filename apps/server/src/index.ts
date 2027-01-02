@@ -336,6 +336,7 @@ app.post("/api/dev/sandbox", async (c) => {
                 ? Math.min(8, Math.max(4, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length))
                 : Math.min(5, Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length)),
         mode: parsed.data.mode,
+        boardEdition: parsed.data.boardEdition,
         rerollChargesEnabled: parsed.data.rerollChargesEnabled,
         rentTaxMode: parsed.data.rentTaxMode,
         requireFullSetToBuild: parsed.data.requireFullSetToBuild,

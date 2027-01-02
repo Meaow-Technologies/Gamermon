@@ -276,6 +276,7 @@
         credentials: "same-origin",
         body: JSON.stringify({
           mode,
+          boardEdition: prefs.edition,
           bots,
           includeSelf,
           fastTimers,
@@ -353,7 +354,15 @@
         <button type="button" class="min-h-10 rounded border-2 border-line-strong bg-surface px-3 text-xs font-bold" onclick={toggleTheme}>
           UI: {prefs.theme}
         </button>
-        <button type="button" class="min-h-10 rounded border-2 border-line-strong bg-surface px-3 text-xs font-bold" onclick={() => setEdition(prefs.edition === "modern" ? "vintage" : "modern")}>
+        <button
+          type="button"
+          class="min-h-10 rounded border-2 border-line-strong bg-surface px-3 text-xs font-bold"
+          onclick={() => {
+            const order = ["modern", "vintage", "mythology", "xianxia"] as const;
+            const idx = order.indexOf(prefs.edition);
+            setEdition(order[(idx + 1) % order.length]!);
+          }}
+        >
           Edition: {prefs.edition}
         </button>
       </div>

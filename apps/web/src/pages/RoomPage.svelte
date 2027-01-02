@@ -79,6 +79,7 @@
   // Post-creation Setup modal
   let setupOpen = $state(false);
   let setupMode = $state<"classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom">("classic");
+  let setupEdition = $state<"modern" | "vintage" | "mythology" | "xianxia">("modern");
   let setupMaxPlayers = $state(4);
   let lastSetupMode = $state<typeof setupMode>("classic");
   $effect(() => {
@@ -438,6 +439,7 @@
     if (!room) return;
     lastSetupMode = room.mode;
     setupMode = room.mode;
+    setupEdition = room.boardEdition ?? "modern";
     setupMaxPlayers = room.maxPlayers;
     setupRentTax = room.rentTaxMode;
     setupReroll = room.rerollChargesEnabled;
@@ -469,6 +471,7 @@
       kind: "update_config",
       config: {
         mode: setupMode,
+        boardEdition: setupEdition,
         maxPlayers:
           setupMode === "showdown"
             ? 3
@@ -693,6 +696,11 @@
 
           <!-- Active Table Rule Chips -->
           <div class="flex flex-wrap items-center gap-2 border-t border-paper-rule bg-paper-rule/20 px-4 py-2.5 font-mono text-[10px] font-bold uppercase tracking-wider text-paper-ink/80 sm:px-5">
+            {#if room.mode !== "mobius"}
+              <span class="rounded-[var(--radius-control)] border border-paper-ink/40 bg-white px-2 py-0.5 text-paper-ink">
+                Board: {room.boardEdition ?? "modern"}
+              </span>
+            {/if}
             <span class="rounded-[var(--radius-control)] border border-paper-ink/30 bg-white/75 px-2 py-0.5">
               {room.requireFullSetToBuild ? "Full-Set Build" : "Logic 1 Build"}
             </span>
@@ -1233,6 +1241,23 @@
             ]}
           />
         </div>
+
+        {#if setupMode !== "mobius"}
+          <div class="space-y-1">
+            <span>Board Theme</span>
+            <CustomSelect
+              label="Board Theme"
+              fullWidth
+              bind:value={setupEdition}
+              options={[
+                { value: "modern", label: "Modern", sub: "Real companies · sleek editorial" },
+                { value: "vintage", label: "Vintage (90s)", sub: "Real companies · vibrant retro" },
+                { value: "mythology", label: "Mythology", sub: "Olympus, Asgard, Styx & ancient lore" },
+                { value: "xianxia", label: "Xianxia", sub: "Heavenly Court, sects & Eternal Dao" },
+              ]}
+            />
+          </div>
+        {/if}
 
         {#if setupMode !== "showdown" && setupMode !== "team2v2"}
           <div class="flex flex-wrap items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     RoomCodeSchema,
+    type BoardEdition,
     type ChatMessage,
     type CustomRulesInput,
     type RoomSummary,
@@ -8,8 +9,10 @@
   } from "@gamermon/shared";
   import CustomRulesFields from "../components/CustomRulesFields.svelte";
   import CustomSelect from "../components/CustomSelect.svelte";
+  import { BOARD_EDITION_OPTIONS } from "../games/monopoly/art/boardEditions.js";
   import { getSeatToken } from "../games/monopoly/art/tokens.js";
   import { auth, openAuthModal } from "../lib/auth.svelte.js";
+  import { prefs } from "../lib/preferences.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
 
@@ -27,6 +30,7 @@
 
   // Room creation state
   let mode = $state<"classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom">("classic");
+  let boardEdition = $state<BoardEdition>(prefs.edition);
   let isPrivate = $state(false);
   let maxPlayers = $state(4);
   let rerollChargesEnabled = $state(true);
@@ -124,7 +128,17 @@
   function formatRoomSettings(room: RoomSummary): string[] {
     const s = room.settings;
     if (!s) return [];
-    const chips: string[] = [
+    const chips: string[] = [];
+    if (room.mode !== "mobius" && s.boardEdition && s.boardEdition !== "modern") {
+      chips.push(
+        s.boardEdition === "mythology"
+          ? "Mythology"
+          : s.boardEdition === "xianxia"
+            ? "Xianxia"
+            : "Vintage",
+      );
+    }
+    chips.push(
       s.requireFullSetToBuild ? "Full Set" : "Logic 1",
       s.setCompletionBonusEnabled ? "Set +1 Lv" : "No Set Bonus",
       s.rerollChargesEnabled ? "Reroll On" : "Reroll Off",
@@ -133,7 +147,7 @@
         : s.rentTaxMode === "harsh"
           ? "Tax Harsh"
           : "Tax Soft",
-    ];
+    );
     if (s.speedDieEnabled) chips.push("Speed Die");
     if (typeof s.startingCash === "number") {
       const k = s.startingCash / 1000;
@@ -206,6 +220,7 @@
                   ? Math.min(8, Math.max(4, maxPlayers))
                   : Math.min(5, Math.max(2, maxPlayers)),
           mode,
+          boardEdition,
           rerollChargesEnabled,
           rentTaxMode,
           requireFullSetToBuild,
@@ -373,6 +388,28 @@
               {/each}
             </div>
           </div>
+
+          <!-- Host Board Theme picker (Classic 40-tile modes) -->
+          {#if mode !== "mobius"}
+            <div>
+              <div class="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Board Theme</div>
+              <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {#each BOARD_EDITION_OPTIONS as ed (ed.id)}
+                  <button
+                    type="button"
+                    class="min-h-11 rounded-[var(--radius-control)] border-2 px-2 py-1.5 text-left transition-colors {boardEdition ===
+                    ed.id
+                      ? 'border-paper-ink bg-paper-ink text-paper'
+                      : 'border-paper-rule bg-white/60 hover:border-paper-ink'}"
+                    onclick={() => (boardEdition = ed.id)}
+                  >
+                    <div class="text-xs font-bold leading-tight">{ed.shortLabel}</div>
+                    <div class="truncate text-[9.5px] opacity-75">{ed.hint}</div>
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
 
           <!-- Full Custom Rules Builder (visible when Custom mode is selected) -->
           {#if mode === "custom"}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 102" fill="none">
+  <!-- Immortal peach with emerald leaves -->
+  <path d="M55 24C34 22 16 38 18 62c2 20 18 32 37 32s35-12 37-32c2-24-16-40-37-38Z" fill="#e11d48"/>
+  <path d="M55 24c-10 8-14 34 0 70 16-2 31-14 33-32 2-22-12-38-33-38Z" fill="#fb7185" opacity="0.45"/>
+  <path d="M54 24C44 8 28 8 20 14c10 10 22 14 34 10ZM56 24c10-16 26-16 34-10-10 10-22 14-34 10Z" fill="#15803d"/>
+</svg>

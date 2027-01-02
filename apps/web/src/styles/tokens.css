@@ -4,7 +4,7 @@
  * Gamermon Design Tokens — inspired by crisp editorial board-game UI.
  * All original tokens, supporting:
  *   1) Global UI theme: data-theme="dark" | "light"
- *   2) Monopoly board edition: data-edition="modern" | "vintage" (90s vibrant retro!)
+ *   2) Monopoly board edition: data-edition="modern" | "vintage" | "mythology" | "xianxia"
  */
 
 @theme {
@@ -142,13 +142,79 @@
   --dice-speed: #ff3e9d;
 }
 
+/* Monopoly Board Edition 3 — Mythology (Aegean Marble, Terracotta & Olympian Bronze) */
+[data-edition="mythology"] {
+  --board-outer: #1d161b;
+  --board-cavity: #17121b;
+  --tile-bg: #f6efe0;
+  --tile-ink: #1e161a;
+  --tile-border: #8c7355;
+  --sector-supermarkets: #78350f;
+  --sector-apparel: #0f766e;
+  --sector-cafes: #9f1239;
+  --sector-social: #b45309;
+  --sector-airlines: #9a3412;
+  --sector-marketplaces: #ca8a04;
+  --sector-automotive: #166534;
+  --sector-technology: #1e3a8a;
+  --sector-finance: #334155;
+  --sector-industry: #57534e;
+  --sector-immortal_sects: #0f766e;
+  --sector-martial_guilds: #6b21a8;
+  --sector-pantheons: #b45309;
+  --sector-arcane_orders: #1e40af;
+  --sector-mythic_gates: #3b2f45;
+  --sector-primordial_thrones: #991b1b;
+  --sector-constellation_nebulas: #581c87;
+  --sector-absolute_sovereigns: #a16207;
+  --dice-face: #f3e6c7;
+  --dice-pip: #1e161a;
+  --dice-speed: #b45309;
+}
+
+/* Monopoly Board Edition 4 — Xianxia (Jade Celadon, Cinnabar & Imperial Ink) */
+[data-edition="xianxia"] {
+  --board-outer: #0c1d1a;
+  --board-cavity: #0e1918;
+  --tile-bg: #f2f5ed;
+  --tile-ink: #101b19;
+  --tile-border: #3d6b61;
+  --sector-supermarkets: #6d4c3d;
+  --sector-apparel: #0369a1;
+  --sector-cafes: #9d174d;
+  --sector-social: #c2410c;
+  --sector-airlines: #b42318;
+  --sector-marketplaces: #b45309;
+  --sector-automotive: #0f766e;
+  --sector-technology: #1d4ed8;
+  --sector-finance: #27403e;
+  --sector-industry: #475569;
+  --sector-immortal_sects: #0f766e;
+  --sector-martial_guilds: #6d28d9;
+  --sector-pantheons: #b45309;
+  --sector-arcane_orders: #1e40af;
+  --sector-mythic_gates: #2d423e;
+  --sector-primordial_thrones: #991b1b;
+  --sector-constellation_nebulas: #7e22ce;
+  --sector-absolute_sovereigns: #a16207;
+  --dice-face: #e6f0e3;
+  --dice-pip: #101b19;
+  --dice-speed: #b42318;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean flat editorial in Modern; bold crisp 90s offset ink shadow in Vintage */
+/* Clean flat editorial in Modern; bold crisp offset ink shadow in Vintage/Mythology/Xianxia */
 [data-edition="vintage"] .retro-shadow {
   box-shadow: 4px 4px 0 #1d1233;
+}
+[data-edition="mythology"] .retro-shadow {
+  box-shadow: 4px 4px 0 #3b2a1e;
+}
+[data-edition="xianxia"] .retro-shadow {
+  box-shadow: 4px 4px 0 #13312b;
 }
 [data-edition="modern"] .retro-shadow {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);

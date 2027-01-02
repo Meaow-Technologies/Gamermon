@@ -14,7 +14,7 @@
   import CustomSelect from "../../components/CustomSelect.svelte";
   import PlayerPreviewModal from "../../components/PlayerPreviewModal.svelte";
   import { auth } from "../../lib/auth.svelte.js";
-  import { prefs, setEdition, toggleTheme } from "../../lib/preferences.svelte.js";
+  import { prefs, setEdition, toggleTheme, type BoardEdition } from "../../lib/preferences.svelte.js";
   import { navigate } from "../../lib/router.svelte.js";
   import { fmtCash, fmtClock, getSpaceByPos } from "./art/boardData-helper.js";
   import { getGridCoords } from "./art/boardData.js";
@@ -173,6 +173,27 @@
   let chatInput = $state("");
   let feedEl = $state<HTMLDivElement | null>(null);
   let mobileFeedEl = $state<HTMLDivElement | null>(null);
+  const EDITION_ORDER: readonly BoardEdition[] = ["modern", "vintage", "mythology", "xianxia"];
+  let localEditionOverride = $state<BoardEdition | null>(null);
+  const activeEdition = $derived<BoardEdition>(
+    localEditionOverride ?? room.boardEdition ?? prefs.edition,
+  );
+  function cycleBoardEdition(): void {
+    const idx = EDITION_ORDER.indexOf(activeEdition);
+    const next = EDITION_ORDER[(idx + 1) % EDITION_ORDER.length]!;
+    localEditionOverride = next;
+    setEdition(next);
+  }
+  const activeEditionLabel = $derived(
+    activeEdition === "vintage"
+      ? "90s"
+      : activeEdition === "mythology"
+        ? "Myth"
+        : activeEdition === "xianxia"
+          ? "Xian"
+          : "Mod",
+  );
+
   let sfxEnabled = $state(true);
   let offerProps = $state<number[]>([]);
   let requestProps = $state<number[]>([]);
@@ -787,8 +808,8 @@
         <button type="button" class="min-h-9 rounded border-2 border-paper-rule bg-white text-[11px] font-bold" onclick={() => (sfxEnabled = !sfxEnabled)}>
           {sfxEnabled ? "SFX On" : "Muted"}
         </button>
-        <button type="button" class="min-h-9 rounded border-2 border-paper-rule bg-white text-[11px] font-bold" onclick={() => setEdition(prefs.edition === "modern" ? "vintage" : "modern")}>
-          {prefs.edition === "vintage" ? "90s" : "Mod"}
+        <button type="button" class="min-h-9 rounded border-2 border-paper-rule bg-white text-[11px] font-bold" onclick={cycleBoardEdition} title="Cycle board theme">
+          {activeEditionLabel}
         </button>
         <button type="button" class="min-h-9 rounded border-2 border-paper-rule bg-white text-[11px] font-bold" onclick={toggleTheme}>
           {prefs.theme === "dark" ? "Dark" : "Light"}
@@ -1293,6 +1314,7 @@
                 >
                   <DeedCard
                     space={getSpaceByPos(overlay.position, layout)}
+                    edition={activeEdition}
                     properties={gs.properties}
                     players={gs.players}
                     rules={gs.rules}
@@ -1554,6 +1576,7 @@
         players={gs.players}
         properties={gs.properties}
         currentPlayerId={projected.currentPlayerId}
+        edition={activeEdition}
         {seatColorIndexById}
         {highlightedPositions}
         selectedPositions={[...offerProps, ...requestProps]}
@@ -1776,6 +1799,7 @@
       >
         <DeedCard
           space={getSpaceByPos(overlay.position, layout)}
+          edition={activeEdition}
           properties={gs.properties}
           players={gs.players}
           rules={gs.rules}

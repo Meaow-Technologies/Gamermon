@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 106" fill="none">
+  <!-- Spirit gourd (Hulu) tied with crimson cord -->
+  <path d="M54 12c-4 0-6 4-4 8 0 6-12 10-12 22 0 8 6 12 8 16-8 4-16 14-14 26 2 12 12 16 22 16s20-4 22-16c2-12-6-22-14-26 2-4 8-8 8-16 0-12-12-16-12-22 2-4 0-8-4-8Z" fill="#9d174d" stroke="#101b19" stroke-width="2.8"/>
+  <path d="M38 56h32" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
+  <path d="M64 56c10 2 14 10 18 14" stroke="#d97706" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <circle cx="46" cy="76" r="5" fill="#fbcfe8" opacity="0.6"/>
+</svg>

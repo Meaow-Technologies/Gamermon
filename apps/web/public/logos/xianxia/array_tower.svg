@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 110" fill="none">
+  <!-- Octagonal Taoist Bagua formation array -->
+  <polygon points="36,8 74,8 102,36 102,74 74,102 36,102 8,74 8,36" stroke="#334155" stroke-width="4" fill="none"/>
+  <polygon points="42,22 68,22 88,42 88,68 68,88 42,88 22,68 22,42" stroke="#0f766e" stroke-width="2.5" fill="none"/>
+  <circle cx="55" cy="55" r="14" fill="#0f766e"/>
+  <circle cx="55" cy="55" r="6" fill="#fef3c7"/>
+</svg>

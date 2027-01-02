@@ -89,17 +89,23 @@
 
           <div class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper px-3 py-2 text-paper-ink sm:px-4">
             <div class="font-mono text-[10px] font-bold uppercase tracking-widest opacity-70">
-              {prefs.edition === "vintage" ? "90s Vibrant Edition" : "Modern Edition"}
+              {prefs.edition === "vintage"
+                ? "90s Vibrant Edition"
+                : prefs.edition === "mythology"
+                  ? "Mythology Edition"
+                  : prefs.edition === "xianxia"
+                    ? "Xianxia Edition"
+                    : "Modern Edition"}
             </div>
             <div class="font-display text-sm font-bold sm:text-base">
-              40 spaces · 23 Mystery cards
+              40 spaces · 24 Mystery cards
             </div>
           </div>
 
-          <div class="flex gap-1.5">
+          <div class="flex flex-wrap justify-center gap-1.5">
             <button
               type="button"
-              class="min-h-9 rounded-[var(--radius-control)] border-2 px-3 text-xs font-bold transition-colors {prefs.edition ===
+              class="min-h-8 rounded-[var(--radius-control)] border-2 px-2.5 text-[11px] font-bold transition-colors {prefs.edition ===
               'modern'
                 ? 'border-accent bg-accent text-accent-ink'
                 : 'border-white/30 bg-black/25 text-white hover:bg-black/40'}"
@@ -109,13 +115,33 @@
             </button>
             <button
               type="button"
-              class="min-h-9 rounded-[var(--radius-control)] border-2 px-3 text-xs font-bold transition-colors {prefs.edition ===
+              class="min-h-8 rounded-[var(--radius-control)] border-2 px-2.5 text-[11px] font-bold transition-colors {prefs.edition ===
               'vintage'
                 ? 'border-[#1d1233] bg-[#ffd60a] text-[#1d1233]'
                 : 'border-white/30 bg-black/25 text-white hover:bg-black/40'}"
               onclick={() => setEdition("vintage")}
             >
-              90s Vintage
+              Vintage
+            </button>
+            <button
+              type="button"
+              class="min-h-8 rounded-[var(--radius-control)] border-2 px-2.5 text-[11px] font-bold transition-colors {prefs.edition ===
+              'mythology'
+                ? 'border-[#3b2a1e] bg-[#d97706] text-white'
+                : 'border-white/30 bg-black/25 text-white hover:bg-black/40'}"
+              onclick={() => setEdition("mythology")}
+            >
+              Mythology
+            </button>
+            <button
+              type="button"
+              class="min-h-8 rounded-[var(--radius-control)] border-2 px-2.5 text-[11px] font-bold transition-colors {prefs.edition ===
+              'xianxia'
+                ? 'border-[#13312b] bg-[#0f766e] text-white'
+                : 'border-white/30 bg-black/25 text-white hover:bg-black/40'}"
+              onclick={() => setEdition("xianxia")}
+            >
+              Xianxia
             </button>
           </div>
         </div>

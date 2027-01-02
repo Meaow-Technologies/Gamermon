@@ -1,7 +1,9 @@
-/** Persisted UI theme (light/dark) and Monopoly board edition (modern/vintage). */
+/** Persisted UI theme (light/dark) and Monopoly board edition (modern/vintage/mythology/xianxia). */
 
 export type UiTheme = "dark" | "light";
-export type BoardEdition = "modern" | "vintage";
+export type BoardEdition = "modern" | "vintage" | "mythology" | "xianxia";
+
+const BOARD_EDITIONS: readonly BoardEdition[] = ["modern", "vintage", "mythology", "xianxia"];
 
 const THEME_KEY = "gm_theme";
 const EDITION_KEY = "gm_edition";
@@ -18,7 +20,7 @@ function readStorage<T extends string>(key: string, allowed: readonly T[], fallb
 
 export const prefs = $state({
   theme: readStorage<UiTheme>(THEME_KEY, ["dark", "light"], "dark"),
-  edition: readStorage<BoardEdition>(EDITION_KEY, ["modern", "vintage"], "modern"),
+  edition: readStorage<BoardEdition>(EDITION_KEY, BOARD_EDITIONS, "modern"),
 });
 
 export function applyPreferences(): void {

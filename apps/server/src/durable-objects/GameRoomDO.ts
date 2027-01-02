@@ -566,6 +566,7 @@ export class GameRoomDO extends DurableObject<Env> {
         colorIndex: s.colorIndex ?? idx,
       })),
       settings: {
+        boardEdition: r.boardEdition ?? "modern",
         rerollChargesEnabled: r.rerollChargesEnabled,
         rentTaxMode: r.rentTaxMode,
         requireFullSetToBuild: r.requireFullSetToBuild,
@@ -885,6 +886,7 @@ export class GameRoomDO extends DurableObject<Env> {
         isDevSandbox: Boolean(payload.isDevSandbox),
         maxPlayers,
         mode: cfg.mode,
+        boardEdition: cfg.boardEdition ?? "modern",
         rerollChargesEnabled: cfg.rerollChargesEnabled,
         rentTaxMode: cfg.rentTaxMode,
         requireFullSetToBuild: cfg.requireFullSetToBuild,
@@ -1530,6 +1532,7 @@ export class GameRoomDO extends DurableObject<Env> {
           c.setCompletionBonusEnabled !== undefined ||
           c.customRules !== undefined;
         this.room.mode = targetMode;
+        if (c.boardEdition) this.room.boardEdition = c.boardEdition;
         if (targetMode === "showdown") {
           this.room.maxPlayers = 3;
         } else if (targetMode === "team2v2") {

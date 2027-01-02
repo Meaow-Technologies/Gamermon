@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 74" fill="none">
+  <!-- Vermilion wooden bead ring + bold SHAOLIN serif -->
+  <g transform="translate(32 37)">
+    <circle r="22" stroke="#9a3412" stroke-width="2" stroke-dasharray="1 7" fill="none"/>
+    <g fill="#7c2d12">
+      <circle cy="-22" r="4"/><circle cx="15.5" cy="-15.5" r="4"/><circle cx="22" r="4"/>
+      <circle cx="15.5" cy="15.5" r="4"/><circle cy="22" r="4"/><circle cx="-15.5" cy="15.5" r="4"/>
+      <circle cx="-22" r="4"/><circle cx="-15.5" cy="-15.5" r="4"/>
+    </g>
+    <text y="7" text-anchor="middle" font-family="'Noto Serif CJK SC', serif" font-size="18" font-weight="900" fill="#7c2d12">禪</text>
+  </g>
+  <text x="64" y="42" font-family="Georgia, serif" font-size="20" font-weight="700" letter-spacing="2.2" fill="#101b19">SHAOLIN</text>
+</svg>

@@ -18,13 +18,45 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.23";
+export const APP_VERSION = "0.1.24";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.24",
+    date: "January 2, 2027",
+    title: "Mythology & Xianxia Classic Board Editions",
+    summary:
+      "Added two full 40-tile Classic board themes — Mythology and Xianxia — with dedicated color palettes, renamed sectors & landmarks, 34 new bespoke non-square SVG emblems alongside all 22 existing studio logos, and a host-selectable Board Theme setting across Create Room, Change Room Setup, and Open Rooms.",
+    kind: "patch",
+    compareFrom: "v0.1.23",
+    notes: [
+      {
+        kind: "added",
+        text: "Added Classic Mythology board edition (warm Aegean parchment & bronze palette) mapping all 28 companies to world-mythology realms and crossings (Delphi, Troy, River Styx, Bifröst, River Lethe, Mount Meru, Valkyries, Griffin, Phoenix, Ambrosia, Mead Hall, Avalon, Yggdrasil Root, Hephaestus Forge, Star Stream, Chronos Order, Atlantis, Vedas, Duat, Takamagahara, Secretive Conclave, KDC, Void Sovereign, Underworld, Asgard, Eden, Olympus, Chaos Void).",
+      },
+      {
+        kind: "added",
+        text: "Added Classic Xianxia board edition (rice-paper, jade-celadon & cinnabar palette) mapping all 28 companies to Xianxia/Murim sects and primordial thrones (Bamboo Valley, Cloud Pavilion, Spirit Market, Mount Hua, Wudang, Qingcheng, Alchemy Hall, Sword Forge, Hundred Herbs, Peach Garden, Sky Ferry, Murim Alliance, Demonic Cult, Shaolin, Buddhist Sect, Kunlun Palace, Penglai Isle, Dragon Gate, Thunder Temple, Vermilion Hall, Array Tower, Azure Dragon, Jade Palace, Heavenly Court, Emperor's Court, Star Bridge, Pangu Domain, Eternal Dao).",
+      },
+      {
+        kind: "added",
+        text: "Authored 34 new non-square bespoke SVG emblems in /logos/myth/ (15) and /logos/xianxia/ (19), visually verified on contact sheets (fixed clipped BIFRÖST, LETHE, PENGLAI ISLE, and MERU spacing).",
+      },
+      {
+        kind: "added",
+        text: "Added host-controlled boardEdition setting (Modern, Vintage, Mythology, Xianxia) synced through shared protocol, GameRoomDO, LobbyDirectoryDO, Create Room, Change Room Setup, Open Rooms badges, DeedCard, BoardPreview, /dev, and the in-game corner menu.",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed BoardPreview.svelte displaying '23 Mystery cards' instead of '24 Mystery cards'.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.23",
     date: "January 2, 2027",

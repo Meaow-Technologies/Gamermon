@@ -4,6 +4,13 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.24] — 2027-01-02
+### Mythology & Xianxia Classic Board Editions
+- **Added:** Two full 40-tile Classic board themes — **Mythology** (parchment, terracotta & Olympian bronze) and **Xianxia** (rice-paper, jade-celadon & cinnabar ink) — keeping all Classic mechanics, prices, and rents identical while theming all 28 properties, sector titles, and palettes.
+- **Added:** `34` new non-square bespoke SVG emblems in `apps/web/public/logos/myth/` (`15`) and `apps/web/public/logos/xianxia/` (`19`), visually verified (fixed `BIFRÖST`, `LETHE`, `PENGLAI ISLE`, and `MERU`). Reuses all `22` existing studio WebP/SVG mythic & Xianxia assets (`56/56` slots mapped).
+- **Added:** Host-selectable `boardEdition` (`modern` | `vintage` | `mythology` | `xianxia`) across Create Room, Change Room Setup, Open Rooms badges, `GameRoomDO`, `BoardPreview`, `MonopolyBoard`, `DeedCard`, `/dev`, and the in-game corner gear cycler.
+- **Fixed:** Updated `BoardPreview.svelte` from `23` → **`24` Mystery cards**.
+
 ## [0.1.23] — 2027-01-02
 ### Restore Walmart, Bust Logo Cache & 12 Studio-Generated Brand Logos
 - **Fixed:** Restored **Walmart** at position `#3` in Möbius Citadel (`packages/monopoly-engine/src/mobius.ts`), removing `Aldi` and `aldi.svg`.

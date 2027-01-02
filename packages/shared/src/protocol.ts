@@ -22,6 +22,7 @@ export const RoomCodeSchema = z
 
 export const GameIdSchema = z.enum(["monopoly", "mafia", "cah", "blitz"]);
 export const MonopolyModeSchema = z.enum(["classic", "speed", "showdown", "team2v2", "mobius", "custom"]);
+export const BoardEditionSchema = z.enum(["modern", "vintage", "mythology", "xianxia"]);
 export const RentTaxModeSchema = z.enum(["soft", "off", "harsh"]);
 export const BotDifficultySchema = z.enum(["easy", "normal", "hard"]);
 
@@ -56,6 +57,7 @@ export const CreateRoomSchema = z.object({
   isPrivate: z.boolean().default(false),
   maxPlayers: z.number().int().min(2).max(8).default(4),
   mode: MonopolyModeSchema.default("classic"),
+  boardEdition: BoardEditionSchema.default("modern"),
   rerollChargesEnabled: z.boolean().default(true),
   rentTaxMode: RentTaxModeSchema.default("soft"),
   requireFullSetToBuild: z.boolean().default(false),
@@ -65,6 +67,7 @@ export const CreateRoomSchema = z.object({
 
 export const DevSandboxCreateSchema = z.object({
   mode: MonopolyModeSchema.default("classic"),
+  boardEdition: BoardEditionSchema.default("modern"),
   bots: z
     .array(BotDifficultySchema)
     .max(7)
@@ -208,7 +211,10 @@ export interface RoomSummaryPlayer {
   colorIndex: number;
 }
 
+export type BoardEdition = z.infer<typeof BoardEditionSchema>;
+
 export interface RoomSummarySettings {
+  boardEdition?: BoardEdition;
   rerollChargesEnabled: boolean;
   rentTaxMode: "soft" | "off" | "harsh";
   requireFullSetToBuild: boolean;
@@ -277,6 +283,7 @@ export interface RoomState {
   isDevSandbox: boolean;
   maxPlayers: number;
   mode: "classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom";
+  boardEdition?: BoardEdition;
   rerollChargesEnabled: boolean;
   rentTaxMode: "soft" | "off" | "harsh";
   requireFullSetToBuild: boolean;

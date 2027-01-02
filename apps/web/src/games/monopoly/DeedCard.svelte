@@ -1,12 +1,15 @@
 <script lang="ts">
+  import type { BoardEdition } from "@gamermon/shared";
   import { getGroupsFor, getMaxBuildLevel, getUnmortgageCost, groupHasMortgage, ownsFullGroup } from "@gamermon/monopoly-engine";
   import type { PlayerState, PropertyState, RulesConfig } from "@gamermon/monopoly-engine";
   import { fmtCash, getSectorVar, type BoardSpace } from "./art/boardData.js";
+  import { getThemedSkin, resolveThemedGroupName, resolveThemedSpace } from "./art/boardEditions.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import { getSeatToken } from "./art/tokens.js";
 
   let {
-    space,
+    space: rawSpace,
+    edition = "modern",
     properties,
     players,
     rules,
@@ -22,6 +25,7 @@
     onClose,
   }: {
     space: BoardSpace;
+    edition?: BoardEdition;
     properties: Record<number, PropertyState>;
     players: PlayerState[];
     rules: RulesConfig;
@@ -38,6 +42,10 @@
   } = $props();
 
   const layout = $derived(rules.boardLayout ?? "classic40");
+  const space = $derived(layout === "classic40" ? resolveThemedSpace(rawSpace, edition) : rawSpace);
+  const themedSkin = $derived(
+    layout === "classic40" && rawSpace.kind === "company" ? getThemedSkin(rawSpace.position, edition) : null,
+  );
   const groups = $derived(getGroupsFor(layout));
   const property = $derived(space.kind === "company" ? properties[space.position] : undefined);
   const ownerIdx = $derived(
@@ -107,7 +115,9 @@
         ✕
       </button>
       <div class="truncate px-7 font-mono text-[9px] font-extrabold uppercase tracking-[0.13em] opacity-90">
-        {groups[space.group].name}
+        {layout === "classic40"
+          ? resolveThemedGroupName(space.group, groups[space.group].name, edition)
+          : groups[space.group].name}
       </div>
       <h3 class="mt-0.5 truncate px-5 font-display text-lg font-black uppercase tracking-tight leading-tight">
         {space.name}
@@ -117,7 +127,7 @@
     <!-- Crisp Bright White Logo Showcase -->
     <div class="flex shrink-0 flex-col items-center justify-center gap-0.5 border-b border-paper-rule bg-white px-3 py-2">
       <div class="flex h-10 w-28 items-center justify-center">
-        <CompanyEmblem {space} size={38} />
+        <CompanyEmblem {space} logoFileOverride={themedSkin?.logoFile ?? null} size={38} />
       </div>
       <div class="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold text-slate-500">
         {#if space.profile.founded > 0}
