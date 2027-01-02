@@ -1,9 +1,22 @@
 <script lang="ts">
-  import { BOARD_SPACES, type BotDifficulty, type GameMode } from "@gamermon/monopoly-engine";
+  import {
+    BOARD_SPACES,
+    CHANCE_CARDS,
+    type BotDifficulty,
+    type ChanceCardId,
+    type GameMode,
+    type SpeedDieFace,
+  } from "@gamermon/monopoly-engine";
   import CustomSelect from "../components/CustomSelect.svelte";
+  import "../games/monopoly/art/animations.css";
   import CompanyEmblem from "../games/monopoly/art/CompanyEmblem.svelte";
+  import Dice3D from "../games/monopoly/art/Dice3D.svelte";
   import DiceFace from "../games/monopoly/art/DiceFace.svelte";
+  import { playSfx } from "../games/monopoly/art/sound.js";
   import { SEAT_TOKENS } from "../games/monopoly/art/tokens.js";
+  import BankruptRevealModal from "../games/monopoly/BankruptRevealModal.svelte";
+  import CasinoRevealModal from "../games/monopoly/CasinoRevealModal.svelte";
+  import TarotRevealModal from "../games/monopoly/TarotRevealModal.svelte";
   import { prefs, setEdition, toggleTheme } from "../lib/preferences.svelte.js";
   import { navigate } from "../lib/router.svelte.js";
   import type { SimResult } from "../lib/simWorker.js";
@@ -11,7 +24,141 @@
 
   let status = $state<"checking" | "allowed" | "denied">("checking");
   let actorId = $state<string | null>(null);
-  let activeTab = $state<"sandbox" | "simulate" | "assets">("sandbox");
+  let activeTab = $state<"sandbox" | "animations" | "simulate" | "assets">("sandbox");
+
+  // Animation Lab state
+  let sfxEnabled = $state(true);
+  let casinoPicks = $state<number[]>([2, 5]);
+  let casinoRolled = $state(5);
+  let casinoBet = $state(1000);
+  let casinoPreview = $state<{
+    id: number;
+    playerName: string;
+    betAmount: number;
+    picks: number[];
+    rolled: number;
+    wonDie: boolean;
+    diePayout: number;
+    wonJackpot: boolean;
+    jackpotPayout: number;
+  } | null>(null);
+
+  const chanceCardOptions = Object.values(CHANCE_CARDS).map((c) => ({
+    value: c.id,
+    label: c.title,
+  }));
+  let selectedCardId = $state<string>("surprise_auction");
+  let tarotPreview = $state<{
+    id: number;
+    cardId: string;
+    title: string;
+    description: string;
+    drawerName: string;
+  } | null>(null);
+
+  let bankruptPreview = $state<{
+    id: number;
+    playerName: string;
+    creditorName: string | null;
+    inherited: boolean;
+    cashTransferred: number;
+    propCount: number;
+  } | null>(null);
+
+  let dicePreview = $state<{
+    id: number;
+    die1: number;
+    die2: number;
+    speedDie: SpeedDieFace | null;
+    label: string;
+    settled: boolean;
+  } | null>(null);
+  let diceTimer: ReturnType<typeof setTimeout> | null = null;
+  let animSeq = 1;
+
+  $effect(() => () => {
+    if (diceTimer) clearTimeout(diceTimer);
+  });
+
+  function toggleCasinoPick(n: number): void {
+    if (casinoPicks.includes(n)) {
+      if (casinoPicks.length > 1) casinoPicks = casinoPicks.filter((x) => x !== n);
+    } else if (casinoPicks.length < 3) {
+      casinoPicks = [...casinoPicks, n].sort((a, b) => a - b);
+    }
+  }
+
+  function triggerCasino(kind: "custom" | "win" | "loss" | "jackpot"): void {
+    const picks = kind === "loss" ? [1, 2] : kind === "win" ? [3, 6] : kind === "jackpot" ? [4] : [...casinoPicks];
+    const rolled = kind === "loss" ? 5 : kind === "win" ? 6 : kind === "jackpot" ? 4 : casinoRolled;
+    const betAmount = Math.max(100, Number(casinoBet) || 1000);
+    const wonDie = picks.includes(rolled);
+    const diePayout = wonDie ? betAmount * (6 / picks.length) : 0;
+    const wonJackpot = kind === "jackpot";
+    const jackpotPayout = wonJackpot ? 12500 : 0;
+    casinoPreview = {
+      id: animSeq++,
+      playerName: actorId ?? "Mr. Meaow46",
+      betAmount,
+      picks,
+      rolled,
+      wonDie,
+      diePayout,
+      wonJackpot,
+      jackpotPayout,
+    };
+    playSfx("casino", sfxEnabled);
+  }
+
+  function triggerTarot(cardId?: string): void {
+    const keys = Object.keys(CHANCE_CARDS) as ChanceCardId[];
+    const chosenId = (cardId && cardId in CHANCE_CARDS
+      ? cardId
+      : keys[Math.floor(Math.random() * keys.length)]!) as ChanceCardId;
+    selectedCardId = chosenId;
+    const card = CHANCE_CARDS[chosenId];
+    tarotPreview = {
+      id: animSeq++,
+      cardId: card.id,
+      title: card.title,
+      description: card.description,
+      drawerName: actorId ?? "Mr. Meaow46",
+    };
+    playSfx("mystery", sfxEnabled);
+  }
+
+  function triggerBankrupt(toCreditor: boolean): void {
+    bankruptPreview = {
+      id: animSeq++,
+      playerName: actorId ?? "Astor",
+      creditorName: toCreditor ? "Vega" : null,
+      inherited: toCreditor,
+      cashTransferred: toCreditor ? 2450 : 0,
+      propCount: toCreditor ? 4 : 3,
+    };
+    playSfx("rent", sfxEnabled);
+  }
+
+  function triggerDice(kind: "normal" | "doubles" | "speed" | "triple"): void {
+    if (diceTimer) clearTimeout(diceTimer);
+    const die1 = kind === "doubles" || kind === "triple" ? 4 : 3;
+    const die2 = kind === "doubles" || kind === "triple" ? 4 : kind === "speed" ? 5 : 6;
+    const speedDie: SpeedDieFace | null = kind === "speed" ? "bus" : kind === "triple" ? "3" : null;
+    const label =
+      kind === "triple"
+        ? "TRIPLE!"
+        : kind === "doubles"
+          ? "DOUBLES!"
+          : kind === "speed"
+            ? "Speed Die · Bus"
+            : "Standard 2d6";
+    const id = animSeq++;
+    dicePreview = { id, die1, die2, speedDie, label, settled: false };
+    playSfx("dice", sfxEnabled);
+    diceTimer = setTimeout(() => {
+      if (dicePreview?.id === id) dicePreview = { ...dicePreview, settled: true };
+    }, speedDie ? 1800 : 1700);
+  }
 
   // Sandbox launcher state
   let mode = $state<GameMode>("classic");
@@ -143,6 +290,7 @@
     <div class="flex flex-wrap gap-2">
       {#each [
         { id: "sandbox", label: "Bot Sandbox Launcher" },
+        { id: "animations", label: "Animation Lab" },
         { id: "simulate", label: "AI-vs-AI Simulator" },
         { id: "assets", label: "Asset & Theme Lab" },
       ] as t}
@@ -227,6 +375,152 @@
         >
           {launching ? "Creating sandbox…" : "Launch Private Sandbox Room →"}
         </button>
+      </section>
+    {:else if activeTab === "animations"}
+      <section class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border-2 border-line bg-surface px-4 py-3">
+          <div>
+            <h2 class="font-display text-xl font-bold">Animation & SFX Lab</h2>
+            <p class="text-xs text-muted">Trigger and inspect every live Monopoly animation directly without playing a match.</p>
+          </div>
+          <label class="flex items-center gap-2 font-mono text-xs font-bold">
+            <input type="checkbox" bind:checked={sfxEnabled} />
+            <span>SFX</span>
+          </label>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <!-- 3D Vintage Casino Slot Machine -->
+          <div class="retro-shadow space-y-3.5 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+            <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+              <h3 class="font-display text-xl font-bold">🎰 3D Casino Machine</h3>
+              <span class="rounded border border-paper-rule bg-white/70 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">Single Drum + Lever</span>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="space-y-1">
+                <span class="font-mono text-[10px] font-bold uppercase tracking-wider opacity-70">Picked (1–3)</span>
+                <div class="flex gap-1">
+                  {#each [1, 2, 3, 4, 5, 6] as n (n)}
+                    <button
+                      type="button"
+                      class="h-8 w-8 rounded border-2 font-mono text-xs font-bold {casinoPicks.includes(n) ? 'border-paper-ink bg-purple-700 text-white' : 'border-paper-rule bg-white'}"
+                      onclick={() => toggleCasinoPick(n)}
+                    >
+                      {n}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs font-bold">
+                <label class="space-y-1">
+                  <span class="font-mono text-[10px] uppercase tracking-wider opacity-70">Roll (1–6)</span>
+                  <input type="number" min="1" max="6" bind:value={casinoRolled} class="min-h-8 w-full rounded border-2 border-paper-ink bg-white px-2 font-mono text-xs" />
+                </label>
+                <label class="space-y-1">
+                  <span class="font-mono text-[10px] uppercase tracking-wider opacity-70">Bet ($)</span>
+                  <input type="number" min="100" step="100" bind:value={casinoBet} class="min-h-8 w-full rounded border-2 border-paper-ink bg-white px-2 font-mono text-xs" />
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-2 text-xs font-bold text-paper hover:opacity-90" onclick={() => triggerCasino("custom")}>
+                Spin Custom
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-2 text-xs font-bold text-white hover:opacity-90" onclick={() => triggerCasino("loss")}>
+                Test Loss
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-gain px-2 text-xs font-bold text-white hover:opacity-90" onclick={() => triggerCasino("win")}>
+                Test Win
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-2 text-xs font-bold text-paper-ink hover:opacity-90" onclick={() => triggerCasino("jackpot")}>
+                Jackpot!
+              </button>
+            </div>
+          </div>
+
+          <!-- 3D OLED Black Tarot Mystery Reveal -->
+          <div class="retro-shadow space-y-3.5 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+            <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+              <h3 class="font-display text-xl font-bold">🃏 3D Tarot Mystery Card</h3>
+              <span class="rounded border border-paper-rule bg-white/70 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">{chanceCardOptions.length} Cards</span>
+            </div>
+
+            <div class="space-y-1 text-xs font-bold">
+              <span class="font-mono text-[10px] uppercase tracking-wider opacity-70">Choose Card</span>
+              <CustomSelect label="Mystery Card" fullWidth bind:value={selectedCardId} options={chanceCardOptions} />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-3 text-xs font-bold text-paper hover:opacity-90" onclick={() => triggerTarot(selectedCardId)}>
+                Reveal Selected
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3 text-xs font-bold hover:bg-paper-rule/25" onclick={() => triggerTarot()}>
+                Random Card
+              </button>
+            </div>
+          </div>
+
+          <!-- Lloyd Frontera Bankruptcy Reveal -->
+          <div class="retro-shadow space-y-3.5 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+            <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+              <h3 class="font-display text-xl font-bold">😭 Bankruptcy Reveal</h3>
+              <span class="rounded border border-paper-rule bg-white/70 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">3-Beat WebP</span>
+            </div>
+            <p class="text-xs opacity-75">Preview both the bank bankruptcy sob and the creditor inheritance 3-beat animation.</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-loss px-3 text-xs font-bold text-white hover:opacity-90" onclick={() => triggerBankrupt(false)}>
+                To Bank (Sob)
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-3 text-xs font-bold text-paper hover:opacity-90" onclick={() => triggerBankrupt(true)}>
+                To Creditor (3-Beat)
+              </button>
+            </div>
+          </div>
+
+          <!-- 3D Thrown Dice Preview -->
+          <div class="retro-shadow space-y-3.5 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink">
+            <div class="flex items-center justify-between border-b border-paper-rule pb-2">
+              <h3 class="font-display text-xl font-bold">🎲 3D Thrown Dice</h3>
+              <span class="rounded border border-paper-rule bg-white/70 px-2 py-0.5 font-mono text-[10px] font-bold uppercase">1.7s Tumble</span>
+            </div>
+
+            <div class="flex min-h-[7rem] flex-col items-center justify-center rounded-[var(--radius-control)] border-2 border-paper-rule bg-[#0e1524] p-4">
+              {#if dicePreview}
+                {#key dicePreview.id}
+                  <div class="flex items-center gap-5">
+                    <Dice3D value={dicePreview.die1} size={52} rolling={!dicePreview.settled} variant={0} />
+                    <Dice3D value={dicePreview.die2} size={52} rolling={!dicePreview.settled} variant={1} />
+                    {#if dicePreview.speedDie}
+                      <Dice3D value={dicePreview.speedDie} speed size={52} rolling={!dicePreview.settled} variant={2} />
+                    {/if}
+                  </div>
+                  <div class="mt-3 font-mono text-[10.5px] font-bold uppercase tracking-widest {dicePreview.settled ? 'text-amber-300' : 'text-white/55'}">
+                    {dicePreview.settled ? `${dicePreview.label} · ${dicePreview.die1}+${dicePreview.die2}` : "Rolling…"}
+                  </div>
+                {/key}
+              {:else}
+                <span class="font-mono text-xs text-white/50">Click a preset below to throw 3D dice</span>
+              {/if}
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-2 text-xs font-bold text-paper hover:opacity-90" onclick={() => triggerDice("normal")}>
+                2d6
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 text-xs font-bold hover:bg-paper-rule/25" onclick={() => triggerDice("doubles")}>
+                Doubles
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 text-xs font-bold hover:bg-paper-rule/25" onclick={() => triggerDice("speed")}>
+                Speed Die
+              </button>
+              <button type="button" class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-amber-300 px-2 text-xs font-bold text-paper-ink hover:opacity-90" onclick={() => triggerDice("triple")}>
+                Triple!
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
     {:else if activeTab === "simulate"}
       <section class="retro-shadow max-w-2xl space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-6 text-paper-ink">
@@ -315,4 +609,45 @@
       </section>
     {/if}
   </div>
+
+  {#if casinoPreview}
+    {#key casinoPreview.id}
+      <CasinoRevealModal
+        playerName={casinoPreview.playerName}
+        betAmount={casinoPreview.betAmount}
+        picks={casinoPreview.picks}
+        rolled={casinoPreview.rolled}
+        wonDie={casinoPreview.wonDie}
+        diePayout={casinoPreview.diePayout}
+        wonJackpot={casinoPreview.wonJackpot}
+        jackpotPayout={casinoPreview.jackpotPayout}
+        onDismiss={() => (casinoPreview = null)}
+      />
+    {/key}
+  {/if}
+
+  {#if tarotPreview}
+    {#key tarotPreview.id}
+      <TarotRevealModal
+        cardId={tarotPreview.cardId}
+        title={tarotPreview.title}
+        description={tarotPreview.description}
+        drawerName={tarotPreview.drawerName}
+        onDismiss={() => (tarotPreview = null)}
+      />
+    {/key}
+  {/if}
+
+  {#if bankruptPreview}
+    {#key bankruptPreview.id}
+      <BankruptRevealModal
+        playerName={bankruptPreview.playerName}
+        creditorName={bankruptPreview.creditorName}
+        inherited={bankruptPreview.inherited}
+        cashTransferred={bankruptPreview.cashTransferred}
+        propCount={bankruptPreview.propCount}
+        onDismiss={() => (bankruptPreview = null)}
+      />
+    {/key}
+  {/if}
 {/if}

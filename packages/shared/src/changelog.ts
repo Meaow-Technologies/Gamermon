@@ -18,13 +18,29 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.17";
+export const APP_VERSION = "0.1.18";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.18",
+    date: "January 2, 2027",
+    title: "Animation Lab in /dev Console",
+    summary:
+      "Added an Animation & SFX Lab tab to the server-gated /dev console so developers can preview and test the 3D casino slot machine, 3D tarot mystery cards, Lloyd bankruptcy reveals, and 3D thrown dice on demand.",
+    kind: "patch",
+    compareFrom: "v0.1.17",
+    notes: [
+      {
+        kind: "added",
+        text: "Added Animation Lab tab to DevSandboxPage (/dev) with one-click previews and SFX toggle for CasinoRevealModal (custom roll/picks/bet + Loss/Win/Jackpot presets), TarotRevealModal (all cards + random), BankruptRevealModal (bank sob & 3-beat creditor inheritance), and Dice3D (2d6/Doubles/Speed/Triple).",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.17",
     date: "January 2, 2027",

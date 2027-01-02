@@ -4,6 +4,10 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.18] — 2027-01-02
+### Animation Lab in `/dev` Console
+- **Added:** Added an **Animation Lab** tab to the server-gated `/dev` console (`DevSandboxPage.svelte`) to trigger and test `CasinoRevealModal` (custom roll/picks/bet + Loss/Win/Jackpot presets), `TarotRevealModal` (all cards + random), `BankruptRevealModal` (bank sob & 3-beat creditor inheritance), and `Dice3D` (2d6/Doubles/Speed/Triple) with optional SFX.
+
 ## [0.1.17] — 2027-01-02
 ### 3D Vintage Casino Slot Machine & Rich Open Lobby Cards
 - **Added:** Built a custom GPU-composited 3D vintage brass & burgundy slot machine reveal (`CasinoRevealModal.svelte`, zero external images) with a glowing marquee, chasing bulbs, star crest, animated red-knob pull lever, lit picked-number pips, and a single spinning 3D hexagonal number drum (`1–6`) shown to everyone at the table.
