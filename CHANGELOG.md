@@ -15,7 +15,9 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 - **Changed:** Simulation-calibrated Möbius defaults (`$30k` start, `$2.5k` GO, `$3.5k` Diagonal Escape gated to active salary, `35m` salary stop, `75%` sell-back, Rent Tax `OFF` by default, Era 2 @ R6 / Era 3 @ R12) — cuts match duration ~25% with real player-to-player bankruptcies.
 - **Fixed:** Guarded Speed Die triple-check against `3d6`/`4d6` rolls, fixed `diagonal_escape` payload (`bonus` + `amount`), preserved milestone telemetry events under cap, blocked downsizing 6–8p Möbius rooms into 5p modes, and fixed `pendingM1PlayerId` invariant for `mystery_choice`/`casino`/`sealed_auction`.
 - **Fixed:** Hydrogen QA swarm fixes — `mobius64` layout in `maybeAwardSetCompletionBonus` & bot trade valuation, `cast_out_rim`/`nebula_swap` timeout deadlock & jailed-player release, `3d6`/`4d6` jail escape totals & Quad Break, `turnDurationMs` & `floorRatio` telemetry logging, seat-fair Potlatch immunity (2 full turns), `moveTimers` `Map` cancellation & `4d6` hop threshold, persistent `MobiusBoard` center cavity, `RoomPage` Change Setup rent-tax reset & mobile swatch wrapping, `warp_gate` labels, `Est. 0` hiding, Aldi/X monogram bypass (zero 404s), `tarotCards.ts` metadata, Lobby 2×3 mode grid, and `/dev` Simulator/Assets fixes.
-- Commits: `596ca69`, `bb7ee00`
+- **Fixed:** Economy-aware auction opening price now interpolates between `dynamicFloorRatio` and `100%` (instead of `AUCTION_MIN_OPENING_RATIO`), restoring a dynamic `+6.7%`–`+11.8%` spread above the reserve floor and trimming Möbius `8p` p90 tail from `165` → `110` rounds; bumped `MobiusBoard` tile hover/highlight halos to `z-[15]` above the persistent cavity edge.
+- **Chore:** Added root `bun run db:migrate` / `db:migrate:local` scripts targeting `apps/server/wrangler.jsonc`.
+- Commits: `596ca69`, `bb7ee00`, `3aaaed7`, `ec6565d`
 
 ## [0.1.20] — 2027-01-02
 ### True 3D Tarot Card Back-to-Front Flip

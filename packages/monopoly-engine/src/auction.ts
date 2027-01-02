@@ -227,13 +227,13 @@ export function computeAuctionOpeningQuote(
   //    Anchored to the property's original base-price tier (blue-chips resist fire-sales
   //    more strongly than starter lots) and continuously adjusted by live market conditions.
   const priceTier = clamp((company.price - 600) / Math.max(1, maxPrice - 600), 0, 1);
-  const intrinsicReserve = 0.24 + 0.2 * priceTier + (!groupInfo.buildable ? 0.04 : 0);
+  const intrinsicReserve = 0.22 + 0.16 * priceTier + (!groupInfo.buildable ? 0.04 : 0);
   const dynamicFloorRatio = clamp(
     intrinsicReserve +
-      0.18 * scarcityRatio +
-      0.2 * sectorHeat +
-      0.12 * liquidityNorm +
-      0.1 * devDensity -
+      0.14 * scarcityRatio +
+      0.14 * sectorHeat +
+      0.1 * liquidityNorm +
+      0.08 * devDensity -
       0.14 * rentTaxRate,
     DYNAMIC_FLOOR_ABS_MIN,
     DYNAMIC_FLOOR_ABS_MAX,
@@ -243,10 +243,10 @@ export function computeAuctionOpeningQuote(
     Math.max(AUCTION_HARD_FLOOR, roundTo50(company.price * dynamicFloorRatio)),
   );
 
-  // Opening bid scales cleanly between dynamicFloor and 100% of listed price
+  // Opening bid scales smoothly between the dynamic reserve floor and 100% of listed price
+  // (cold markets open near the floor; balanced/warm/hot markets open progressively above it).
   const rawRatio =
-    AUCTION_MIN_OPENING_RATIO +
-    (AUCTION_MAX_OPENING_RATIO - AUCTION_MIN_OPENING_RATIO) * economyIndex;
+    dynamicFloorRatio + (AUCTION_MAX_OPENING_RATIO - dynamicFloorRatio) * economyIndex;
   let openingBid = Math.max(dynamicFloor, roundTo50(company.price * rawRatio));
 
   // 6. Competitive affordability guard: can cool opening down toward dynamicFloor,

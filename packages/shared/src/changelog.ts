@@ -68,10 +68,14 @@ export const RELEASES: readonly ReleaseEntry[] = [
       },
       {
         kind: "fixed",
-        text: "Resolved all Hydrogen QA swarm findings: passed mobius64 layout into set-completion bonuses (prevented upgrading unowned tiles & unlocked 11 missing groups) and bot trade pricing; fixed cast_out_rim/nebula_swap timeout deadlocks & jailed-target release; used full 3d6/4d6 totals & Quad Break bonuses on jail escape; recorded turnDurationMs and auction floorRatio in telemetry; made Potlatch immunity seat-order fair (2 full turns for all seats); fixed moveTimers Map cancellation & 4d6 hop threshold in MonopolyMotion; kept MobiusBoard's center cavity mounted across ring switches; fixed Change Setup rent-tax reset, 8-swatch mobile wrapping, warp_gate labels, Est. 0 display, Tarot metadata, missing Aldi/X SVG 404s, Lobby 2×3 mode grid, and /dev Simulator/Assets guards.",
+        text: "Resolved all Hydrogen QA swarm findings: passed mobius64 layout into set-completion bonuses (prevented upgrading unowned tiles & unlocked 11 missing groups) and bot trade pricing; fixed cast_out_rim/nebula_swap timeout deadlocks & jailed-target release; used full 3d6/4d6 totals & Quad Break bonuses on jail escape; recorded turnDurationMs and auction floorRatio in telemetry; made Potlatch immunity seat-order fair (2 full turns for all seats); fixed moveTimers Map cancellation & 4d6 hop threshold in MonopolyMotion; kept MobiusBoard's center cavity mounted across ring switches (with z-[15] hover halos); fixed Change Setup rent-tax reset, 8-swatch mobile wrapping, warp_gate labels, Est. 0 display, Tarot metadata, missing Aldi/X SVG 404s, Lobby 2×3 mode grid, and /dev Simulator/Assets guards.",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed economy-aware auction opening curve to interpolate cleanly between the dynamic reserve floor and 100% of listed price (instead of AUCTION_MIN_OPENING_RATIO), restoring a dynamic +6.7% to +11.8% opening-above-floor spread and cutting Möbius 8p p90 tail from 165 to 110 rounds.",
       },
     ],
-    commits: ["596ca69", "bb7ee00"],
+    commits: ["596ca69", "bb7ee00", "3aaaed7", "ec6565d"],
   },
   {
     version: "0.1.20",

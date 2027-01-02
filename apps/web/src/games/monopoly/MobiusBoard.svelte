@@ -384,10 +384,10 @@
             class="group relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-[3px] border {tile.space.kind ===
               'chance' || tile.space.kind === 'tax' || tile.space.kind === 'warp_gate'
               ? 'border-white/15 bg-[#121626]'
-              : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-10 hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.isHighlighted
-              ? 'z-10 ring-2 ring-amber-400 brightness-105'
+              : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} text-[var(--tile-ink)] transition-[filter,box-shadow,opacity] hover:z-[15] hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent {tile.fxClass} {tile.isHighlighted
+              ? 'z-[15] ring-2 ring-amber-400 brightness-105'
               : tile.isSelected
-                ? 'z-10 ring-2 ring-gain'
+                ? 'z-[15] ring-2 ring-gain'
                 : ''} {tile.prop?.mortgaged ? 'opacity-65 grayscale-[40%]' : ''}"
             title={tile.bandTitle}
             onclick={() => onTileClick(tile.space.position)}
