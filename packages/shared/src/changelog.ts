@@ -18,13 +18,33 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.21";
+export const APP_VERSION = "0.1.22";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.22",
+    date: "January 2, 2027",
+    title: "Portaled Dropdowns (Fix Clipped Select Menus)",
+    summary:
+      "Portaled CustomSelect desktop popovers and mobile bottom sheets to document.body using Svelte 5 {@attach} attachments with viewport-aware flip/clamping so dropdowns are never clipped inside scrollable or transformed modals like Change Room Setup.",
+    kind: "patch",
+    compareFrom: "v0.1.21",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Fixed CustomSelect dropdown menus getting clipped inside the Change Room Setup popup (Mode, Rent Tax, and Custom Rules Builder selectors) and any other overflow/transform-constrained modal by portaling menus to document.body with dynamic fixed positioning, upward auto-flip, and viewport clamping.",
+      },
+      {
+        kind: "fixed",
+        text: "Portaled the mobile CustomSelect bottom sheet to document.body as well so it always spans the full screen instead of being trapped inside animated modal stacking contexts.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.21",
     date: "January 2, 2027",

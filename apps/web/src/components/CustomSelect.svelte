@@ -24,6 +24,46 @@
   let open = $state(false);
   let activeIndex = $state(0);
   let rootEl = $state<HTMLDivElement | null>(null);
+  let triggerEl = $state<HTMLButtonElement | null>(null);
+  let desktopMenuEl = $state<HTMLDivElement | null>(null);
+  let mobileSheetEl = $state<HTMLDivElement | null>(null);
+  let menuStyle = $state("");
+
+  function portal(node: HTMLElement): () => void {
+    if (typeof document !== "undefined") {
+      document.body.appendChild(node);
+    }
+    return () => {
+      node.remove();
+    };
+  }
+
+  function updatePosition(): void {
+    if (!triggerEl || typeof window === "undefined") return;
+    const rect = triggerEl.getBoundingClientRect();
+    const pad = 8;
+    const gap = 6;
+    const maxCap = 256;
+    const minW = 200;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    const spaceBelow = vh - rect.bottom - pad - gap;
+    const spaceAbove = rect.top - pad - gap;
+    const flipUp = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const maxH = Math.max(96, Math.min(maxCap, flipUp ? spaceAbove : spaceBelow));
+
+    const width = fullWidth ? rect.width : Math.min(vw - pad * 2, Math.max(minW, rect.width));
+    let left = align === "right" ? rect.right - width : rect.left;
+    if (left + width > vw - pad) left = vw - pad - width;
+    if (left < pad) left = pad;
+
+    const vertical = flipUp
+      ? `bottom: ${Math.max(pad, vh - rect.top + gap)}px;`
+      : `top: ${Math.max(pad, rect.bottom + gap)}px;`;
+
+    menuStyle = `${vertical} left: ${left}px; ${fullWidth ? `width: ${rect.width}px;` : `min-width: ${Math.min(minW, vw - pad * 2)}px; max-width: ${vw - pad * 2}px;`} max-height: ${maxH}px;`;
+  }
 
   const selected = $derived(options.find((o) => o.value === value) ?? options[0]);
   const selectedIndex = $derived(Math.max(0, options.findIndex((o) => o.value === value)));
@@ -34,6 +74,7 @@
       return;
     }
     activeIndex = selectedIndex;
+    updatePosition();
     open = true;
   }
 
@@ -47,6 +88,7 @@
       if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         activeIndex = selectedIndex;
+        updatePosition();
         open = true;
       }
       return;
@@ -69,19 +111,28 @@
 
   $effect(() => {
     if (!open || typeof window === "undefined") return;
+    updatePosition();
     const onPointerDown = (e: PointerEvent) => {
-      if (rootEl && !rootEl.contains(e.target as Node)) {
-        open = false;
-      }
+      const target = e.target as Node;
+      if (rootEl?.contains(target) || desktopMenuEl?.contains(target) || mobileSheetEl?.contains(target)) return;
+      open = false;
     };
     const onGlobalKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") open = false;
     };
+    const onReposition = (e: Event) => {
+      if (desktopMenuEl && e.target instanceof Node && desktopMenuEl.contains(e.target)) return;
+      updatePosition();
+    };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onGlobalKey);
+    window.addEventListener("resize", onReposition);
+    window.addEventListener("scroll", onReposition, true);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onGlobalKey);
+      window.removeEventListener("resize", onReposition);
+      window.removeEventListener("scroll", onReposition, true);
     };
   });
 
@@ -90,6 +141,7 @@
 
 <div bind:this={rootEl} class="relative {fullWidth ? 'w-full' : 'inline-block max-w-full'}">
   <button
+    bind:this={triggerEl}
     {id}
     type="button"
     aria-haspopup="listbox"
@@ -123,15 +175,14 @@
   </button>
 
   {#if open}
-    <!-- Desktop anchored retro popover -->
+    <!-- Desktop portaled popover (never clipped by modal overflow or transform stacking contexts!) -->
     <div
+      bind:this={desktopMenuEl}
+      {@attach portal}
       role="listbox"
       aria-label={ariaLabel ?? label ?? "Options"}
-      class="retro-shadow absolute z-50 mt-1.5 hidden max-h-64 min-w-[12.5rem] overflow-y-auto rounded-[var(--radius-control)] border-2 p-1 sm:block {fullWidth
-        ? 'inset-x-0'
-        : align === 'right'
-          ? 'right-0'
-          : 'left-0'} {isPaper
+      style={menuStyle}
+      class="retro-shadow fixed z-[80] hidden overflow-y-auto rounded-[var(--radius-control)] border-2 p-1 sm:block {isPaper
         ? 'border-paper-ink bg-paper text-paper-ink'
         : 'border-line-strong bg-surface text-foreground'}"
     >
@@ -169,9 +220,11 @@
       {/each}
     </div>
 
-    <!-- Mobile styled retro bottom sheet (replaces ugly native OS picker!) -->
+    <!-- Mobile styled retro bottom sheet (replaces ugly native OS picker, portaled out of modals!) -->
     <div
-      class="gm-backdrop-in fixed inset-0 z-[70] flex items-end justify-center bg-black/55 p-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden"
+      bind:this={mobileSheetEl}
+      {@attach portal}
+      class="gm-backdrop-in fixed inset-0 z-[80] flex items-end justify-center bg-black/55 p-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:hidden"
       role="presentation"
       onclick={(e) => {
         if (e.target === e.currentTarget) open = false;

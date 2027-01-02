@@ -4,6 +4,10 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.22] — 2027-01-02
+### Portaled Dropdowns (Fix Clipped Select Menus)
+- **Fixed:** Portaled `CustomSelect` desktop popovers and mobile bottom sheets to `document.body` via Svelte 5 `{@attach}` attachments with viewport-aware fixed positioning, upward auto-flip, and scroll/resize tracking so dropdowns are never clipped inside the **Change Room Setup** popup or other scrollable/animated modals.
+
 ## [0.1.21] — 2027-01-02
 ### Möbius Citadel (4–8p Spiral Mode) & Unique Tarot Backs
 - **Added:** **Möbius Citadel** (`4–8p` solo) on a 64-tile nested 3-ring spiral (`Outer Realm 32 → Mythic Ring 20 → Inner Core 12 → Diagonal Escape 63 → GO`), with 43 companies spanning modern enterprises, Xianxia/Primordial sects & pantheons, and Absolute Nebulas (up to `$9,000`).
