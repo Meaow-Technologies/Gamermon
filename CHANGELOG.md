@@ -7,7 +7,7 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 ## [0.1.21] — 2027-01-02
 ### Möbius Citadel (4–8p Spiral Mode) & Unique Tarot Backs
 - **Added:** **Möbius Citadel** (`4–8p` solo) on a 64-tile nested 3-ring spiral (`Outer Realm 32 → Mythic Ring 20 → Inner Core 12 → Diagonal Escape 63 → GO`), with 43 companies spanning modern enterprises, Xianxia/Primordial sects & pantheons, and Absolute Nebulas (up to `$9,000`).
-- **Added:** Escalating unbiased dice (`2d6 → 3d6 → 4d6`) with `Dice3D` multi-dice throw overlays, `+$3,000` Quad Break bonus, and **8** distinct mythological auction masks.
+- **Added:** Escalating unbiased dice (`2d6 → 3d6 → 4d6`) with `Dice3D` multi-dice throw overlays, `+$3,000` Quad Break bonus, and **9** distinct mythological/Primordial auction masks (`Dao Ancestor Hongjun`, `Goddess Nüwa`, `The Six Paths of Reincarnation Houtu`, `Golden Spirit Holy Mother`).
 - **Added:** 7 new Möbius Tarot cards (`Dimensional Ascent`, `Cast Out to the Rim`, `Nebula Swap`, `Scenario Breach`, `Dokkaebi Tribute`, `Cataclysm`, `Potlatch Pact`) — 32 total (`24` standard, `25` Showdown, `31` Möbius).
 - **Added:** `MobiusBoard.svelte` with PS2/PS3 zone-streaming viewport, corner 3-ring SVG radar (tap to peek + fog-of-war unlocks), desktop `Map` overview, bespoke mythic crests in `CompanyEmblem.svelte`, and **8** seat token colours.
 - **Added:** Secret D1 balance telemetry (`apps/server/migrations/0003_mobius_telemetry.sql`), stripped from all player WS views and exportable as JSON only inside the `404`-guarded `/dev` **Secret Telemetry** tab.

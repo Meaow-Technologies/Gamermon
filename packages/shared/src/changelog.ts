@@ -40,7 +40,7 @@ export const RELEASES: readonly ReleaseEntry[] = [
       },
       {
         kind: "added",
-        text: "Added escalating unbiased dice (Era I 2d6 → Era II 3d6 at Inner Core or R6 → Era III 4d6 at ≤50% alive or R12) with 3D multi-dice rendering, +$3,000 Quad Break bonus, and 8 distinct mythological auction masks.",
+        text: "Added escalating unbiased dice (Era I 2d6 → Era II 3d6 at Inner Core or R6 → Era III 4d6 at ≤50% alive or R12) with 3D multi-dice rendering, +$3,000 Quad Break bonus, and 9 distinct mythological/Primordial auction masks (adding Dao Ancestor Hongjun, Goddess Nüwa, The Six Paths of Reincarnation Houtu, and Golden Spirit Holy Mother).",
       },
       {
         kind: "added",

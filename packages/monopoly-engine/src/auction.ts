@@ -32,9 +32,10 @@ export const AUCTION_MASKS: readonly string[] = [
   "Abyssal Black Flame Dragon",
   "Secretive Plotter",
   "Queen of the Darkest Springs",
-  "Architect of the Star Stream",
-  "Sovereign of Eternal Fog",
-  "Weaver of the Crimson Thread",
+  "Dao Ancestor Hongjun",
+  "Goddess Nüwa",
+  "The Six Paths of Reincarnation Houtu",
+  "Golden Spirit Holy Mother",
 ];
 
 function clamp(value: number, min: number, max: number): number {
