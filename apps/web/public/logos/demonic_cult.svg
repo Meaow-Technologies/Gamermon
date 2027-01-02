@@ -1,23 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <defs>
-    <radialGradient id="dcBg" cx="50%" cy="55%" r="58%">
-      <stop offset="0%" stop-color="#7f1d1d"/>
-      <stop offset="100%" stop-color="#09040a"/>
-    </radialGradient>
-    <linearGradient id="dcFlame" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#991b1b"/>
-      <stop offset="50%" stop-color="#ef4444"/>
-      <stop offset="100%" stop-color="#fde047"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#dcBg)" stroke="#ef4444" stroke-width="4"/>
-  <!-- Sweeping Heavenly Demon horns & crimson flame aura -->
-  <path d="M60 14 Q78 36 86 58 Q96 44 92 32 Q108 58 92 86 Q78 104 60 104 Q42 104 28 86 Q12 58 28 32 Q24 44 34 58 Q42 36 60 14 Z" fill="url(#dcFlame)"/>
-  <path d="M60 30 Q74 48 76 74 Q68 90 60 92 Q52 90 44 74 Q46 48 60 30 Z" fill="#1c060c"/>
-  <!-- Glowing Asura vertical eye -->
-  <path d="M44 64 Q60 48 76 64 Q60 80 44 64 Z" fill="#fef2f2" stroke="#f97316" stroke-width="2.5"/>
-  <ellipse cx="60" cy="64" rx="4.5" ry="11" fill="#dc2626"/>
-  <ellipse cx="60" cy="64" rx="1.8" ry="8" fill="#09040a"/>
-  <!-- Crown spark -->
-  <polygon points="60,20 65,30 60,38 55,30" fill="#fef08a"/>
+  <!-- Stark hand-brushed crimson & black Heavenly Demon banner sigil -->
+  <path d="M18 22 C36 46 38 66 26 98 C44 82 52 68 60 108 C68 68 76 82 94 98 C82 66 84 46 102 22 C84 36 74 42 60 14 C46 42 36 36 18 22 Z" fill="#111111"/>
+  <!-- Sweeping crimson inner flame horns -->
+  <path d="M32 34 C44 50 44 64 38 82 C49 72 55 62 60 90 C65 62 71 72 82 82 C76 64 76 50 88 34 C76 46 68 48 60 28 C52 48 44 46 32 34 Z" fill="#dc2626"/>
+  <!-- White sharp slit eye -->
+  <path d="M44 57 Q60 44 76 57 Q60 70 44 57 Z" fill="#ffffff"/>
+  <path d="M60 47 L63.5 57 L60 67 L56.5 57 Z" fill="#111111"/>
 </svg>

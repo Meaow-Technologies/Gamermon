@@ -76,7 +76,11 @@ export const RELEASES: readonly ReleaseEntry[] = [
       },
       {
         kind: "added",
-        text: "Authored 24 bespoke original vector SVG emblems in /logos/ covering every Möbius Mid Ring sect/pantheon (Heavenly Court, Buddhist Sect, Kunlun Palace, River Styx, Murim Alliance, Demonic Cult, Underworld, Olympus, Asgard, Vedas, Yggdrasil Root, Eden, Chronos Order, Star Stream Bureau), every Inner Core nebula (Chaos Void, Pangu Domain, Kim Dokja's Co., Void Sovereign, Secretive Conclave, Emperor's Court, Jade Palace, Eternal Dao), plus Aldi and X — 52/52 unique SVGs with zero monogram fallbacks.",
+        text: "Authored 24 bespoke original vector SVG emblems in /logos/ covering every Möbius Mid Ring sect/pantheon (Heavenly Court, Buddhist Sect, Kunlun Palace, River Styx, Murim Alliance, Demonic Cult, Underworld, Olympus, Asgard, Vedas, Yggdrasil Root, Eden, Chronos Order, Star Stream Bureau), every Inner Core nebula (Chaos Void, Pangu Domain, Kim Dokja's Co., Void Sovereign, Secretive Conclave, Emperor's Court, Jade Palace, Eternal Dao), plus Aldi and X — redesigned with 22 distinct, non-uniform, transparent-ground craft styles (woodblock, ink-wash, chop seal, heraldic, editorial, pottery coin, horology, brutalist).",
+      },
+      {
+        kind: "changed",
+        text: "Locked MobiusBoard's inner square cavity to a constant generous size across all 3 rings (75% desktop / 70% mobile, eliminating shrinkage on Mid/Core and matching/exceeding Classic), added directional dual-layer fade/zoom ring transitions with a subtle realm whisper pill, and upgraded Ring 1/2 top/bottom tiles to spacious horizontal emblem plaques.",
       },
       {
         kind: "fixed",

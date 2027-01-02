@@ -1,25 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <defs>
-    <linearGradient id="asBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#92400e"/>
-      <stop offset="50%" stop-color="#1e293b"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
-    <linearGradient id="asGold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef08a"/>
-      <stop offset="100%" stop-color="#d97706"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#asBg)" stroke="url(#asGold)" stroke-width="4"/>
-  <!-- Bifrost rainbow arc -->
-  <path d="M16 96 Q60 12 104 96" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.55"/>
-  <path d="M22 96 Q60 22 98 96" fill="none" stroke="#f59e0b" stroke-width="2.5" opacity="0.55"/>
-  <!-- Interlocked Norse Valknut -->
-  <g fill="none" stroke="url(#asGold)" stroke-width="5.5" stroke-linejoin="round">
-    <polygon points="60,24 84,70 36,70"/>
-    <polygon points="48,38 72,84 24,84"/>
-    <polygon points="72,38 96,84 48,84"/>
+  <!-- Weathered bronze-and-iron Viking kite shield bearing carved Valknut -->
+  <path d="M20 22 L60 12 L100 22 L98 62 C96 86 78 102 60 112 C42 102 24 86 22 62 Z" fill="#334155" stroke="#92400e" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M27 28 L60 19 L93 28 L91 61 C89 81 74 94 60 103 C46 94 31 81 29 61 Z" fill="none" stroke="#d97706" stroke-width="2" opacity="0.7"/>
+  <!-- Forged Valknut interlocked triangles -->
+  <g fill="none" stroke="#f5efe0" stroke-width="5.2" stroke-linejoin="round">
+    <polygon points="60,30 82,70 38,70"/>
+    <polygon points="48,44 70,84 26,84"/>
+    <polygon points="72,44 94,84 50,84"/>
   </g>
-  <!-- Center Odin rune sparkle -->
-  <circle cx="60" cy="64" r="5" fill="#fef9c3"/>
+  <!-- Shield rivets -->
+  <circle cx="60" cy="18" r="2.2" fill="#f5efe0"/>
+  <circle cx="28" cy="30" r="2.2" fill="#f5efe0"/>
+  <circle cx="92" cy="30" r="2.2" fill="#f5efe0"/>
 </svg>

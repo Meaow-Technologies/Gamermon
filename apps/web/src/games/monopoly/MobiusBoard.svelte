@@ -130,12 +130,22 @@
     return { row: d - (local - 3 * s), col: 1, edge: "left" };
   }
 
-  // Exact track sizing per ring so the perimeter stays chunky and the inner cavity stays spacious!
+  // Exact constant inner-cavity fraction across ALL 3 rings so switching realms never
+  // shrinks or jumps the center square (desktop 75% vs old 70%/63%/52%; mobile 70% vs old 65%/60%/50%).
+  const targetCavity = $derived(isSmUp ? 0.75 : 0.7);
+  function computeEdgeWeight(ringIdx: 0 | 1 | 2, cavity: number): number {
+    const inner = MOBIUS_RINGS[ringIdx]!.sides - 1;
+    return (inner * (1 - cavity)) / (2 * cavity);
+  }
+  function computeGridTemplate(ringIdx: 0 | 1 | 2, cavity: number): string {
+    const inner = MOBIUS_RINGS[ringIdx]!.sides - 1;
+    const ew = computeEdgeWeight(ringIdx, cavity);
+    return `${ew}fr repeat(${inner}, minmax(0, 1fr)) ${ew}fr`;
+  }
+
   const gridDim = $derived(ringMeta.sides + 1);
   const innerCount = $derived(ringMeta.sides - 1);
-  const edgeWeight = $derived(
-    viewRing === 0 ? (isSmUp ? 1.48 : 1.85) : viewRing === 1 ? (isSmUp ? 1.15 : 1.32) : isSmUp ? 0.92 : 1.0,
-  );
+  const edgeWeight = $derived(computeEdgeWeight(viewRing, targetCavity));
   const trackWeights = $derived([
     edgeWeight,
     ...Array.from({ length: innerCount }, () => 1),
@@ -143,11 +153,65 @@
   ]);
   const totalTrackWeight = $derived(innerCount + edgeWeight * 2);
   // Compute inner cavity inset percentage directly from track weights so the center cavity
-  // stays mounted across ring switches (never resetting PhaseCard inputs or chat scroll!).
+  // stays mounted at the exact same size across all 3 ring switches.
   const cavityInsetPct = $derived(((edgeWeight / totalTrackWeight) * 100).toFixed(4));
-  const gridTemplate = $derived(
-    `${edgeWeight}fr repeat(${innerCount}, minmax(0, 1fr)) ${edgeWeight}fr`,
+  const gridTemplate = $derived(computeGridTemplate(viewRing, targetCavity));
+
+  // Directional dual-layer transition state (plain trackers avoid $effect loops)
+  let lastRenderedRing: 0 | 1 | 2 | null = null;
+  let whisperSeq = 0;
+  let prevViewRing = $state<0 | 1 | 2 | null>(null);
+  let ringDir = $state<"in" | "out">("in");
+  let ringTransitionSeq = $state(0);
+  let realmWhisper = $state<{
+    index: 0 | 1 | 2;
+    name: string;
+    subtitle: string;
+    accent: string;
+    id: number;
+  } | null>(null);
+
+  $effect(() => {
+    const next = viewRing;
+    if (lastRenderedRing === null) {
+      lastRenderedRing = next;
+      return;
+    }
+    if (next === lastRenderedRing) return;
+    const from = lastRenderedRing;
+    ringDir = next > from ? "in" : "out";
+    prevViewRing = from;
+    lastRenderedRing = next;
+    ringTransitionSeq += 1;
+    const meta = MOBIUS_RINGS[next]!;
+    realmWhisper = {
+      index: next,
+      name: meta.name,
+      subtitle: meta.subtitle,
+      accent: meta.accent,
+      id: ++whisperSeq,
+    };
+    const clearOut = setTimeout(() => {
+      prevViewRing = null;
+    }, 460);
+    const clearWhisper = setTimeout(() => {
+      realmWhisper = null;
+    }, 1180);
+    return () => {
+      clearTimeout(clearOut);
+      clearTimeout(clearWhisper);
+    };
+  });
+
+  const outgoingGridTemplate = $derived(
+    prevViewRing !== null ? computeGridTemplate(prevViewRing, targetCavity) : "",
   );
+  const outgoingRingTiles = $derived.by(() => {
+    if (prevViewRing === null) return [];
+    const r = prevViewRing;
+    const meta = MOBIUS_RINGS[r]!;
+    return MOBIUS_SPACES.slice(meta.startPos, meta.endPos + 1).map((sp) => buildTileData(sp, r));
+  });
 
   function trackCenterPct(track1Based: number): number {
     let acc = 0;
@@ -238,6 +302,7 @@
       fx,
       bandTextDark,
       rotateLogo,
+      isTB,
       bandLabel,
       bandTitle,
       stars:
@@ -299,17 +364,18 @@
 </script>
 
 <div
-  class="retro-shadow relative w-full rounded-[var(--radius-card)] border-2 border-line-strong bg-[var(--board-outer)] p-1 sm:p-1.5 {shaking
+  class="retro-shadow relative w-full rounded-[var(--radius-card)] border-2 bg-[var(--board-outer)] p-1 transition-[border-color,box-shadow] duration-500 sm:p-1.5 {shaking
     ? 'gm-board-shake'
     : ''}"
+  style="border-color: color-mix(in srgb, {ringMeta.accent} 48%, var(--gm-line-strong));"
 >
   <!-- Top Zone-Streaming Ring Bar + Era Indicator + Optional All-Rings Peek -->
-  <div class="mb-1 flex items-center justify-between gap-1.5 px-0.5 sm:mb-1.5">
+  <div class="mb-1 flex items-center justify-between gap-1 px-0.5">
     <div class="flex min-w-0 items-center gap-1 overflow-x-auto">
       {#each MOBIUS_RINGS as rm (rm.index)}
         <button
           type="button"
-          class="flex shrink-0 items-center gap-1 rounded-[5px] border px-2 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wide transition-all sm:text-[11px] {viewRing ===
+          class="flex shrink-0 items-center gap-1 rounded-[5px] border px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wide transition-all sm:text-[10.5px] {viewRing ===
           rm.index
             ? 'border-white/70 text-white shadow-sm'
             : rm.index + 1 > unlockedRings
@@ -341,14 +407,14 @@
       {#if peekRing !== null && peekRing !== activePlayerRing}
         <button
           type="button"
-          class="rounded-[5px] border border-amber-400/70 bg-amber-400/20 px-2 py-1 font-mono text-[9.5px] font-extrabold uppercase text-amber-200 hover:bg-amber-400/30"
+          class="rounded-[5px] border border-amber-400/70 bg-amber-400/20 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase text-amber-200 hover:bg-amber-400/30"
           onclick={() => (peekRing = null)}
         >
           Follow
         </button>
       {/if}
       <span
-        class="rounded-[5px] border border-white/20 bg-black/40 px-2 py-1 font-mono text-[10px] font-extrabold uppercase tabular-nums {diceEra === 3
+        class="rounded-[5px] border border-white/20 bg-black/40 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tabular-nums sm:text-[10px] {diceEra === 3
           ? 'border-amber-400/60 text-amber-300'
           : diceEra === 2
             ? 'border-purple-400/60 text-purple-300'
@@ -359,7 +425,7 @@
       </span>
       <button
         type="button"
-        class="hidden rounded-[5px] border border-white/20 bg-white/5 px-2 py-1 font-mono text-[9.5px] font-extrabold uppercase text-white/80 hover:bg-white/15 sm:inline-flex"
+        class="hidden rounded-[5px] border border-white/20 bg-white/5 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase text-white/80 hover:bg-white/15 sm:inline-flex"
         onclick={() => (isAllRingsPreview.open = !isAllRingsPreview.open)}
         title="Toggle 3-ring overview map"
       >
@@ -368,11 +434,66 @@
     </div>
   </div>
 
-  <!-- Active Ring Grid (PS2/PS3 zone-streaming with smooth cross-fade + zoom!) -->
+  <!-- Active Ring Grid (PS2/PS3 zone-streaming with dual-layer directional fade + zoom!) -->
   <div class="relative aspect-square w-full overflow-hidden rounded-[var(--radius-control)] bg-[var(--board-cavity)] p-[2px]">
+    <!-- Outgoing ring ghost fades/scales smoothly underneath while the incoming ring settles -->
+    {#if prevViewRing !== null}
+      {#key `out-${ringTransitionSeq}`}
+        <div
+          class="pointer-events-none absolute inset-[2px] z-0 grid gap-[2px] {ringDir === 'in'
+            ? 'gm-ring-exit-in'
+            : 'gm-ring-exit-out'}"
+          style="grid-template-columns: {outgoingGridTemplate}; grid-template-rows: {outgoingGridTemplate};"
+          aria-hidden="true"
+        >
+          {#each outgoingRingTiles as ot (ot.space.position)}
+            <div
+              style="grid-row: {ot.coords.row}; grid-column: {ot.coords.col}; {ot.ownerToken
+                ? `box-shadow: inset 0 0 0 2px ${ot.ownerToken.color}; background: color-mix(in srgb, ${ot.ownerToken.color} 11%, var(--tile-bg));`
+                : ''}"
+              class="relative flex h-full min-h-0 w-full min-w-0 items-center justify-center rounded-[3px] border {ot.space.kind ===
+                'chance' || ot.space.kind === 'tax' || ot.space.kind === 'warp_gate'
+                ? 'border-white/15 bg-[#121626]'
+                : 'border-[var(--tile-border)] bg-[var(--tile-bg)]'} opacity-95"
+            >
+              {#if ot.space.kind === "company"}
+                <div
+                  class="absolute {ot.coords.edge === 'top'
+                    ? 'inset-x-0 top-0 h-[26%]'
+                    : ot.coords.edge === 'bottom'
+                      ? 'inset-x-0 bottom-0 h-[26%]'
+                      : ot.coords.edge === 'left'
+                        ? 'inset-y-0 left-0 w-[26%]'
+                        : 'inset-y-0 right-0 w-[26%]'}"
+                  style="background-color: var(--sector-{ot.space.group});"
+                ></div>
+              {/if}
+              <div
+                class="absolute flex items-center justify-center overflow-hidden p-[3px] {ot.space.kind === 'company'
+                  ? ot.coords.edge === 'top'
+                    ? 'inset-x-0 bottom-0 top-[26%]'
+                    : ot.coords.edge === 'bottom'
+                      ? 'inset-x-0 bottom-[26%] top-0'
+                      : ot.coords.edge === 'left'
+                        ? 'inset-y-0 left-[26%] right-0'
+                        : 'inset-y-0 left-0 right-[26%]'
+                  : 'inset-0'}"
+              >
+                <CompanyEmblem space={ot.space} size={prevViewRing === 2 ? 48 : 34} />
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/key}
+    {/if}
+
     {#key viewRing}
       <div
-        class="gm-ring-stream relative grid h-full w-full gap-[2px]"
+        class="relative z-[1] grid h-full w-full gap-[2px] {ringTransitionSeq > 0
+          ? ringDir === 'in'
+            ? 'gm-ring-enter-in'
+            : 'gm-ring-enter-out'
+          : ''}"
         style="grid-template-columns: {gridTemplate}; grid-template-rows: {gridTemplate};"
       >
         {#each ringTiles as tile (tile.space.position)}
@@ -466,12 +587,36 @@
                 : 'inset-0 p-[3px] sm:p-[5px]'}"
             >
               {#if tile.space.kind === "company" && viewRing > 0}
-                <div class="flex h-[68%] w-full items-center justify-center p-[1px]">
-                  <CompanyEmblem space={tile.space} size={viewRing === 2 ? 72 : 52} />
+                <div
+                  class="flex h-full w-full items-center justify-center gap-1 overflow-hidden px-0.5 {tile.isTB
+                    ? viewRing === 2
+                      ? 'flex-row gap-1.5 sm:gap-2.5 sm:px-2'
+                      : 'flex-col sm:flex-row sm:gap-1.5 sm:px-1.5'
+                    : 'flex-col'}"
+                >
+                  <div
+                    class="flex shrink-0 items-center justify-center {tile.isTB
+                      ? viewRing === 2
+                        ? 'h-[82%] aspect-square max-w-[36%]'
+                        : 'h-[62%] w-full sm:h-[82%] sm:w-auto sm:aspect-square sm:max-w-[44%]'
+                      : viewRing === 2
+                        ? 'h-[58%] max-h-[82px] w-full'
+                        : 'h-[62%] max-h-[58px] w-full'}"
+                  >
+                    <CompanyEmblem space={tile.space} size={viewRing === 2 ? 78 : 56} />
+                  </div>
+                  <span
+                    class="line-clamp-2 font-display font-extrabold leading-[1.08] text-[var(--tile-ink)] {tile.isTB
+                      ? viewRing === 2
+                        ? 'text-left text-[8px] sm:text-[11px] lg:text-[12.5px]'
+                        : 'w-full text-center text-[6.5px] sm:w-auto sm:text-left sm:text-[8.5px] lg:text-[10px]'
+                      : viewRing === 2
+                        ? 'w-full text-center text-[7px] sm:text-[9.5px] lg:text-[10.5px]'
+                        : 'w-full text-center text-[6.5px] sm:text-[8px] lg:text-[9px]'}"
+                  >
+                    {tile.space.name}
+                  </span>
                 </div>
-                <span class="mt-0.5 line-clamp-2 w-full text-center font-display text-[6.5px] font-extrabold leading-[1.05] text-[var(--tile-ink)] sm:text-[8.5px] lg:text-[9.5px]">
-                  {tile.space.name}
-                </span>
               {:else if tile.space.kind === "company"}
                 <div
                   class="flex h-full w-full min-h-0 min-w-0 items-center justify-center overflow-hidden"
@@ -585,8 +730,32 @@
     <!-- Persistent Non-overlapping Center Cavity (stays mounted across ring switches!) -->
     <div
       class="absolute z-10 flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-control)] bg-[var(--board-cavity)]"
-      style="inset: calc({cavityInsetPct}% + 2px); background-image: radial-gradient(circle at 50% 45%, color-mix(in srgb, {ringMeta.accent} 12%, transparent), transparent 72%);"
+      style="inset: calc({cavityInsetPct}% + 2px); background-image: radial-gradient(circle at 50% 45%, color-mix(in srgb, {ringMeta.accent} 10%, transparent), transparent 72%);"
     >
+      {#if realmWhisper}
+        {#key realmWhisper.id}
+          <div
+            class="gm-realm-whisper pointer-events-none absolute inset-x-0 top-2.5 z-30 flex justify-center px-3"
+            aria-hidden="true"
+          >
+            <div
+              class="flex items-center gap-2 rounded-full border bg-[#090d18]/90 px-3 py-1 shadow-lg"
+              style="border-color: color-mix(in srgb, {realmWhisper.accent} 70%, transparent);"
+            >
+              <span
+                class="h-2 w-2 rounded-full"
+                style="background: {realmWhisper.accent}; box-shadow: 0 0 8px {realmWhisper.accent};"
+              ></span>
+              <span class="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-white sm:text-[11px]">
+                {realmWhisper.name}
+              </span>
+              <span class="hidden font-mono text-[9.5px] font-semibold text-white/60 sm:inline">
+                · {realmWhisper.subtitle}
+              </span>
+            </div>
+          </div>
+        {/key}
+      {/if}
       {#if center}
         {@render center()}
       {/if}
@@ -664,12 +833,54 @@
 </div>
 
 <style>
-  @keyframes gmRingStreamIn {
-    0% { opacity: 0.2; transform: scale(0.96); }
+  @keyframes gmRingEnterIn {
+    0% { opacity: 0; transform: scale(0.92); }
     100% { opacity: 1; transform: scale(1); }
   }
-  .gm-ring-stream {
-    animation: gmRingStreamIn 320ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: opacity, transform;
+  @keyframes gmRingEnterOut {
+    0% { opacity: 0; transform: scale(1.07); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes gmRingExitIn {
+    0% { opacity: 0.92; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.08); }
+  }
+  @keyframes gmRingExitOut {
+    0% { opacity: 0.92; transform: scale(1); }
+    100% { opacity: 0; transform: scale(0.92); }
+  }
+  @keyframes gmRealmWhisper {
+    0% { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.96); }
+    18% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    72% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    100% { opacity: 0; transform: translate3d(0, -4px, 0) scale(0.98); }
+  }
+
+  /* `backwards` (not `both`/`forwards`) ensures the transform stacking context
+     clears as soon as the glide ends so hovered/selected tiles rise to z-[15]. */
+  .gm-ring-enter-in {
+    animation: gmRingEnterIn 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .gm-ring-enter-out {
+    animation: gmRingEnterOut 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .gm-ring-exit-in {
+    animation: gmRingExitIn 450ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .gm-ring-exit-out {
+    animation: gmRingExitOut 450ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .gm-realm-whisper {
+    animation: gmRealmWhisper 1160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gm-ring-enter-in,
+    .gm-ring-enter-out,
+    .gm-ring-exit-in,
+    .gm-ring-exit-out,
+    .gm-realm-whisper {
+      animation: none;
+    }
   }
 </style>
