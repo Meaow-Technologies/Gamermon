@@ -249,18 +249,18 @@ export const TAROT_BY_CARD_ID: Record<string, TarotMeta> = {
   nebula_swap: {
     numeral: "XXVII",
     arcana: "THE MIRROR",
-    effect: "auction",
+    effect: "portal",
     accent: "#a78bfa",
     glow: "rgba(167, 139, 250, 0.6)",
     tagline: "Two souls trade places across rings",
   },
   scenario_breach: {
     numeral: "XXVIII",
-    arcana: "THE RIFT",
-    effect: "portal",
+    arcana: "THE BREACH",
+    effect: "auction",
     accent: "#2dd4bf",
     glow: "rgba(45, 212, 191, 0.6)",
-    tagline: "A hidden shortcut yawns wide open",
+    tagline: "A sealed Inner Core lot breaks open",
   },
   dokkaebi_tribute: {
     numeral: "XXIX",
@@ -284,7 +284,7 @@ export const TAROT_BY_CARD_ID: Record<string, TarotMeta> = {
     effect: "gift",
     accent: "#34d399",
     glow: "rgba(52, 211, 153, 0.6)",
-    tagline: "Offer wealth; walk untouched for a round",
+    tagline: "Offer wealth; walk untouched for 2 turns",
   },
 };
 

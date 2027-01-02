@@ -141,6 +141,19 @@ function recordMobiusTelemetry(
   const alivePlayers = getActivePlayers(state).length;
   const diceEra = state.diceEra ?? 1;
   const unlockedRings = state.unlockedRings ?? 1;
+  if (events.length === 0 && extra) {
+    state.mobiusTelemetry.push({
+      seq: state.nextEventSeq,
+      ts: nowMs,
+      round: state.round,
+      elapsedMs,
+      diceEra,
+      unlockedRings,
+      alivePlayers,
+      type: extra.type ?? "info",
+      ...extra,
+    });
+  }
   for (const ev of events) {
     if (ev.type === "info") continue;
     const d = ev.data ?? {};
@@ -863,7 +876,7 @@ function finishLandingOrRunM1(
       if (sp.kind !== "company") return false;
       const ownerId = state.properties[pos]?.ownerId;
       return ownerId !== null && ownerId !== undefined && ownerId !== player.id;
-    });
+    }, layoutOf(state));
     const sp = getSpace(nextOpponent.position, layoutOf(state));
     const ownerId = state.properties[nextOpponent.position]?.ownerId;
     if (sp.kind === "company" && ownerId && ownerId !== player.id) {
@@ -1306,13 +1319,14 @@ function resolveChanceCard(
         player.cash -= share * rivals.length;
         for (const r of rivals) r.cash += share;
         if (!state.potlatchImmunity) state.potlatchImmunity = {};
-        state.potlatchImmunity[player.id] = (state.potlatchImmunity[player.id] ?? 0) + 2;
+        const curImm = state.potlatchImmunity[player.id] ?? 0;
+        state.potlatchImmunity[player.id] = curImm === 0 ? 3 : curImm + 2;
         events.push(
           emitEvent(
             state,
             nowMs,
             "mystery_choice_resolved",
-            `${player.name} invoked Potlatch Pact — gifted $${share.toLocaleString()} each to ${rivals.map((r) => r.name).join(" & ")} for 2 rounds of rent immunity!`,
+            `${player.name} invoked Potlatch Pact — gifted $${share.toLocaleString()} each to ${rivals.map((r) => r.name).join(" & ")} for 2 turns of rent immunity!`,
             player.id,
             { cardId, amount: share * rivals.length },
           ),
@@ -1525,6 +1539,7 @@ function resolveChanceCard(
             position: picked.position,
             openingBid: quote.openingBid,
             openingRatio: quote.openingRatio,
+            floorRatio: quote.floorRatio,
             economyMood: quote.mood,
             surprise: true,
           },
@@ -1689,6 +1704,7 @@ function startAuction(
         position,
         openingBid: quote.openingBid,
         openingRatio: quote.openingRatio,
+        floorRatio: quote.floorRatio,
         minIncrement: quote.minIncrement,
         economyMood: quote.mood,
         reason,
@@ -1828,6 +1844,7 @@ function drainAuctionQueue(
           position: next.position,
           openingBid: next.openingBid,
           openingRatio: next.openingRatio,
+          floorRatio: quote.floorRatio,
           minIncrement: next.minIncrement,
           economyMood: quote.mood,
           reason: next.reason,
@@ -1975,7 +1992,7 @@ function maybeAwardSetCompletionBonus(
   const info = getGroupsFor(layoutOf(state))[group];
   if (!info.buildable || info.buildCost === null) return;
   if (state.setBonusAwardedGroups.includes(group)) return;
-  if (!ownsFullGroup(state.properties, playerId, group)) return;
+  if (!ownsFullGroup(state.properties, playerId, group, layoutOf(state))) return;
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return;
 
@@ -2179,6 +2196,10 @@ export function resolveMysteryChoice(
     if (!victim || victim.bankrupt) return fail("Selected player is no longer active.");
     const fromPos = victim.position;
     victim.position = POSITION_GO;
+    if (victim.inJail) {
+      victim.inJail = false;
+      victim.jailAttempts = 0;
+    }
     events.push(
       emitEvent(
         state,
@@ -2200,6 +2221,14 @@ export function resolveMysteryChoice(
     const rivalFrom = rival.position;
     player.position = rivalFrom;
     rival.position = myFrom;
+    if (player.inJail) {
+      player.inJail = false;
+      player.jailAttempts = 0;
+    }
+    if (rival.inJail) {
+      rival.inJail = false;
+      rival.jailAttempts = 0;
+    }
     checkMobiusRingUnlock(state, player.position, player, nowMs, events);
     checkMobiusRingUnlock(state, rival.position, rival, nowMs, events);
     events.push(
@@ -2402,7 +2431,14 @@ function applyRolledMove(
       events.push(
         emitEvent(state, nowMs, "escaped_jail", `${player.name} rolled doubles and escaped Jail!`, player.id),
       );
-      const move = advanceBy(player.position, roll.die1 + roll.die2, layoutOf(state));
+      if (roll.isQuad) {
+        player.cash += 3000;
+        events.push(
+          emitEvent(state, nowMs, "info", `QUAD BREAK! ${player.name} rolled 4-of-a-kind and earned a +$3,000 bonus!`, player.id, { bonus: 3000 }),
+        );
+      }
+      const jailSteps = roll.diceCount && roll.diceCount >= 3 ? roll.total : roll.die1 + roll.die2;
+      const move = advanceBy(player.position, jailSteps, layoutOf(state));
       moveAndResolve(state, player, move.position, move.passedGo, roll.total, nowMs, rng, events);
       return;
     }
@@ -2432,7 +2468,8 @@ function applyRolledMove(
       if (paid) {
         player.inJail = false;
         player.jailAttempts = 0;
-        const move = advanceBy(player.position, roll.die1 + roll.die2, layoutOf(state));
+        const jailSteps = roll.diceCount && roll.diceCount >= 3 ? roll.total : roll.die1 + roll.die2;
+        const move = advanceBy(player.position, jailSteps, layoutOf(state));
         moveAndResolve(state, player, move.position, move.passedGo, roll.total, nowMs, rng, events);
       }
       return;
@@ -3798,7 +3835,11 @@ function resumeAfterDebt(
     case "after_jail_mandatory_fine": {
       debtor.inJail = false;
       debtor.jailAttempts = 0;
-      const move = advanceBy(debtor.position, onResolved.dice.die1 + onResolved.dice.die2, layoutOf(state));
+      const jailSteps =
+        onResolved.dice.diceCount && onResolved.dice.diceCount >= 3
+          ? onResolved.dice.total
+          : onResolved.dice.die1 + onResolved.dice.die2;
+      const move = advanceBy(debtor.position, jailSteps, layoutOf(state));
       moveAndResolve(
         state,
         debtor,
@@ -4108,6 +4149,13 @@ function advanceToNextTurn(
     });
   }
 
+  // Decrement Potlatch Pact rent immunity fairly for the departing player (zero seat-order bias)
+  if (state.potlatchImmunity && state.potlatchImmunity[current.id] !== undefined) {
+    const left = (state.potlatchImmunity[current.id] ?? 0) - 1;
+    if (left <= 0) delete state.potlatchImmunity[current.id];
+    else state.potlatchImmunity[current.id] = left;
+  }
+
   state.extraTurnGranted = false;
   const n = state.players.length;
   let nextIdx = (state.currentPlayerIndex + 1) % n;
@@ -4119,14 +4167,6 @@ function advanceToNextTurn(
 
   if (nextIdx <= state.currentPlayerIndex) {
     state.round += 1;
-    // Tick down Potlatch Pact rent immunity rounds
-    if (state.potlatchImmunity) {
-      for (const pid of Object.keys(state.potlatchImmunity)) {
-        const left = (state.potlatchImmunity[pid] ?? 0) - 1;
-        if (left <= 0) delete state.potlatchImmunity[pid];
-        else state.potlatchImmunity[pid] = left;
-      }
-    }
     maybeEscalateDiceEra(state, nowMs, events);
   }
   state.currentPlayerIndex = nextIdx;
@@ -4435,10 +4475,13 @@ export function handleTimeout(
     }
     case "mystery_choice": {
       const mc = state.phase;
-      const res =
-        mc.cardId === "shared_cash_gift"
-          ? resolveMysteryChoice(state, current.id, { targetPlayerId: mc.eligiblePlayerIds[0] }, nowMs, rng)
-          : resolveMysteryChoice(state, current.id, { position: mc.eligiblePositions[0] }, nowMs, rng);
+      const isPlayerTarget =
+        mc.cardId === "shared_cash_gift" ||
+        mc.cardId === "cast_out_rim" ||
+        mc.cardId === "nebula_swap";
+      const res = isPlayerTarget
+        ? resolveMysteryChoice(state, current.id, { targetPlayerId: mc.eligiblePlayerIds[0] }, nowMs, rng)
+        : resolveMysteryChoice(state, current.id, { position: mc.eligiblePositions[0] }, nowMs, rng);
       events.push(...res.events);
       break;
     }

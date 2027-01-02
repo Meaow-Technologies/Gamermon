@@ -120,8 +120,10 @@
         <CompanyEmblem {space} size={38} />
       </div>
       <div class="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold text-slate-500">
-        <span>Est. {space.profile.founded}</span>
-        <span>·</span>
+        {#if space.profile.founded > 0}
+          <span>Est. {space.profile.founded}</span>
+          <span>·</span>
+        {/if}
         <span>{space.profile.sector}</span>
       </div>
     </div>
@@ -292,7 +294,13 @@
         {:else if space.kind === "jail"}
           Just visiting — or locked up! Owners in Jail collect $0 rent.
         {:else if space.kind === "warp_gate"}
-          Diagonal Escape Seam! Stepping onto this Inner Core rift warps you straight back to GO (+{fmtCash(rules.diagonalEscapeBonus ?? 3500)} while GO salary is active)!
+          {#if space.targetRing === 0}
+            Diagonal Escape Seam! Passing from the Inner Core across #63 back to GO awards +{fmtCash(rules.diagonalEscapeBonus ?? 3500)} while GO salary is active.
+          {:else if space.targetRing === 1}
+            Threshold to the Mythic Ring (tiles 32–51): Xianxia sects, pantheons, and World Gates lie ahead.
+          {:else}
+            Threshold to the Inner Core (tiles 52–62): Absolute Nebulas &amp; Primordial Thrones await.
+          {/if}
         {:else}
           Go straight to Jail without collecting GO salary.
         {/if}

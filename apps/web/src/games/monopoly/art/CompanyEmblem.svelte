@@ -7,11 +7,11 @@
   import { COMPANY_MONOGRAMS } from "./boardData.js";
 
   let { space, size = 28 }: { space: BoardSpace; size?: number } = $props();
+  const MISSING_LOGO_IDS = new Set(["aldi", "x"]);
   let imgFailed = $state(false);
 
   $effect(() => {
-    if (space.kind === "company") void space.id;
-    imgFailed = false;
+    imgFailed = space.kind === "company" && MISSING_LOGO_IDS.has(space.id);
   });
 </script>
 

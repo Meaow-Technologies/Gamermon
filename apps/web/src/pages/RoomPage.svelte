@@ -85,9 +85,10 @@
     if (setupMode !== lastSetupMode) {
       if (setupMode === "mobius") {
         if (setupMaxPlayers < 4) setupMaxPlayers = 6;
-        setupRentTax = "off";
-      } else if (lastSetupMode === "mobius" && setupMaxPlayers > 5) {
-        setupMaxPlayers = 5;
+        if (setupRentTax === "soft") setupRentTax = "off";
+      } else if (lastSetupMode === "mobius") {
+        if (setupMaxPlayers > 5) setupMaxPlayers = 5;
+        if (setupRentTax === "off") setupRentTax = "soft";
       }
       lastSetupMode = setupMode;
     }
@@ -435,6 +436,7 @@
 
   function openSetupModal(): void {
     if (!room) return;
+    lastSetupMode = room.mode;
     setupMode = room.mode;
     setupMaxPlayers = room.maxPlayers;
     setupRentTax = room.rentTaxMode;
@@ -842,7 +844,7 @@
             {#if mySeat && !isSpectator}
               <div class="flex flex-wrap items-center justify-center gap-3 border-t border-paper-rule px-4 py-3">
                 <span class="font-mono text-[10.5px] font-bold uppercase tracking-wider text-paper-ink/65">Your colour:</span>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-center gap-2">
                   {#each colorSwatches as { tok, isMine, taken } (tok.index)}
                     <button
                       type="button"

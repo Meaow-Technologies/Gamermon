@@ -2,6 +2,7 @@
   import {
     BOARD_SPACES,
     CHANCE_CARDS,
+    MOBIUS_SPACES,
     type BotDifficulty,
     type ChanceCardId,
     type GameMode,
@@ -76,6 +77,7 @@
   }
 
   async function deleteTelemetry(id: string): Promise<void> {
+    telemetryError = null;
     try {
       const res = await fetch(`/api/dev/telemetry/${encodeURIComponent(id)}`, {
         method: "DELETE",
@@ -83,9 +85,11 @@
       });
       if (res.ok) {
         telemetryItems = telemetryItems.filter((x) => x.id !== id);
+      } else {
+        telemetryError = "Could not delete telemetry record.";
       }
     } catch {
-      // Ignore
+      telemetryError = "Network error while deleting telemetry.";
     }
   }
 
@@ -312,10 +316,12 @@
         ? ["hard", "normal", "easy"]
         : mode === "team2v2"
           ? ["hard", "normal", "normal", "easy"]
-          : mode === "mobius" && bots.length < 4
-            ? ["hard", "normal", "normal", "easy", "normal", "hard"]
+          : mode === "mobius"
+            ? bots.length >= 4
+              ? [...bots.slice(0, 8)]
+              : ["hard", "normal", "normal", "easy", "normal", "hard"]
             : bots.length >= 2
-              ? [...bots]
+              ? [...bots.slice(0, 5)]
               : ["hard", "normal"];
     worker.postMessage({
       mode,
@@ -765,6 +771,17 @@
               <CompanyEmblem {space} size={36} />
               <div class="text-xs font-bold leading-tight">{space.name}</div>
               <div class="font-mono text-[10px] opacity-60">#{space.position}</div>
+            </div>
+          {/each}
+        </div>
+
+        <h3 class="pt-2 font-display text-lg font-bold">Möbius Citadel Ring 1 &amp; 2 Crests (32–63)</h3>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          {#each MOBIUS_SPACES.slice(32) as space (space.position)}
+            <div class="flex flex-col items-center gap-1.5 rounded-[var(--radius-control)] border-2 border-line bg-[var(--tile-bg)] p-3 text-center text-[var(--tile-ink)]">
+              <CompanyEmblem {space} size={36} />
+              <div class="text-xs font-bold leading-tight">{space.name}</div>
+              <div class="font-mono text-[10px] opacity-60">R{space.ring ?? 1} · #{space.position}</div>
             </div>
           {/each}
         </div>

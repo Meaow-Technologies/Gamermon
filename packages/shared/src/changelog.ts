@@ -66,8 +66,12 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Fixed Speed Die triple-check hijacking 3d6/4d6 rolls, gated Diagonal Escape payouts to active GO salary, preserved telemetry milestone events (ring unlocks, era switches, bankruptcies) under cap, prevented switching 6–8p Möbius lobbies down into 5p modes, and aligned Speed Die M1 invariant checks with interactive Mystery/Casino/Sealed Auction phases.",
       },
+      {
+        kind: "fixed",
+        text: "Resolved all Hydrogen QA swarm findings: passed mobius64 layout into set-completion bonuses (prevented upgrading unowned tiles & unlocked 11 missing groups) and bot trade pricing; fixed cast_out_rim/nebula_swap timeout deadlocks & jailed-target release; used full 3d6/4d6 totals & Quad Break bonuses on jail escape; recorded turnDurationMs and auction floorRatio in telemetry; made Potlatch immunity seat-order fair (2 full turns for all seats); fixed moveTimers Map cancellation & 4d6 hop threshold in MonopolyMotion; kept MobiusBoard's center cavity mounted across ring switches; fixed Change Setup rent-tax reset, 8-swatch mobile wrapping, warp_gate labels, Est. 0 display, Tarot metadata, missing Aldi/X SVG 404s, Lobby 2×3 mode grid, and /dev Simulator/Assets guards.",
+      },
     ],
-    commits: ["596ca69"],
+    commits: ["596ca69", "bb7ee00"],
   },
   {
     version: "0.1.20",

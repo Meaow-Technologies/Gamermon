@@ -137,7 +137,7 @@ export class MonopolyMotion {
   /** Allows tapping the overlay during a long throw/hop to reveal immediately if desired. */
   skipReveal(): void {
     this.clearThrowTimers();
-    for (const pid of Object.keys(this.moveTimers)) {
+    for (const pid of [...this.moveTimers.keys()]) {
       this.cancelMoveTimer(pid);
     }
     this.visualPositions = { ...this.visualPositions, ...this.lastKnownPositions };
@@ -195,7 +195,7 @@ export class MonopolyMotion {
       // Flush any still-running prior sequence so deferred FX/reveals aren't dropped and tokens don't strand.
       if (this.revealPending || this.deferredFns.length > 0) {
         this.clearThrowTimers();
-        for (const pid of Object.keys(this.moveTimers)) {
+        for (const pid of [...this.moveTimers.keys()]) {
           this.cancelMoveTimer(pid);
         }
         this.visualPositions = { ...this.visualPositions, ...this.lastKnownPositions };
@@ -492,10 +492,13 @@ export class MonopolyMotion {
             } else if (cardId === "self_level_up" || cardId === "opponent_level_up") {
               const pos = Number(d.position);
               if (!Number.isNaN(pos)) this.triggerTileFx(pos, "bonus", "#22c55e");
-            } else if (cardId === "self_demolition" || cardId === "opponent_demolition") {
+            } else if (cardId === "self_demolition" || cardId === "opponent_demolition" || cardId === "cataclysm") {
               const pos = Number(d.position);
               if (!Number.isNaN(pos)) this.triggerTileFx(pos, "demolish", "#ef4444");
               this.triggerShake(reduced);
+            } else if (cardId === "dokkaebi_tribute") {
+              const amount = Number(d.amount ?? 0);
+              if (pid && amount > 0) this.pushCashFloat(pid, `+${fmtCash(amount)}`, "gain");
             }
           });
           break;
@@ -606,8 +609,9 @@ export class MonopolyMotion {
     const size = getBoardSizeFor(this.layout);
     const fwd = (to - from + size) % size;
     const bwd = (from - to + size) % size;
+    const warpThreshold = this.layout === "mobius64" ? 26 : 15;
 
-    if (fwd > 18 && bwd > 6) {
+    if (fwd > warpThreshold && bwd > 6) {
       this.moveStepMs = { ...this.moveStepMs, [playerId]: 560 };
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       this.triggerHop(playerId, true);

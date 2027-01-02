@@ -141,6 +141,9 @@
     edgeWeight,
   ]);
   const totalTrackWeight = $derived(innerCount + edgeWeight * 2);
+  // Compute inner cavity inset percentage directly from track weights so the center cavity
+  // stays mounted across ring switches (never resetting PhaseCard inputs or chat scroll!).
+  const cavityInsetPct = $derived(((edgeWeight / totalTrackWeight) * 100).toFixed(4));
   const gridTemplate = $derived(
     `${edgeWeight}fr repeat(${innerCount}, minmax(0, 1fr)) ${edgeWeight}fr`,
   );
@@ -563,78 +566,85 @@
           {/each}
         </div>
 
-        <!-- Non-overlapping Center Cavity -->
+        <!-- Spacer cell keeps the grid track geometry intact while the persistent cavity renders above -->
         <div
-          class="relative flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-control)] bg-[var(--board-cavity)]"
-          style="grid-row: 2 / {gridDim}; grid-column: 2 / {gridDim}; background-image: radial-gradient(circle at 50% 45%, color-mix(in srgb, {ringMeta.accent} 12%, transparent), transparent 72%);"
-        >
-          {#if center}
-            {@render center()}
-          {/if}
-
-          <!-- Compact Corner 3-Ring SVG Radar (tap any ring to peek!) -->
-          <div class="pointer-events-auto absolute bottom-1.5 right-1.5 z-20 hidden rounded-[8px] border border-white/20 bg-black/75 p-1 shadow-lg backdrop-blur-sm sm:block">
-            <svg viewBox="0 0 84 84" class="h-[68px] w-[68px] lg:h-[78px] lg:w-[78px]" aria-label="3-ring Möbius radar">
-              <!-- Diagonal Escape Seam -->
-              <line x1="8" y1="8" x2="76" y2="76" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-opacity="0.55" />
-
-              <!-- Ring 0 (Outer) -->
-              <rect
-                x="8" y="8" width="68" height="68" rx="4"
-                fill="none"
-                stroke={viewRing === 0 ? "#10b981" : "rgba(16,185,129,0.5)"}
-                stroke-width={viewRing === 0 ? "3" : "1.8"}
-                class="cursor-pointer"
-                role="button"
-                tabindex="0"
-                onclick={() => (peekRing = 0)}
-                onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 0; }}
-              />
-              <!-- Ring 1 (Mid) -->
-              <rect
-                x="19" y="19" width="46" height="46" rx="4"
-                fill="none"
-                stroke={unlockedRings >= 2 ? (viewRing === 1 ? "#a855f7" : "rgba(168,85,247,0.55)") : "rgba(148,163,184,0.3)"}
-                stroke-width={viewRing === 1 ? "3" : "1.8"}
-                stroke-dasharray={unlockedRings >= 2 ? undefined : "3 3"}
-                class="cursor-pointer"
-                role="button"
-                tabindex="0"
-                onclick={() => (peekRing = 1)}
-                onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 1; }}
-              />
-              <!-- Ring 2 (Inner Core) -->
-              <rect
-                x="30" y="30" width="24" height="24" rx="4"
-                fill={viewRing === 2 ? "rgba(245,158,11,0.16)" : "none"}
-                stroke={unlockedRings >= 3 ? (viewRing === 2 ? "#f59e0b" : "rgba(245,158,11,0.6)") : "rgba(148,163,184,0.28)"}
-                stroke-width={viewRing === 2 ? "3" : "1.8"}
-                stroke-dasharray={unlockedRings >= 3 ? undefined : "3 3"}
-                class="cursor-pointer"
-                role="button"
-                tabindex="0"
-                onclick={() => (peekRing = 2)}
-                onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 2; }}
-              />
-
-              <!-- Live Player Dots across ALL 3 rings -->
-              {#each radarDots as dot (dot.id)}
-                <circle
-                  cx={dot.x}
-                  cy={dot.y}
-                  r={dot.active ? 4.1 : 3.0}
-                  fill={dot.color}
-                  stroke="#ffffff"
-                  stroke-width={dot.active ? 1.5 : 0.9}
-                >
-                  <title>{dot.name}</title>
-                </circle>
-              {/each}
-            </svg>
-          </div>
-        </div>
+          class="pointer-events-none rounded-[var(--radius-control)]"
+          style="grid-row: 2 / {gridDim}; grid-column: 2 / {gridDim};"
+          aria-hidden="true"
+        ></div>
       </div>
     {/key}
+
+    <!-- Persistent Non-overlapping Center Cavity (stays mounted across ring switches!) -->
+    <div
+      class="absolute z-10 flex min-h-0 flex-col overflow-hidden rounded-[var(--radius-control)] bg-[var(--board-cavity)]"
+      style="inset: calc({cavityInsetPct}% + 2px); background-image: radial-gradient(circle at 50% 45%, color-mix(in srgb, {ringMeta.accent} 12%, transparent), transparent 72%);"
+    >
+      {#if center}
+        {@render center()}
+      {/if}
+
+      <!-- Compact Corner 3-Ring SVG Radar (tap any ring to peek!) -->
+      <div class="pointer-events-auto absolute bottom-1.5 right-1.5 z-20 hidden rounded-[8px] border border-white/20 bg-black/75 p-1 shadow-lg backdrop-blur-sm sm:block">
+        <svg viewBox="0 0 84 84" class="h-[68px] w-[68px] lg:h-[78px] lg:w-[78px]" aria-label="3-ring Möbius radar">
+          <!-- Diagonal Escape Seam -->
+          <line x1="8" y1="8" x2="76" y2="76" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="2.5 2.5" stroke-opacity="0.55" />
+
+          <!-- Ring 0 (Outer) -->
+          <rect
+            x="8" y="8" width="68" height="68" rx="4"
+            fill="none"
+            stroke={viewRing === 0 ? "#10b981" : "rgba(16,185,129,0.5)"}
+            stroke-width={viewRing === 0 ? "3" : "1.8"}
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            onclick={() => (peekRing = 0)}
+            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 0; }}
+          />
+          <!-- Ring 1 (Mid) -->
+          <rect
+            x="19" y="19" width="46" height="46" rx="4"
+            fill="none"
+            stroke={unlockedRings >= 2 ? (viewRing === 1 ? "#a855f7" : "rgba(168,85,247,0.55)") : "rgba(148,163,184,0.3)"}
+            stroke-width={viewRing === 1 ? "3" : "1.8"}
+            stroke-dasharray={unlockedRings >= 2 ? undefined : "3 3"}
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            onclick={() => (peekRing = 1)}
+            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 1; }}
+          />
+          <!-- Ring 2 (Inner Core) -->
+          <rect
+            x="30" y="30" width="24" height="24" rx="4"
+            fill={viewRing === 2 ? "rgba(245,158,11,0.16)" : "none"}
+            stroke={unlockedRings >= 3 ? (viewRing === 2 ? "#f59e0b" : "rgba(245,158,11,0.6)") : "rgba(148,163,184,0.28)"}
+            stroke-width={viewRing === 2 ? "3" : "1.8"}
+            stroke-dasharray={unlockedRings >= 3 ? undefined : "3 3"}
+            class="cursor-pointer"
+            role="button"
+            tabindex="0"
+            onclick={() => (peekRing = 2)}
+            onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") peekRing = 2; }}
+          />
+
+          <!-- Live Player Dots across ALL 3 rings -->
+          {#each radarDots as dot (dot.id)}
+            <circle
+              cx={dot.x}
+              cy={dot.y}
+              r={dot.active ? 4.1 : 3.0}
+              fill={dot.color}
+              stroke="#ffffff"
+              stroke-width={dot.active ? 1.5 : 0.9}
+            >
+              <title>{dot.name}</title>
+            </circle>
+          {/each}
+        </svg>
+      </div>
+    </div>
 
     <!-- Optional Desktop 3-Ring Overview Overlay (toggled by Map button) -->
     {#if isAllRingsPreview.open}

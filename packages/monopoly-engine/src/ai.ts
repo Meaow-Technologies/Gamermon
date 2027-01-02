@@ -254,8 +254,9 @@ export function runBotStep(
     const givesOppMonopoly = botTrade.request.properties.some((p) =>
       completesGroup(state, botTrade.fromPlayerId, p),
     );
-    const offerValue = calculateTradeSideValue(botTrade.offer, state.properties);
-    const requestValue = calculateTradeSideValue(botTrade.request, state.properties);
+    const layout = state.rules.boardLayout ?? "classic40";
+    const offerValue = calculateTradeSideValue(botTrade.offer, state.properties, layout);
+    const requestValue = calculateTradeSideValue(botTrade.request, state.properties, layout);
     const teammateGift = areTeammates(state, bot.id, botTrade.fromPlayerId);
     const fairOrBetter = offerValue >= requestValue * (difficulty === "easy" ? 0.85 : 1.0);
     if (teammateGift || (completesBot && !givesOppMonopoly) || (!givesOppMonopoly && fairOrBetter)) {

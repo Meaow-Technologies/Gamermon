@@ -167,7 +167,11 @@
               : sp.kind === "go_to_jail"
                 ? "Sent straight to Jail!"
                 : sp.kind === "warp_gate"
-                  ? `Diagonal Escape → GO (+${fmtCash(gs.rules.diagonalEscapeBonus ?? 4000)})!`
+                  ? sp.targetRing === 0
+                    ? `Diagonal Escape → GO (+${fmtCash(gs.rules.diagonalEscapeBonus ?? 3500)} while salary active)!`
+                    : sp.targetRing === 1
+                      ? "Gate to Mythic Ring (tiles 32–51)"
+                      : "Gate to Inner Core (tiles 52–62)"
                   : sp.kind === "go"
                     ? "Land on GO"
                     : "Just visiting";

@@ -76,9 +76,10 @@
     if (mode !== lastLobbyMode) {
       if (mode === "mobius") {
         if (maxPlayers < 4) maxPlayers = 6;
-        rentTaxMode = "off";
-      } else if (lastLobbyMode === "mobius" && maxPlayers > 5) {
-        maxPlayers = 5;
+        if (rentTaxMode === "soft") rentTaxMode = "off";
+      } else if (lastLobbyMode === "mobius") {
+        if (maxPlayers > 5) maxPlayers = 5;
+        if (rentTaxMode === "off") rentTaxMode = "soft";
       }
       lastLobbyMode = mode;
     }
@@ -356,7 +357,7 @@
           <!-- Mode pills -->
           <div>
             <div class="mb-2 font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Mode</div>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {#each MODES as m}
                 <button
                   type="button"
