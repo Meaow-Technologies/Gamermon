@@ -1,4 +1,4 @@
-import { COMPANY_SPACES, getCompany, PROPERTY_GROUPS } from "./board.js";
+import { getCompaniesFor, getCompany, getGroupsFor, getMaxCompanyPriceFor } from "./board.js";
 import { getActiveElapsedMinutes, getRentTaxRate, isSalaryActive } from "./economy.js";
 import { areTeammates, getPlayer } from "./helpers.js";
 import { defaultRng, randomIntUnbiased, type Rng } from "./rng.js";
@@ -32,6 +32,9 @@ export const AUCTION_MASKS: readonly string[] = [
   "Abyssal Black Flame Dragon",
   "Secretive Plotter",
   "Queen of the Darkest Springs",
+  "Architect of the Star Stream",
+  "Sovereign of Eternal Fog",
+  "Weaver of the Crimson Thread",
 ];
 
 function clamp(value: number, min: number, max: number): number {
@@ -149,9 +152,11 @@ export function computeAuctionOpeningQuote(
   reason: AuctionState["reason"],
   nowMs: number,
 ): AuctionQuote {
-  const company = getCompany(position);
-  const groupInfo = PROPERTY_GROUPS[company.group];
-  const totalCompanies = COMPANY_SPACES.length;
+  const layout = state.rules.boardLayout ?? "classic40";
+  const company = getCompany(position, layout);
+  const groupInfo = getGroupsFor(layout)[company.group];
+  const totalCompanies = getCompaniesFor(layout).length;
+  const maxPrice = getMaxCompanyPriceFor(layout);
 
   // 1. Eligible bidder liquidity (median protects fair prices from a single whale)
   const eligibleCashAsc = eligibleIds
@@ -221,7 +226,7 @@ export function computeAuctionOpeningQuote(
   // 5. Intelligent max-decrease floor (no flat hardcoded percentage!).
   //    Anchored to the property's original base-price tier (blue-chips resist fire-sales
   //    more strongly than starter lots) and continuously adjusted by live market conditions.
-  const priceTier = clamp((company.price - 600) / (4000 - 600), 0, 1);
+  const priceTier = clamp((company.price - 600) / Math.max(1, maxPrice - 600), 0, 1);
   const intrinsicReserve = 0.24 + 0.2 * priceTier + (!groupInfo.buildable ? 0.04 : 0);
   const dynamicFloorRatio = clamp(
     intrinsicReserve +

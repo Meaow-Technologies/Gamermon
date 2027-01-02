@@ -24,7 +24,7 @@
   import { ManagedSocket } from "../lib/wsClient.svelte.js";
 
   interface ProjectedView {
-    state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard">;
+    state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard" | "mobiusTelemetry">;
     currentPlayerId: string;
     salaryActive: boolean;
     elapsedActiveMs: number;
@@ -78,8 +78,20 @@
 
   // Post-creation Setup modal
   let setupOpen = $state(false);
-  let setupMode = $state<"classic" | "speed" | "showdown" | "team2v2" | "custom">("classic");
+  let setupMode = $state<"classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom">("classic");
   let setupMaxPlayers = $state(4);
+  let lastSetupMode = $state<typeof setupMode>("classic");
+  $effect(() => {
+    if (setupMode !== lastSetupMode) {
+      if (setupMode === "mobius") {
+        if (setupMaxPlayers < 4) setupMaxPlayers = 6;
+        setupRentTax = "off";
+      } else if (lastSetupMode === "mobius" && setupMaxPlayers > 5) {
+        setupMaxPlayers = 5;
+      }
+      lastSetupMode = setupMode;
+    }
+  });
   let setupRentTax = $state<"soft" | "off" | "harsh">("soft");
   let setupReroll = $state(true);
   let setupSetBonus = $state(true);
@@ -226,7 +238,7 @@
   let socket: ManagedSocket<ServerRoomMessage> | null = null;
   const isHost = $derived(Boolean(room && viewerId && room.hostId === viewerId));
   const mySeat = $derived(room?.seats.find((s) => s.id === viewerId) ?? null);
-  const myColorIndex = $derived(mySeat?.colorIndex ?? (room ? Math.max(0, room.seats.findIndex((s) => s.id === viewerId)) % 5 : 0));
+  const myColorIndex = $derived(mySeat?.colorIndex ?? (room ? Math.max(0, room.seats.findIndex((s) => s.id === viewerId)) % 8 : 0));
 
   const seatRows = $derived(
     room ? room.seats.map((seat, idx) => ({ seat, tok: seatTokenFor(seat, idx) })) : [],
@@ -455,7 +467,14 @@
       kind: "update_config",
       config: {
         mode: setupMode,
-        maxPlayers: setupMode === "showdown" ? 3 : setupMode === "team2v2" ? 4 : setupMaxPlayers,
+        maxPlayers:
+          setupMode === "showdown"
+            ? 3
+            : setupMode === "team2v2"
+              ? 4
+              : setupMode === "mobius"
+                ? Math.min(8, Math.max(4, setupMaxPlayers))
+                : Math.min(5, Math.max(2, setupMaxPlayers)),
         rentTaxMode: setupRentTax,
         rerollChargesEnabled: setupReroll,
         setCompletionBonusEnabled: setupSetBonus,
@@ -1207,16 +1226,17 @@
               { value: "speed", label: "Speed", sub: "2–5p · 45s + Speed Die" },
               { value: "showdown", label: "Showdown (3p)", sub: "Pre-dealt fast match" },
               { value: "team2v2", label: "Teams 2v2 (4p)", sub: "Alternating team play" },
+              { value: "mobius", label: "Möbius Citadel (4–8p)", sub: "3-ring spiral · escalating dice" },
               { value: "custom", label: "Custom", sub: "Your custom rules" },
             ]}
           />
         </div>
 
         {#if setupMode !== "showdown" && setupMode !== "team2v2"}
-          <div class="flex items-center justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span>Max Seats</span>
-            <div class="flex gap-1.5">
-              {#each [2, 3, 4, 5] as n}
+            <div class="flex flex-wrap gap-1.5">
+              {#each setupMode === "mobius" ? [4, 5, 6, 7, 8] : [2, 3, 4, 5] as n}
                 <button
                   type="button"
                   disabled={n < room.seats.length}

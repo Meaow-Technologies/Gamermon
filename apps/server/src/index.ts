@@ -332,7 +332,9 @@ app.post("/api/dev/sandbox", async (c) => {
             ? 3
             : parsed.data.mode === "team2v2"
               ? 4
-              : Math.min(5, Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length)),
+              : parsed.data.mode === "mobius"
+                ? Math.min(8, Math.max(4, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length))
+                : Math.min(5, Math.max(2, (parsed.data.includeSelf ? 1 : 0) + parsed.data.bots.length)),
         mode: parsed.data.mode,
         rerollChargesEnabled: parsed.data.rerollChargesEnabled,
         rentTaxMode: parsed.data.rentTaxMode,
@@ -343,6 +345,115 @@ app.post("/api/dev/sandbox", async (c) => {
   });
   if (!initRes.ok) return c.json({ error: "Failed to create sandbox room." }, 500);
   return c.json({ code, joinUrl: `/games/monopoly/play/${code}` }, 201);
+});
+
+// Secret Möbius Citadel telemetry inspection & export — strictly return 404 when unauthorized!
+app.get("/api/dev/telemetry", async (c) => {
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!dev.ok) return c.notFound();
+  try {
+    const rows = await c.env.DB.prepare(
+      `SELECT id, room_code, is_sandbox, player_count, rounds, duration_ms, winner_name, summary_json, rules_json, created_at_ms
+       FROM mobius_telemetry
+       ORDER BY created_at_ms DESC
+       LIMIT 100`,
+    ).all<{
+      id: string;
+      room_code: string;
+      is_sandbox: number;
+      player_count: number;
+      rounds: number;
+      duration_ms: number;
+      winner_name: string | null;
+      summary_json: string;
+      rules_json: string;
+      created_at_ms: number;
+    }>();
+    const items = (rows.results ?? []).map((r) => ({
+      id: r.id,
+      roomCode: r.room_code,
+      isSandbox: Boolean(r.is_sandbox),
+      playerCount: Number(r.player_count),
+      rounds: Number(r.rounds),
+      durationMs: Number(r.duration_ms),
+      winnerName: r.winner_name,
+      summary: JSON.parse(r.summary_json || "{}"),
+      rules: JSON.parse(r.rules_json || "{}"),
+      createdAtMs: Number(r.created_at_ms),
+    }));
+    return c.json({ items });
+  } catch {
+    return c.json({ items: [], migrationRequired: true });
+  }
+});
+
+app.get("/api/dev/telemetry/:id/export", async (c) => {
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!dev.ok) return c.notFound();
+  const id = c.req.param("id").trim();
+  if (!id || id.length > 100) return c.notFound();
+  try {
+    const row = await c.env.DB.prepare(
+      `SELECT id, room_code, is_sandbox, player_count, rounds, duration_ms, winner_name, summary_json, rules_json, events_json, created_at_ms
+       FROM mobius_telemetry WHERE id = ?1`,
+    )
+      .bind(id)
+      .first<{
+        id: string;
+        room_code: string;
+        is_sandbox: number;
+        player_count: number;
+        rounds: number;
+        duration_ms: number;
+        winner_name: string | null;
+        summary_json: string;
+        rules_json: string;
+        events_json: string;
+        created_at_ms: number;
+      }>();
+    if (!row) return c.notFound();
+    const payload = {
+      id: row.id,
+      roomCode: row.room_code,
+      isSandbox: Boolean(row.is_sandbox),
+      playerCount: Number(row.player_count),
+      rounds: Number(row.rounds),
+      durationMs: Number(row.duration_ms),
+      winnerName: row.winner_name,
+      createdAtMs: Number(row.created_at_ms),
+      summary: JSON.parse(row.summary_json || "{}"),
+      rules: JSON.parse(row.rules_json || "{}"),
+      events: JSON.parse(row.events_json || "[]"),
+    };
+    const safeName = row.id.replace(/[^a-zA-Z0-9_-]/g, "_");
+    return new Response(JSON.stringify(payload, null, 2), {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "content-disposition": `attachment; filename="mobius-telemetry-${safeName}.json"`,
+        "cache-control": "no-store",
+      },
+    });
+  } catch {
+    return c.json({ error: "Telemetry table unavailable." }, 500);
+  }
+});
+
+app.delete("/api/dev/telemetry/:id", async (c) => {
+  if (!isSameOriginMutation(c.req.raw, c.env)) {
+    return c.json({ error: "Cross-origin request rejected." }, 403);
+  }
+  const dev = await isDevAuthorized(c.req.raw, c.env);
+  if (!dev.ok) return c.notFound();
+  const id = c.req.param("id").trim();
+  if (!id || id.length > 100) return c.notFound();
+  try {
+    const res = await c.env.DB.prepare(`DELETE FROM mobius_telemetry WHERE id = ?1`).bind(id).run();
+    if (!res.meta?.changes) return c.notFound();
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: "Telemetry table unavailable." }, 500);
+  }
 });
 
 app.all("/api/dev/*", (c) => c.notFound());

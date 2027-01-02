@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import {
     CHANCE_CARDS,
+    getBoardSizeFor,
     getRentTaxRate,
     type GameEvent,
     type GameState,
@@ -22,6 +23,7 @@
   import { getSeatToken } from "./art/tokens.js";
   import DeedCard from "./DeedCard.svelte";
   import ManagePanel from "./ManagePanel.svelte";
+  import MobiusBoard from "./MobiusBoard.svelte";
   import MonopolyBoard from "./MonopolyBoard.svelte";
   import { MonopolyMotion } from "./motion.svelte.js";
   import PhaseCard from "./PhaseCard.svelte";
@@ -34,7 +36,7 @@
   import WinReportModal from "./WinReportModal.svelte";
 
   interface ProjectedView {
-    state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard">;
+    state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard" | "mobiusTelemetry">;
     currentPlayerId: string;
     salaryActive: boolean;
     elapsedActiveMs: number;
@@ -90,6 +92,8 @@
   } = $props();
 
   const gs = $derived(projected.state);
+  const layout = $derived(gs.rules.boardLayout ?? "classic40");
+  const isMobius = $derived(layout === "mobius64");
   const isHost = $derived(room.hostId === viewerId);
   const isMyTurn = $derived(!isSpectator && gs.phase.kind !== "game_over" && projected.currentPlayerId === viewerId);
   const me = $derived(gs.players.find((p) => p.id === viewerId));
@@ -238,7 +242,8 @@
   $effect(() => {
     const evs = events;
     const pls = gs.players;
-    untrack(() => motion.ingest(evs, pls, seatColorFor));
+    const lay = layout;
+    untrack(() => motion.ingest(evs, pls, seatColorFor, lay));
   });
 
   // Live sound cues (seed on first non-empty snapshot so reconnecting never replays stale audio)
@@ -549,6 +554,7 @@
   // Position a clicked property's DeedCard right next to its own tile inside the cavity!
   const deedAnchorClass = $derived.by(() => {
     if (overlay.kind !== "deed") return "";
+    if (isMobius) return "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2";
     const c = getGridCoords(overlay.position);
     if (c.edge === "left") {
       const vert = c.row <= 4 ? "top-1.5" : c.row >= 8 ? "bottom-1.5" : "top-1/2 -translate-y-1/2";
@@ -579,7 +585,7 @@
       return gs.phase.eligiblePositions;
     }
     if (gs.phase.kind === "speed_triple_choice" && gs.phase.playerId === viewerId) {
-      return Array.from({ length: 40 }, (_, i) => i);
+      return Array.from({ length: getBoardSizeFor(layout) }, (_, i) => i);
     }
     return [];
   });
@@ -1061,23 +1067,9 @@
     </div>
   </aside>
 
-  <!-- CENTER: GIANT 11×11 Board + Non-overlapping Center Stage + 3D Thrown Dice -->
+  <!-- CENTER: GIANT Board (Classic 11×11 or Zone-Streaming Möbius Citadel) + Non-overlapping Center Stage + 3D Thrown Dice -->
   <section class="w-full flex-1 lg:max-w-[min(calc(100dvh-1rem),56rem)] xl:max-w-[min(calc(100dvh-1rem),62rem)]">
-    <MonopolyBoard
-      players={gs.players}
-      properties={gs.properties}
-      currentPlayerId={projected.currentPlayerId}
-      {seatColorIndexById}
-      {highlightedPositions}
-      selectedPositions={[...offerProps, ...requestProps]}
-      visualPositions={motion.visualPositions}
-      moveStepMs={motion.moveStepMs}
-      hopTicks={motion.hopTicks}
-      tileFx={motion.tileFx}
-      shaking={motion.boardShaking}
-      onTileClick={handleTileClick}
-    >
-      {#snippet center()}
+    {#snippet boardCenter()}
         <!-- TRUE 3D THROWN DICE OVERLAY (covers center while rolling; tap to skip!) -->
         {#if motion.activeThrow}
           {#key motion.activeThrow.id}
@@ -1088,19 +1080,30 @@
               title="Tap to skip animation"
             >
               <div class="relative z-20 mb-2 rounded border border-white/25 bg-black/75 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-widest text-white sm:text-xs">
-                {motion.activeThrow.rollerName} rolling…
+                {motion.activeThrow.rollerName} rolling{motion.activeThrow.roll.diceCount && motion.activeThrow.roll.diceCount >= 3 ? ` ${motion.activeThrow.roll.diceCount}d6` : ""}…
               </div>
-              <div class="relative z-10 flex items-center justify-center gap-5 py-3 sm:gap-8">
-                <Dice3D value={motion.activeThrow.roll.die1} size={54} rolling={true} variant={0} />
-                <Dice3D value={motion.activeThrow.roll.die2} size={54} rolling={true} variant={1} />
+              <div class="relative z-10 flex flex-wrap items-center justify-center gap-4 py-3 sm:gap-6">
+                <Dice3D value={motion.activeThrow.roll.die1} size={motion.activeThrow.roll.extraDice?.length ? 46 : 54} rolling={true} variant={0} />
+                <Dice3D value={motion.activeThrow.roll.die2} size={motion.activeThrow.roll.extraDice?.length ? 46 : 54} rolling={true} variant={1} />
+                {#if motion.activeThrow.roll.extraDice?.length}
+                  {#each motion.activeThrow.roll.extraDice as extraDie, eIdx (`throw-ex-${eIdx}`)}
+                    <Dice3D value={extraDie} size={46} rolling={true} variant={eIdx + 2} />
+                  {/each}
+                {/if}
                 {#if motion.activeThrow.roll.speedDie}
                   <Dice3D value={motion.activeThrow.roll.speedDie} speed size={54} rolling={true} variant={2} />
                 {/if}
               </div>
               <div class="relative z-20 mt-2 h-6 font-mono text-sm font-black tracking-wider text-amber-300">
                 {#if motion.activeThrow.settled}
-                  {motion.activeThrow.roll.die1} + {motion.activeThrow.roll.die2} = {motion.activeThrow.roll.total}
-                  {motion.activeThrow.roll.isTriple ? " · TRIPLE!" : motion.activeThrow.roll.isDoubles ? " · DOUBLES!" : ""}
+                  {motion.activeThrow.roll.die1} + {motion.activeThrow.roll.die2}{motion.activeThrow.roll.extraDice?.length ? ` + ${motion.activeThrow.roll.extraDice.join(" + ")}` : ""} = {motion.activeThrow.roll.total}
+                  {motion.activeThrow.roll.isQuad
+                    ? " · QUAD BREAK!"
+                    : motion.activeThrow.roll.isTriple
+                      ? " · TRIPLE!"
+                      : motion.activeThrow.roll.isDoubles
+                        ? " · DOUBLES!"
+                        : ""}
                 {/if}
               </div>
             </button>
@@ -1281,7 +1284,7 @@
                   class="gm-card-enter pointer-events-auto absolute z-30 flex max-h-[calc(100%-0.75rem)] w-[17.25rem] max-w-[calc(100%-0.75rem)] {deedAnchorClass}"
                 >
                   <DeedCard
-                    space={getSpaceByPos(overlay.position)}
+                    space={getSpaceByPos(overlay.position, layout)}
                     properties={gs.properties}
                     players={gs.players}
                     rules={gs.rules}
@@ -1306,6 +1309,7 @@
                     <PropertiesPanel
                       {viewerId}
                       properties={gs.properties}
+                      {layout}
                       onInspect={(pos) => (overlay = { kind: "deed", position: pos })}
                       onClose={closeOverlay}
                     />
@@ -1402,7 +1406,7 @@
                         <button type="button" class="min-h-8 rounded border border-paper-ink bg-gain px-2.5 font-bold text-white" onclick={() => onSandboxAction({ cmd: "set_cash", playerId: projected.currentPlayerId, cash: Number(sbCash) })}>Set Cash</button>
                       </div>
                       <div class="flex gap-1.5">
-                        <input type="number" min="0" max="39" bind:value={sbTile} class="min-h-8 w-16 rounded border border-paper-ink bg-white px-2 font-mono text-xs" />
+                        <input type="number" min="0" max={isMobius ? 63 : 39} bind:value={sbTile} class="min-h-8 w-16 rounded border border-paper-ink bg-white px-2 font-mono text-xs" />
                         <button type="button" class="min-h-8 flex-1 rounded border border-paper-ink bg-accent px-2.5 font-bold text-accent-ink" onclick={() => onSandboxAction({ cmd: "teleport", playerId: projected.currentPlayerId, position: Number(sbTile) })}>Teleport Current</button>
                       </div>
                       <div class="grid grid-cols-2 gap-1.5">
@@ -1461,11 +1465,16 @@
           {:else if shouldShowPhaseCard}
             <div class="flex max-h-full w-full flex-col items-center justify-center gap-1.5">
               {#if gs.lastRoll && (gs.phase.kind === "pre_roll" || gs.phase.kind === "post_roll" || gs.phase.kind === "jail_turn") && !motion.activeThrow}
-                <div class="flex items-center justify-center gap-2">
-                  <Dice3D value={gs.lastRoll.die1} size={26} rolling={false} variant={0} />
-                  <Dice3D value={gs.lastRoll.die2} size={26} rolling={false} variant={1} />
+                <div class="flex items-center justify-center gap-1.5">
+                  <Dice3D value={gs.lastRoll.die1} size={24} rolling={false} variant={0} />
+                  <Dice3D value={gs.lastRoll.die2} size={24} rolling={false} variant={1} />
+                  {#if gs.lastRoll.extraDice?.length}
+                    {#each gs.lastRoll.extraDice as extraDie, eIdx (`m-ex-${eIdx}`)}
+                      <Dice3D value={extraDie} size={24} rolling={false} variant={eIdx + 2} />
+                    {/each}
+                  {/if}
                   {#if gs.lastRoll.speedDie}
-                    <Dice3D value={gs.lastRoll.speedDie} speed size={26} rolling={false} variant={2} />
+                    <Dice3D value={gs.lastRoll.speedDie} speed size={24} rolling={false} variant={2} />
                   {/if}
                 </div>
               {/if}
@@ -1492,11 +1501,16 @@
           {:else}
             <div class="flex flex-col items-center justify-center gap-2">
               {#if gs.lastRoll && !motion.activeThrow}
-                <div class="flex items-center justify-center gap-2">
-                  <Dice3D value={gs.lastRoll.die1} size={28} rolling={false} variant={0} />
-                  <Dice3D value={gs.lastRoll.die2} size={28} rolling={false} variant={1} />
+                <div class="flex items-center justify-center gap-1.5">
+                  <Dice3D value={gs.lastRoll.die1} size={26} rolling={false} variant={0} />
+                  <Dice3D value={gs.lastRoll.die2} size={26} rolling={false} variant={1} />
+                  {#if gs.lastRoll.extraDice?.length}
+                    {#each gs.lastRoll.extraDice as extraDie, eIdx (`mw-ex-${eIdx}`)}
+                      <Dice3D value={extraDie} size={26} rolling={false} variant={eIdx + 2} />
+                    {/each}
+                  {/if}
                   {#if gs.lastRoll.speedDie}
-                    <Dice3D value={gs.lastRoll.speedDie} speed size={28} rolling={false} variant={2} />
+                    <Dice3D value={gs.lastRoll.speedDie} speed size={26} rolling={false} variant={2} />
                   {/if}
                 </div>
               {/if}
@@ -1506,8 +1520,43 @@
             </div>
           {/if}
         </div>
-      {/snippet}
-    </MonopolyBoard>
+    {/snippet}
+
+    {#if isMobius}
+      <MobiusBoard
+        players={gs.players}
+        properties={gs.properties}
+        currentPlayerId={projected.currentPlayerId}
+        unlockedRings={gs.unlockedRings ?? 1}
+        diceEra={gs.diceEra ?? 1}
+        {seatColorIndexById}
+        {highlightedPositions}
+        selectedPositions={[...offerProps, ...requestProps]}
+        visualPositions={motion.visualPositions}
+        moveStepMs={motion.moveStepMs}
+        hopTicks={motion.hopTicks}
+        tileFx={motion.tileFx}
+        shaking={motion.boardShaking}
+        onTileClick={handleTileClick}
+        center={boardCenter}
+      />
+    {:else}
+      <MonopolyBoard
+        players={gs.players}
+        properties={gs.properties}
+        currentPlayerId={projected.currentPlayerId}
+        {seatColorIndexById}
+        {highlightedPositions}
+        selectedPositions={[...offerProps, ...requestProps]}
+        visualPositions={motion.visualPositions}
+        moveStepMs={motion.moveStepMs}
+        hopTicks={motion.hopTicks}
+        tileFx={motion.tileFx}
+        shaking={motion.boardShaking}
+        onTileClick={handleTileClick}
+        center={boardCenter}
+      />
+    {/if}
   </section>
 
   <!-- MOBILE FULL-HEIGHT UNIFIED CHAT + GAME EVENTS FEED (fills 100% of remaining height!) -->
@@ -1703,7 +1752,7 @@
         class="gm-card-enter pointer-events-auto flex max-h-[calc(100dvh-14.5rem)] w-full max-w-[17.5rem] justify-center"
       >
         <DeedCard
-          space={getSpaceByPos(overlay.position)}
+          space={getSpaceByPos(overlay.position, layout)}
           properties={gs.properties}
           players={gs.players}
           rules={gs.rules}
@@ -1802,6 +1851,7 @@
           <PropertiesPanel
             {viewerId}
             properties={gs.properties}
+            {layout}
             onInspect={(pos) => (overlay = { kind: "deed", position: pos })}
             onClose={closeOverlay}
           />
@@ -2375,6 +2425,7 @@
     {viewerId}
     {seatColorIndexById}
     {isHost}
+    {layout}
     {matchReport}
     onRematch={() => onLobbyAction({ kind: "rematch" })}
     onClose={() => (winDismissed = true)}

@@ -21,7 +21,7 @@ export const RoomCodeSchema = z
   .regex(/^[A-Z0-9]{6}$/, "Room code must be 6 letters or numbers.");
 
 export const GameIdSchema = z.enum(["monopoly", "mafia", "cah", "blitz"]);
-export const MonopolyModeSchema = z.enum(["classic", "speed", "showdown", "team2v2", "custom"]);
+export const MonopolyModeSchema = z.enum(["classic", "speed", "showdown", "team2v2", "mobius", "custom"]);
 export const RentTaxModeSchema = z.enum(["soft", "off", "harsh"]);
 export const BotDifficultySchema = z.enum(["easy", "normal", "hard"]);
 
@@ -54,7 +54,7 @@ export type CustomRulesInput = z.infer<typeof CustomRulesInputSchema>;
 export const CreateRoomSchema = z.object({
   gameId: GameIdSchema.default("monopoly"),
   isPrivate: z.boolean().default(false),
-  maxPlayers: z.number().int().min(2).max(5).default(4),
+  maxPlayers: z.number().int().min(2).max(8).default(4),
   mode: MonopolyModeSchema.default("classic"),
   rerollChargesEnabled: z.boolean().default(true),
   rentTaxMode: RentTaxModeSchema.default("soft"),
@@ -67,7 +67,7 @@ export const DevSandboxCreateSchema = z.object({
   mode: MonopolyModeSchema.default("classic"),
   bots: z
     .array(BotDifficultySchema)
-    .max(5)
+    .max(7)
     .default(["normal", "hard"]),
   includeSelf: z.boolean().default(true),
   fastTimers: z.boolean().default(false),
@@ -79,7 +79,7 @@ export const DevSandboxCreateSchema = z.object({
 
 export const TradeOfferSideSchema = z.object({
   cash: z.number().int().nonnegative().max(1_000_000),
-  properties: z.array(z.number().int().min(0).max(39)).max(28),
+  properties: z.array(z.number().int().min(0).max(63)).max(43),
 });
 
 export const MonopolyActionSchema = z.discriminatedUnion("kind", [
@@ -109,14 +109,14 @@ export const MonopolyActionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("mystery_choice"),
     targetPlayerId: z.string().min(1).max(64).optional(),
-    position: z.number().int().min(0).max(39).optional(),
+    position: z.number().int().min(0).max(63).optional(),
   }),
   z.object({ kind: z.literal("bus_choice"), choice: z.enum(["die1", "die2", "sum"]) }),
-  z.object({ kind: z.literal("triple_choice"), position: z.number().int().min(0).max(39) }),
-  z.object({ kind: z.literal("build"), position: z.number().int().min(0).max(39) }),
-  z.object({ kind: z.literal("sell"), position: z.number().int().min(0).max(39) }),
-  z.object({ kind: z.literal("mortgage"), position: z.number().int().min(0).max(39) }),
-  z.object({ kind: z.literal("unmortgage"), position: z.number().int().min(0).max(39) }),
+  z.object({ kind: z.literal("triple_choice"), position: z.number().int().min(0).max(63) }),
+  z.object({ kind: z.literal("build"), position: z.number().int().min(0).max(63) }),
+  z.object({ kind: z.literal("sell"), position: z.number().int().min(0).max(63) }),
+  z.object({ kind: z.literal("mortgage"), position: z.number().int().min(0).max(63) }),
+  z.object({ kind: z.literal("unmortgage"), position: z.number().int().min(0).max(63) }),
   z.object({
     kind: z.literal("propose_trade"),
     toPlayerId: z.string().min(1).max(64),
@@ -144,7 +144,7 @@ export const SandboxCommandSchema = z.discriminatedUnion("cmd", [
   z.object({
     cmd: z.literal("teleport"),
     playerId: z.string().min(1).max(64),
-    position: z.number().int().min(0).max(39),
+    position: z.number().int().min(0).max(63),
   }),
   z.object({ cmd: z.literal("end_go_salary") }),
   z.object({
@@ -167,7 +167,7 @@ export const LobbyActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("respond_seat_invite"), accept: z.boolean() }),
   z.object({ kind: z.literal("take_seat") }),
   z.object({ kind: z.literal("become_spectator") }),
-  z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(4) }),
+  z.object({ kind: z.literal("pick_color"), colorIndex: z.number().int().min(0).max(7) }),
   z.object({ kind: z.literal("update_config"), config: CreateRoomSchema.partial() }),
   z.object({ kind: z.literal("start_game") }),
   z.object({ kind: z.literal("ready_confirm") }),
@@ -242,7 +242,7 @@ export interface RoomSeat {
   botDifficulty: "easy" | "normal" | "hard" | null;
   connected: boolean;
   avatarUrl: string | null;
-  /** Chosen player token color slot (0..4). */
+  /** Chosen player token color slot (0..7). */
   colorIndex?: number;
 }
 
@@ -276,7 +276,7 @@ export interface RoomState {
   isPrivate: boolean;
   isDevSandbox: boolean;
   maxPlayers: number;
-  mode: "classic" | "speed" | "showdown" | "team2v2" | "custom";
+  mode: "classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom";
   rerollChargesEnabled: boolean;
   rentTaxMode: "soft" | "off" | "harsh";
   requireFullSetToBuild: boolean;

@@ -1,5 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
-import { redactAuctionEventForViewer, type GameEvent, type GameState, type Rng } from "@gamermon/monopoly-engine";
+import {
+  redactAuctionEventForViewer,
+  summarizeMobiusTelemetry,
+  type GameEvent,
+  type GameState,
+  type Rng,
+} from "@gamermon/monopoly-engine";
 import {
   ClientEnvelopeSchema,
   type ChatMessage,
@@ -85,6 +91,7 @@ export class GameRoomDO extends DurableObject<Env> {
   private matchStartedAtMs = 0;
   private lastEntropyAtMs = 0;
   private statsPersisted = false;
+  private telemetryPersisted = false;
   private playerDeltas: Record<string, MonopolyMatchDelta> = {};
   private matchReport: MatchEndReport | null = null;
   private bannedIds: string[] = [];
@@ -185,6 +192,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchId = (await this.ctx.storage.get<string>("matchId")) ?? "";
     this.matchStartedAtMs = (await this.ctx.storage.get<number>("matchStartedAtMs")) ?? 0;
     this.statsPersisted = (await this.ctx.storage.get<boolean>("statsPersisted")) ?? false;
+    this.telemetryPersisted = (await this.ctx.storage.get<boolean>("telemetryPersisted")) ?? false;
     this.playerDeltas = (await this.ctx.storage.get<Record<string, MonopolyMatchDelta>>("playerDeltas")) ?? {};
     this.matchReport = (await this.ctx.storage.get<MatchEndReport | null>("matchReport")) ?? null;
     this.bannedIds = (await this.ctx.storage.get<string[]>("bannedIds")) ?? [];
@@ -289,6 +297,7 @@ export class GameRoomDO extends DurableObject<Env> {
 
   private async closeRoomAsIdle(nowMs: number): Promise<void> {
     if (!this.room || this.room.status === "ended") return;
+    await this.maybePersistMobiusTelemetry(nowMs, true);
     const activeUserIds = [
       ...new Set(
         this.ctx
@@ -342,6 +351,7 @@ export class GameRoomDO extends DurableObject<Env> {
       matchId: this.matchId,
       matchStartedAtMs: this.matchStartedAtMs,
       statsPersisted: this.statsPersisted,
+      telemetryPersisted: this.telemetryPersisted,
       playerDeltas: this.playerDeltas,
       matchReport: this.matchReport,
       bannedIds: this.bannedIds,
@@ -414,9 +424,54 @@ export class GameRoomDO extends DurableObject<Env> {
     }
   }
 
+  private async maybePersistMobiusTelemetry(nowMs: number, allowPartial = false): Promise<void> {
+    if (!this.room || !this.gameState) return;
+    if (this.gameState.rules.boardLayout !== "mobius64") return;
+    if (this.telemetryPersisted) return;
+
+    const events = this.gameState.mobiusTelemetry ?? [];
+    if (allowPartial && events.length < 10) return;
+
+    const id = this.matchId || `${this.room.code}_${nowMs}`;
+    const summary = summarizeMobiusTelemetry(id, events);
+    const matchSummary = monopolyAdapter.summarizeMatch(this.gameState, nowMs);
+    const winnerName =
+      this.gameState.phase.kind === "game_over"
+        ? (matchSummary.participants[0]?.displayName ?? null)
+        : null;
+
+    this.telemetryPersisted = true;
+    try {
+      await this.env.DB.prepare(
+        `INSERT OR IGNORE INTO mobius_telemetry
+          (id, room_code, is_sandbox, player_count, rounds, duration_ms, winner_name, summary_json, rules_json, events_json, created_at_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
+      )
+        .bind(
+          id,
+          this.room.code,
+          this.room.isDevSandbox ? 1 : 0,
+          this.gameState.players.length,
+          summary.rounds,
+          Math.max(0, Math.round(matchSummary.durationMs)),
+          winnerName,
+          JSON.stringify(summary),
+          JSON.stringify(this.gameState.rules),
+          JSON.stringify(events),
+          nowMs,
+        )
+        .run();
+    } catch {
+      // Allow retry if D1 write threw transiently (or migration hasn't been applied yet).
+      this.telemetryPersisted = false;
+    }
+  }
+
   private async maybeFinalizeStats(nowMs: number): Promise<void> {
     if (!this.room || !this.gameState) return;
     if (!monopolyAdapter.isGameOver(this.gameState)) return;
+
+    await this.maybePersistMobiusTelemetry(nowMs, false);
 
     const summary = monopolyAdapter.summarizeMatch(this.gameState, nowMs);
     const matchIdSnap = this.matchId || `${this.room.code}_${nowMs}`;
@@ -589,9 +644,20 @@ export class GameRoomDO extends DurableObject<Env> {
     }
   }
 
+  private clampMaxPlayersForMode(mode: string, requested: number, minCurrent = 0): number {
+    if (mode === "showdown") return 3;
+    if (mode === "team2v2") return 4;
+    if (mode === "mobius") return Math.max(minCurrent, Math.min(8, Math.max(4, requested)));
+    return Math.max(minCurrent, Math.min(5, Math.max(2, requested)));
+  }
+
   private getMinPlayersForMode(): number {
     if (!this.room) return 2;
-    return this.room.mode === "showdown" ? 3 : this.room.mode === "team2v2" ? 4 : 2;
+    return this.room.mode === "showdown"
+      ? 3
+      : this.room.mode === "team2v2" || this.room.mode === "mobius"
+        ? 4
+        : 2;
   }
 
   private allHumansReady(): boolean {
@@ -723,15 +789,15 @@ export class GameRoomDO extends DurableObject<Env> {
   private pickFreeColorIndex(): number {
     if (!this.room) return 0;
     const used = new Set(this.room.seats.map((s) => s.colorIndex ?? -1));
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 8; i++) {
       if (!used.has(i)) return i;
     }
-    return this.room.seats.length % 5;
+    return this.room.seats.length % 8;
   }
 
   private addBotSeat(difficulty: "easy" | "normal" | "hard"): string | null {
     if (!this.room || this.room.seats.length >= this.room.maxPlayers) return null;
-    const names = ["Astor", "Vega", "Milo", "Sora", "Koda", "Nova"];
+    const names = ["Astor", "Vega", "Milo", "Sora", "Koda", "Nova", "Lyra", "Orion"];
     const idx = this.botSeq++;
     const id = `bot_${idx}_${crypto.randomUUID().slice(0, 4)}`;
     const seat: RoomSeat = {
@@ -749,7 +815,7 @@ export class GameRoomDO extends DurableObject<Env> {
 
   private async startMatch(nowMs: number): Promise<{ ok: boolean; error?: string }> {
     if (!this.room) return { ok: false, error: "Room not initialized." };
-    const minPlayers = this.room.mode === "showdown" ? 3 : this.room.mode === "team2v2" ? 4 : 2;
+    const minPlayers = this.getMinPlayersForMode();
     if (this.room.seats.length < minPlayers) {
       return { ok: false, error: `Need at least ${minPlayers} players (add bots to fill seats).` };
     }
@@ -784,6 +850,7 @@ export class GameRoomDO extends DurableObject<Env> {
     this.matchId = `${this.room.code}_${nowMs}_${crypto.randomUUID().slice(0, 6)}`;
     this.matchStartedAtMs = nowMs;
     this.statsPersisted = false;
+    this.telemetryPersisted = false;
     this.playerDeltas = {};
     this.matchReport = null;
     this.eventLog = [];
@@ -802,8 +869,7 @@ export class GameRoomDO extends DurableObject<Env> {
       }
       const payload = (await request.json()) as InitRoomPayload;
       const cfg = payload.config;
-      const maxPlayers =
-        cfg.mode === "showdown" ? 3 : cfg.mode === "team2v2" ? 4 : Math.min(5, Math.max(2, cfg.maxPlayers));
+      const maxPlayers = this.clampMaxPlayersForMode(cfg.mode, cfg.maxPlayers);
 
       this.fastTimers = Boolean(payload.fastTimers);
       this.originalHostId = payload.hostId;
@@ -1075,6 +1141,7 @@ export class GameRoomDO extends DurableObject<Env> {
           );
           return;
         }
+        await this.maybePersistMobiusTelemetry(now, true);
         const activeUserIds = [
           ...new Set(
             this.ctx
@@ -1446,6 +1513,15 @@ export class GameRoomDO extends DurableObject<Env> {
           ws.send(JSON.stringify({ type: "error", code: "too_many_players", message: "Teams 2v2 supports exactly 4 players. Remove a seat first." } satisfies ServerRoomMessage));
           return;
         }
+        if (
+          targetMode !== "mobius" &&
+          targetMode !== "showdown" &&
+          targetMode !== "team2v2" &&
+          this.room.seats.length > 5
+        ) {
+          ws.send(JSON.stringify({ type: "error", code: "too_many_players", message: "Classic modes support up to 5 players. Remove seats first or stay on Möbius Citadel." } satisfies ServerRoomMessage));
+          return;
+        }
         const rulesChanged =
           c.mode !== undefined ||
           c.rerollChargesEnabled !== undefined ||
@@ -1458,8 +1534,13 @@ export class GameRoomDO extends DurableObject<Env> {
           this.room.maxPlayers = 3;
         } else if (targetMode === "team2v2") {
           this.room.maxPlayers = 4;
+        } else if (targetMode === "mobius") {
+          const requested = typeof c.maxPlayers === "number" ? c.maxPlayers : Math.max(4, this.room.maxPlayers);
+          this.room.maxPlayers = this.clampMaxPlayersForMode("mobius", requested, this.room.seats.length);
         } else if (typeof c.maxPlayers === "number") {
-          this.room.maxPlayers = Math.max(this.room.seats.length, Math.min(5, Math.max(2, c.maxPlayers)));
+          this.room.maxPlayers = this.clampMaxPlayersForMode(targetMode, c.maxPlayers, this.room.seats.length);
+        } else if (this.room.maxPlayers > 5) {
+          this.room.maxPlayers = Math.max(this.room.seats.length, 5);
         }
         if (typeof c.isPrivate === "boolean" && !this.room.isDevSandbox) this.room.isPrivate = c.isPrivate;
         if (typeof c.rerollChargesEnabled === "boolean") this.room.rerollChargesEnabled = c.rerollChargesEnabled;
@@ -1641,6 +1722,7 @@ export class GameRoomDO extends DurableObject<Env> {
         this.matchReport = null;
         this.eventLog = [];
         this.statsPersisted = false;
+        this.telemetryPersisted = false;
         this.playerDeltas = {};
         this.matchId = "";
         this.matchStartedAtMs = 0;

@@ -1,10 +1,11 @@
-import { getCompany, getSpace, getUnmortgageCost, groupHasBuildings, groupHasMortgage, ownsFullGroup, PROPERTY_GROUPS } from "./board.js";
+import { getCompany, getGroupsFor, getRingFor, getSpace, getUnmortgageCost, groupHasBuildings, groupHasMortgage, ownsFullGroup } from "./board.js";
 import { returnJailCardToDiscard } from "./chance.js";
 import { applyRentTax, getActiveElapsedMinutes, getLiquidatableAssets, getRentTaxRate } from "./economy.js";
 import { emitEvent } from "./events.js";
 import type {
   ActionResult,
   AuctionState,
+  BoardLayout,
   GameEvent,
   GameState,
   InteractiveMysteryCardId,
@@ -512,12 +513,13 @@ export function getMaxBuildLevel(
   properties: Record<number, PropertyState>,
   playerId: string,
   group: PropertyGroupId,
-  rules: Pick<RulesConfig, "requireFullSetToBuild">,
+  rules: Pick<RulesConfig, "requireFullSetToBuild" | "boardLayout">,
 ): number {
-  const info = PROPERTY_GROUPS[group];
-  if (!info.buildable || info.buildCost === null) return 0;
+  const layout: BoardLayout = rules.boardLayout ?? "classic40";
+  const info = getGroupsFor(layout)[group];
+  if (!info || info.positions.length === 0 || !info.buildable || info.buildCost === null) return 0;
   if (rules.requireFullSetToBuild) {
-    return ownsFullGroup(properties, playerId, group) ? 5 : 0;
+    return ownsFullGroup(properties, playerId, group, layout) ? 5 : 0;
   }
   const total = info.positions.length;
   const owned = info.positions.filter(
@@ -534,15 +536,16 @@ export function ownerGroupHasBuildings(
   properties: Record<number, PropertyState>,
   playerId: string,
   group: PropertyGroupId,
+  layout: BoardLayout = "classic40",
 ): boolean {
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layout)[group];
   return info.positions.some(
     (pos) => properties[pos]?.ownerId === playerId && (properties[pos]?.buildingLevel ?? 0) > 0,
   );
 }
 
 /**
- * Returns legal targets for Gamermon's 5 interactive Mystery cards.
+ * Returns legal targets for Gamermon's interactive Mystery cards (classic + Möbius).
  * Reused by the engine, AI bots, and UI tile-highlighting so client and server never drift.
  */
 export function getMysteryCardTargets(
@@ -550,12 +553,35 @@ export function getMysteryCardTargets(
   playerId: string,
   cardId: InteractiveMysteryCardId,
 ): { eligiblePlayerIds: string[]; eligiblePositions: number[] } {
-  if (cardId === "shared_cash_gift") {
+  const layout: BoardLayout = state.rules.boardLayout ?? "classic40";
+  if (cardId === "shared_cash_gift" || cardId === "nebula_swap") {
     return {
       eligiblePlayerIds: getActivePlayers(state)
         .filter((p) => p.id !== playerId)
         .map((p) => p.id),
       eligiblePositions: [],
+    };
+  }
+  if (cardId === "cast_out_rim") {
+    return {
+      eligiblePlayerIds: getActivePlayers(state).map((p) => p.id),
+      eligiblePositions: [],
+    };
+  }
+  if (cardId === "cataclysm") {
+    const drawer = getPlayer(state, playerId);
+    const currentRing = drawer ? getRingFor(layout, drawer.position) : 0;
+    const eligiblePositions: number[] = [];
+    for (const prop of Object.values(state.properties)) {
+      if (!prop.ownerId || prop.buildingLevel <= 0) continue;
+      if (getRingFor(layout, prop.position) !== currentRing) continue;
+      const owner = getPlayer(state, prop.ownerId);
+      if (!owner || owner.bankrupt) continue;
+      eligiblePositions.push(prop.position);
+    }
+    return {
+      eligiblePlayerIds: [],
+      eligiblePositions: eligiblePositions.sort((a, b) => a - b),
     };
   }
 
@@ -570,7 +596,7 @@ export function getMysteryCardTargets(
     if (isSelf && prop.ownerId !== playerId) continue;
     if (!isSelf && prop.ownerId === playerId) continue;
 
-    const space = getSpace(prop.position);
+    const space = getSpace(prop.position, layout);
     if (space.kind !== "company" || space.buildCost === null) continue;
 
     if (isLevelUp) {
@@ -608,14 +634,16 @@ export function getUpgradableProperties(
     state.rules.oneBuildPerGroupPerTurn ||
     (state.rules.mode === "showdown" && current.soldBuildingThisTurn);
 
-  for (const [groupIdStr, group] of Object.entries(PROPERTY_GROUPS)) {
+  const layout: BoardLayout = state.rules.boardLayout ?? "classic40";
+  const groups = getGroupsFor(layout);
+  for (const [groupIdStr, group] of Object.entries(groups)) {
     const groupId = groupIdStr as PropertyGroupId;
-    if (!group.buildable || group.buildCost === null) continue;
+    if (!group.buildable || group.buildCost === null || group.positions.length === 0) continue;
     const maxLevel = getMaxBuildLevel(state.properties, playerId, groupId, state.rules);
     if (maxLevel === 0) continue;
 
-    const fullOwned = ownsFullGroup(state.properties, playerId, groupId);
-    if (fullOwned && groupHasMortgage(state.properties, groupId)) continue;
+    const fullOwned = ownsFullGroup(state.properties, playerId, groupId, layout);
+    if (fullOwned && groupHasMortgage(state.properties, groupId, layout)) continue;
     if (onePerTurn && current.builtGroupsThisTurn.includes(groupId)) continue;
     if (current.cash < group.buildCost) continue;
 
@@ -637,7 +665,7 @@ export function getUpgradableProperties(
       ) {
         continue;
       }
-      const company = getCompany(pos);
+      const company = getCompany(pos, layout);
       result.push({
         position: pos,
         name: company.name,
@@ -674,13 +702,15 @@ export function getSetCompletionTips(
 ): SetCompletionTip[] {
   const tips: SetCompletionTip[] = [];
 
-  for (const [groupIdStr, group] of Object.entries(PROPERTY_GROUPS)) {
+  const layout: BoardLayout = state.rules.boardLayout ?? "classic40";
+  for (const [groupIdStr, group] of Object.entries(getGroupsFor(layout))) {
     const groupId = groupIdStr as PropertyGroupId;
+    if (group.positions.length === 0) continue;
     const missing = group.positions.filter((pos) => state.properties[pos]?.ownerId !== playerId);
     if (missing.length !== 1) continue;
 
     const missingPos = missing[0]!;
-    const missingCompany = getCompany(missingPos);
+    const missingCompany = getCompany(missingPos, layout);
     const missingOwnerId = state.properties[missingPos]?.ownerId ?? null;
     const missingOwner = missingOwnerId ? getPlayer(state, missingOwnerId) : undefined;
     const ownedCount = group.positions.length - 1;
@@ -738,14 +768,15 @@ export function getMortgageableProperties(
     (state.phase.kind === "pre_roll" || state.phase.kind === "jail_turn" || state.phase.kind === "post_roll");
   if (!allowedInDebt && !allowedOwnTurn) return [];
 
+  const layout: BoardLayout = state.rules.boardLayout ?? "classic40";
   const result: MortgageablePropertyInfo[] = [];
   for (const prop of Object.values(state.properties)) {
     if (prop.ownerId !== playerId || prop.mortgaged) continue;
-    const company = getCompany(prop.position);
+    const company = getCompany(prop.position, layout);
     if (company.buildCost !== null) {
       const hasBlockingBuildings = state.rules.requireFullSetToBuild
-        ? groupHasBuildings(state.properties, company.group)
-        : ownerGroupHasBuildings(state.properties, playerId, company.group);
+        ? groupHasBuildings(state.properties, company.group, layout)
+        : ownerGroupHasBuildings(state.properties, playerId, company.group, layout);
       if (hasBlockingBuildings) continue;
     }
     result.push({
@@ -785,10 +816,11 @@ export function getUnmortgageableProperties(
     (state.phase.kind === "pre_roll" || state.phase.kind === "jail_turn" || state.phase.kind === "post_roll");
   if (!allowedOwnTurn) return [];
 
+  const layout: BoardLayout = state.rules.boardLayout ?? "classic40";
   const result: UnmortgageablePropertyInfo[] = [];
   for (const prop of Object.values(state.properties)) {
     if (prop.ownerId !== playerId || !prop.mortgaged) continue;
-    const company = getCompany(prop.position);
+    const company = getCompany(prop.position, layout);
     const cost = getUnmortgageCost(company);
     result.push({
       position: prop.position,

@@ -25,7 +25,69 @@
 
   let status = $state<"checking" | "allowed" | "denied">("checking");
   let actorId = $state<string | null>(null);
-  let activeTab = $state<"sandbox" | "animations" | "simulate" | "assets">("sandbox");
+  let activeTab = $state<"sandbox" | "animations" | "simulate" | "telemetry" | "assets">("sandbox");
+
+  interface TelemetryItem {
+    id: string;
+    roomCode: string;
+    isSandbox: boolean;
+    playerCount: number;
+    rounds: number;
+    durationMs: number;
+    winnerName: string | null;
+    summary: {
+      totalEvents?: number;
+      avgTurnMs?: number;
+      medianTurnMs?: number;
+      avgRollByEra?: { era1: number | null; era2: number | null; era3: number | null };
+      ringUnlockRounds?: { mid: number | null; inner: number | null };
+      eraSwitchRounds?: { era2: number | null; era3: number | null };
+      diagonalEscapes?: number;
+      rentTotalsByRing?: { outer: number; mid: number; inner: number };
+      bankruptcies?: Array<{ round: number; ring: number | null }>;
+      avgAuctionOpeningRatio?: number | null;
+      avgAuctionFloorRatio?: number | null;
+    };
+    createdAtMs: number;
+  }
+
+  let telemetryItems = $state<TelemetryItem[]>([]);
+  let telemetryLoading = $state(false);
+  let telemetryError = $state<string | null>(null);
+  let telemetryNeedsMigration = $state(false);
+
+  async function loadTelemetry(): Promise<void> {
+    telemetryLoading = true;
+    telemetryError = null;
+    try {
+      const res = await fetch("/api/dev/telemetry", { credentials: "same-origin" });
+      if (!res.ok) {
+        telemetryError = "Could not load telemetry logs.";
+        return;
+      }
+      const d = (await res.json()) as { items?: TelemetryItem[]; migrationRequired?: boolean };
+      telemetryItems = d.items ?? [];
+      telemetryNeedsMigration = Boolean(d.migrationRequired);
+    } catch {
+      telemetryError = "Network error while loading telemetry.";
+    } finally {
+      telemetryLoading = false;
+    }
+  }
+
+  async function deleteTelemetry(id: string): Promise<void> {
+    try {
+      const res = await fetch(`/api/dev/telemetry/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        telemetryItems = telemetryItems.filter((x) => x.id !== id);
+      }
+    } catch {
+      // Ignore
+    }
+  }
 
   // Animation Lab state
   let sfxEnabled = $state(true);
@@ -196,7 +258,8 @@
   });
 
   function addBot(diff: BotDifficulty): void {
-    if (bots.length < 4) bots = [...bots, diff];
+    const cap = mode === "mobius" ? 7 : 4;
+    if (bots.length < cap) bots = [...bots, diff];
   }
 
   async function launchSandbox(): Promise<void> {
@@ -249,9 +312,11 @@
         ? ["hard", "normal", "easy"]
         : mode === "team2v2"
           ? ["hard", "normal", "normal", "easy"]
-          : bots.length >= 2
-            ? [...bots]
-            : ["hard", "normal"];
+          : mode === "mobius" && bots.length < 4
+            ? ["hard", "normal", "normal", "easy", "normal", "hard"]
+            : bots.length >= 2
+              ? [...bots]
+              : ["hard", "normal"];
     worker.postMessage({
       mode,
       runs: Math.min(100, Math.max(5, Number(simRuns) || 20)),
@@ -293,6 +358,7 @@
         { id: "sandbox", label: "Bot Sandbox Launcher" },
         { id: "animations", label: "Animation Lab" },
         { id: "simulate", label: "AI-vs-AI Simulator" },
+        { id: "telemetry", label: "Secret Telemetry" },
         { id: "assets", label: "Asset & Theme Lab" },
       ] as t}
         <button
@@ -300,7 +366,10 @@
           class="min-h-10 rounded-[var(--radius-control)] border-2 px-4 text-sm font-bold {activeTab === t.id
             ? 'border-line-strong bg-accent text-accent-ink'
             : 'border-line bg-surface'}"
-          onclick={() => (activeTab = t.id as typeof activeTab)}
+          onclick={() => {
+            activeTab = t.id as typeof activeTab;
+            if (t.id === "telemetry") void loadTelemetry();
+          }}
         >
           {t.label}
         </button>
@@ -325,6 +394,7 @@
                 { value: "speed", label: "Speed" },
                 { value: "showdown", label: "Showdown (3p)" },
                 { value: "team2v2", label: "Teams 2v2 (4p)" },
+                { value: "mobius", label: "Möbius Citadel (4–8p)" },
                 { value: "custom", label: "Custom" },
               ]}
             />
@@ -538,6 +608,7 @@
                 { value: "speed", label: "Speed" },
                 { value: "showdown", label: "Showdown" },
                 { value: "team2v2", label: "Teams 2v2" },
+                { value: "mobius", label: "Möbius Citadel" },
               ]}
             />
           </div>
@@ -578,6 +649,96 @@
               <div class="flex justify-between">
                 <span>{name}</span>
                 <span>{wins} wins ({Math.round((wins / Math.max(1, simResult.finished)) * 100)}%)</span>
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {:else if activeTab === "telemetry"}
+      <section class="retro-shadow space-y-4 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-paper-ink sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-paper-rule pb-3">
+          <div>
+            <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-loss">Stealth 404 Guard · D1 Logs</div>
+            <h2 class="font-display text-2xl font-bold">Möbius Citadel Telemetry</h2>
+            <p class="text-xs opacity-75">Heavy balance logs captured silently from completed (and aborted 10+ event) Möbius matches.</p>
+          </div>
+          <button
+            type="button"
+            disabled={telemetryLoading}
+            class="min-h-10 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-3.5 text-xs font-bold hover:bg-paper-rule/25 disabled:opacity-50"
+            onclick={() => void loadTelemetry()}
+          >
+            {telemetryLoading ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
+
+        {#if telemetryNeedsMigration}
+          <div class="rounded border-2 border-amber-500 bg-amber-100 p-3 font-mono text-xs font-bold text-amber-950">
+            D1 table <code>mobius_telemetry</code> is not yet created. Apply <code>apps/server/migrations/0003_mobius_telemetry.sql</code> via Wrangler.
+          </div>
+        {/if}
+
+        {#if telemetryError}
+          <div class="rounded border-2 border-loss bg-loss/10 p-3 text-xs font-bold text-loss">{telemetryError}</div>
+        {/if}
+
+        {#if telemetryItems.length === 0 && !telemetryLoading}
+          <div class="rounded border-2 border-dashed border-paper-rule bg-white/55 p-8 text-center text-sm opacity-75">
+            No Möbius Citadel telemetry logs yet. Finish a match in Sandbox or live play and hit Refresh!
+          </div>
+        {:else}
+          <div class="space-y-3">
+            {#each telemetryItems as item (item.id)}
+              <div class="space-y-2.5 rounded-[var(--radius-control)] border-2 border-paper-rule bg-white/80 p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-display text-base font-bold">Room #{item.roomCode}</span>
+                      <span class="rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase {item.isSandbox ? 'border-amber-600/50 bg-amber-200/80 text-amber-950' : 'border-emerald-700/50 bg-emerald-200/80 text-emerald-950'}">
+                        {item.isSandbox ? "Sandbox" : "Live"}
+                      </span>
+                      <span class="font-mono text-xs font-bold opacity-75">{item.playerCount}p · {item.rounds}r · {Math.round(item.durationMs / 60000)}m</span>
+                    </div>
+                    <div class="font-mono text-[10.5px] opacity-65">
+                      {new Date(item.createdAtMs).toLocaleString()} · Winner: <strong>{item.winnerName ?? "In-progress / aborted"}</strong> · {item.summary.totalEvents ?? 0} events
+                    </div>
+                  </div>
+                  <div class="flex gap-2">
+                    <a
+                      href="/api/dev/telemetry/{encodeURIComponent(item.id)}/export"
+                      download="mobius-telemetry-{item.roomCode}.json"
+                      class="flex min-h-9 items-center rounded border-2 border-paper-ink bg-paper-ink px-3 text-xs font-bold text-paper hover:opacity-90"
+                    >
+                      Download JSON
+                    </a>
+                    <button
+                      type="button"
+                      class="min-h-9 rounded border-2 border-loss/70 bg-loss/10 px-2.5 text-xs font-bold text-loss hover:bg-loss/20"
+                      onclick={() => void deleteTelemetry(item.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 font-mono text-[10.5px] sm:grid-cols-4">
+                  <div class="rounded border border-paper-rule bg-paper/70 px-2 py-1.5">
+                    <div class="opacity-60">Turn ms (avg / med)</div>
+                    <div class="font-bold">{item.summary.avgTurnMs ?? 0} / {item.summary.medianTurnMs ?? 0}</div>
+                  </div>
+                  <div class="rounded border border-paper-rule bg-paper/70 px-2 py-1.5">
+                    <div class="opacity-60">Rings Unlocked</div>
+                    <div class="font-bold">Mid R{item.summary.ringUnlockRounds?.mid ?? "—"} · Core R{item.summary.ringUnlockRounds?.inner ?? "—"}</div>
+                  </div>
+                  <div class="rounded border border-paper-rule bg-paper/70 px-2 py-1.5">
+                    <div class="opacity-60">Era Switches</div>
+                    <div class="font-bold">3d6 R{item.summary.eraSwitchRounds?.era2 ?? "—"} · 4d6 R{item.summary.eraSwitchRounds?.era3 ?? "—"}</div>
+                  </div>
+                  <div class="rounded border border-paper-rule bg-paper/70 px-2 py-1.5">
+                    <div class="opacity-60">Escapes / Bankrupts</div>
+                    <div class="font-bold">{item.summary.diagonalEscapes ?? 0} / {item.summary.bankruptcies?.length ?? 0}</div>
+                  </div>
+                </div>
               </div>
             {/each}
           </div>

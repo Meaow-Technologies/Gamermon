@@ -135,17 +135,74 @@ export const CHANCE_CARDS: Record<ChanceCardId, ChanceCardDef> = {
       "Every owned company within 3 squares of you (both directions) loses 1 building; if it has no buildings, it becomes mortgaged.",
     showdownOnly: true,
   },
+  dimensional_ascent: {
+    id: "dimensional_ascent",
+    title: "Dimensional Ascent",
+    description:
+      "Warp straight across a hidden rift to the nearest unowned company on the next ring inward! (The only shortcut across rings.)",
+    mobiusOnly: true,
+  },
+  cast_out_rim: {
+    id: "cast_out_rim",
+    title: "Cast Out to the Rim",
+    description:
+      "Choose yourself or an active rival to banish back to Outer Ring GO (no Diagonal Escape bonus).",
+    mobiusOnly: true,
+  },
+  nebula_swap: {
+    id: "nebula_swap",
+    title: "Nebula Swap",
+    description:
+      "Swap board positions — even across different rings — with any chosen active rival.",
+    mobiusOnly: true,
+  },
+  scenario_breach: {
+    id: "scenario_breach",
+    title: "Scenario Breach",
+    description:
+      "Force a secret sealed-bid Surprise Auction for a random unowned Mythic Ring or Inner Core organization!",
+    mobiusOnly: true,
+  },
+  dokkaebi_tribute: {
+    id: "dokkaebi_tribute",
+    title: "Dokkaebi Tribute",
+    description:
+      "The Bureau collects $400 per Mythic/Inner Core company you hold — or grants $1,500 subsidy if you hold none!",
+    mobiusOnly: true,
+  },
+  cataclysm: {
+    id: "cataclysm",
+    title: "Cataclysm",
+    description:
+      "Choose a built company on your current ring to demolish 1 level with no refund.",
+    mobiusOnly: true,
+  },
+  potlatch_pact: {
+    id: "potlatch_pact",
+    title: "Potlatch Pact",
+    description:
+      "Gift $1,500 split between the two poorest rivals in exchange for 2 rounds of total rent immunity!",
+    mobiusOnly: true,
+  },
 };
 
 export const STANDARD_CHANCE_IDS: readonly ChanceCardId[] = Object.values(CHANCE_CARDS)
-  .filter((c) => !c.showdownOnly)
+  .filter((c) => !c.showdownOnly && !c.mobiusOnly)
   .map((c) => c.id);
 
-/** Creates a shuffled Mystery/Chance deck (24 cards normally, 25 if Field Destruction is enabled). */
-export function createChanceDeck(includeFieldDestruction: boolean, rng: Rng): ChanceCardId[] {
-  const cards = includeFieldDestruction
-    ? [...STANDARD_CHANCE_IDS, "field_destruction" as const]
-    : [...STANDARD_CHANCE_IDS];
+export const MOBIUS_CHANCE_IDS: readonly ChanceCardId[] = Object.values(CHANCE_CARDS)
+  .filter((c) => c.mobiusOnly)
+  .map((c) => c.id);
+
+/** Creates a shuffled Mystery/Chance deck (24 standard, 25 Showdown, 31 Möbius). */
+export function createChanceDeck(
+  includeFieldDestruction: boolean,
+  rng: Rng,
+  includeMobiusCards = false,
+): ChanceCardId[] {
+  const cards: ChanceCardId[] = [...STANDARD_CHANCE_IDS];
+  if (includeFieldDestruction) cards.push("field_destruction");
+  if (includeMobiusCards) cards.push(...MOBIUS_CHANCE_IDS);
   return shuffle(cards, rng);
 }
 
@@ -157,7 +214,11 @@ export function createChanceDeck(includeFieldDestruction: boolean, rng: Rng): Ch
 export function drawChanceCard(state: GameState, rng: Rng): ChanceCardId {
   if (state.chanceDeck.length === 0) {
     if (state.chanceDiscard.length === 0) {
-      state.chanceDeck = createChanceDeck(state.rules.fieldDestructionCard, rng);
+      state.chanceDeck = createChanceDeck(
+        state.rules.fieldDestructionCard,
+        rng,
+        Boolean(state.rules.mobiusMysteryCards),
+      );
     } else {
       state.chanceDeck = shuffle(state.chanceDiscard, rng);
       state.chanceDiscard = [];

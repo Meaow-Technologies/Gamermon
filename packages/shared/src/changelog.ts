@@ -28,22 +28,46 @@ export const RELEASES: readonly ReleaseEntry[] = [
   {
     version: "0.1.21",
     date: "January 2, 2027",
-    title: "Unique Lost-Civilization Tarot Card Backs",
+    title: "Möbius Citadel (4–8p Spiral Mode) & Unique Tarot Backs",
     summary:
-      "Gave every single Mystery Tarot card its own unique back engraving inspired directly by its front effect, arcana numeral, and accent palette.",
+      "Added the 64-tile 3-ring Möbius Citadel solo mode (4–8 players) with escalating unbiased 2d6→3d6→4d6 dice, PS2/PS3 zone-streaming board UI with corner radar, 7 new Möbius Tarot cards, secret D1 telemetry export in /dev, and unique lost-civilization Tarot card backs.",
     kind: "patch",
     compareFrom: "v0.1.20",
     notes: [
       {
         kind: "added",
-        text: "Added TarotBackArt with 10 bespoke inline-SVG lost-civilization back emblems (Solar Mint sunburst, Vault Hourglass siphon, Iron Cage lattice, Ascending Ziggurat, Shattered Monolith, Eclipse seismic rings, Twin Chalice vesica piscis, Wax-Sealed Envelope, Astral Key, and Astrolabe Gate).",
+        text: "Added Möbius Citadel (4–8p solo) on a 64-tile nested 3-ring spiral: Outer Realm (32 real companies) → Mythic Ring (20 Xianxia/Primordial sects & pantheons) → Inner Core (12 Absolute Nebulas up to $9,000) → Diagonal Escape Seam (63 → GO).",
       },
       {
         kind: "added",
-        text: "Seeded each card's border corner motif (4 styles), radiating spoke count/angle, dash rhythm, engraved arcana numeral, and accent rim tint from cardId so all 25 cards have distinct backs.",
+        text: "Added escalating unbiased dice (Era I 2d6 → Era II 3d6 at Inner Core or R6 → Era III 4d6 at ≤50% alive or R12) with 3D multi-dice rendering, +$3,000 Quad Break bonus, and 8 distinct mythological auction masks.",
+      },
+      {
+        kind: "added",
+        text: "Added 7 exclusive Möbius Tarot cards (Dimensional Ascent, Cast Out to the Rim, Nebula Swap, Scenario Breach, Dokkaebi Tribute, Cataclysm, and Potlatch Pact) bringing the full deck to 32 (31 in Möbius).",
+      },
+      {
+        kind: "added",
+        text: "Built MobiusBoard.svelte with PS2/PS3-style zone streaming (renders only the active ring at full readable size with smooth cross-fade/zoom), a live 3-ring SVG corner radar (tap to peek), desktop Map overview, bespoke mythic crests, and 8 seat token colours.",
+      },
+      {
+        kind: "added",
+        text: "Added secret Möbius balance telemetry in D1 (migration 0003_mobius_telemetry.sql), strictly stripped from player WebSocket views and downloadable as JSON exclusively from the 404-guarded /dev Secret Telemetry tab.",
+      },
+      {
+        kind: "changed",
+        text: "Calibrated Möbius defaults from 450+ headless simulations ($30k start, $2.5k GO, $3.5k Diagonal Escape gated to active salary, 35m salary stop, 75% sell-back, Rent Tax OFF by default, Era 2 @ R6 / Era 3 @ R12), cutting average match length by ~25% while keeping pure player-to-player bankruptcies.",
+      },
+      {
+        kind: "added",
+        text: "Added TarotBackArt with 10 bespoke inline-SVG lost-civilization back emblems seeded per cardId so every Tarot card has a unique back engraving.",
+      },
+      {
+        kind: "fixed",
+        text: "Fixed Speed Die triple-check hijacking 3d6/4d6 rolls, gated Diagonal Escape payouts to active GO salary, preserved telemetry milestone events (ring unlocks, era switches, bankruptcies) under cap, prevented switching 6–8p Möbius lobbies down into 5p modes, and aligned Speed Die M1 invariant checks with interactive Mystery/Casino/Sealed Auction phases.",
       },
     ],
-    commits: [],
+    commits: ["596ca69"],
   },
   {
     version: "0.1.20",

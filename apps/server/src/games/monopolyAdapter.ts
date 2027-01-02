@@ -15,8 +15,10 @@ import {
   endTurn,
   getActiveElapsedMs,
   getActivePlayers,
+  getBoardSizeFor,
   getCompany,
   getCurrentPlayer,
+  getGroupsFor,
   getMortgageableProperties,
   getNetWorth,
   getPlayer,
@@ -31,7 +33,6 @@ import {
   payJailFine,
   placeAuctionBid,
   playCasino,
-  PROPERTY_GROUPS,
   proposeTrade,
   redactAuctionState,
   redactSealedAuctionState,
@@ -70,7 +71,7 @@ export interface MonopolyRoomRules {
 }
 
 export interface MonopolyProjectedView {
-  state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard">;
+  state: Omit<GameState, "diceBag" | "chanceDeck" | "chanceDiscard" | "mobiusTelemetry">;
   chanceDeckRemaining: number;
   chanceDiscardCount: number;
   currentPlayerId: string;
@@ -103,14 +104,16 @@ function getSellablePositions(state: GameState, playerId: string): number[] {
     getCurrentPlayer(state).id === playerId &&
     (state.phase.kind === "pre_roll" || state.phase.kind === "jail_turn" || state.phase.kind === "post_roll");
   if (!allowedInDebt && !allowedOwnTurn) return [];
+  const layout = state.rules.boardLayout ?? "classic40";
+  const groups = getGroupsFor(layout);
   return Object.values(state.properties)
     .filter((p) => {
       if (p.ownerId !== playerId || p.buildingLevel <= 0) return false;
-      const space = getCompany(p.position);
+      const space = getCompany(p.position, layout);
       if (space.buildCost === null) return false;
-      const fullOwned = ownsFullGroup(state.properties, playerId, space.group);
+      const fullOwned = ownsFullGroup(state.properties, playerId, space.group, layout);
       if (state.rules.buildEvenly && (state.rules.requireFullSetToBuild || fullOwned)) {
-        const groupLevels = PROPERTY_GROUPS[space.group].positions
+        const groupLevels = groups[space.group].positions
           .filter((pos) => state.properties[pos]?.ownerId === playerId)
           .map((pos) => state.properties[pos]!.buildingLevel);
         const maxLevel = Math.max(...groupLevels);
@@ -320,8 +323,8 @@ export const monopolyAdapter: GameAdapter<
   },
 
   projectView(state, viewerId, nowMs = Date.now()) {
-    // Strip internal shuffled decks/diceBag so clients can never peek or count cards.
-    const { diceBag: _bag, chanceDeck, chanceDiscard, ...publicState } = state;
+    // Strip internal shuffled decks, diceBag, and secret Möbius telemetry so clients can never inspect them.
+    const { diceBag: _bag, chanceDeck, chanceDiscard, mobiusTelemetry: _telemetry, ...publicState } = state;
     const isTurnPhase =
       state.phase.kind === "pre_roll" ||
       state.phase.kind === "jail_turn" ||
@@ -433,11 +436,12 @@ export const monopolyAdapter: GameAdapter<
   },
 
   summarizeMatch(state, nowMs): MatchSummary {
+    const layout = state.rules.boardLayout ?? "classic40";
     const active = getActivePlayers(state);
     const ordered = [...state.players].sort((a, b) => {
       if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
       if (a.bankrupt && b.bankrupt) return (b.eliminatedOrder ?? 0) - (a.eliminatedOrder ?? 0);
-      return getNetWorth(b, state.properties) - getNetWorth(a, state.properties);
+      return getNetWorth(b, state.properties, layout) - getNetWorth(a, state.properties, layout);
     });
 
     return {
@@ -455,7 +459,7 @@ export const monopolyAdapter: GameAdapter<
           isBot: p.isBot,
           placement: idx + 1,
           won,
-          netWorth: getNetWorth(p, state.properties),
+          netWorth: getNetWorth(p, state.properties, layout),
           // Human-only XP; bots never receive XP
           xpEarned: p.isBot ? 0 : won ? 250 : Math.max(40, 140 - idx * 25),
         };
@@ -488,6 +492,10 @@ export function applyMonopolySandboxCommand(
     case "teleport": {
       const target = getPlayer(state, command.playerId);
       if (!target) return { ok: false, error: "Player not found.", state, events: [] };
+      const maxPos = getBoardSizeFor(state.rules.boardLayout ?? "classic40") - 1;
+      if (command.position < 0 || command.position > maxPos) {
+        return { ok: false, error: `Position must be between 0 and ${maxPos}.`, state, events: [] };
+      }
       target.position = command.position;
       return { ok: true, state, events: [] };
     }
@@ -532,6 +540,20 @@ export function migrateMonopolyLiveState(
       state.phase.deadlineMs += extraMs;
     }
     notes.push("reroll timer upgraded to ~7s");
+    changed = true;
+  }
+
+  // Ensure Möbius fields exist cleanly on older persisted games without breaking classic40.
+  if (!state.rules.boardLayout) {
+    state.rules.boardLayout = "classic40";
+    changed = true;
+  }
+  if (state.diceEra === undefined) {
+    state.diceEra = 1;
+    changed = true;
+  }
+  if (state.unlockedRings === undefined) {
+    state.unlockedRings = 1;
     changed = true;
   }
 

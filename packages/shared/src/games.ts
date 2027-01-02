@@ -18,10 +18,10 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     name: "Monopoly",
     tagline: "Own sectors, outbid rivals, bankrupt the table.",
     description:
-      "Fast real-company Monopoly with sector-scaled building, 10%-open round-robin auctions, 23-card Mystery deck, unbiased multi-factor dice, and Modern / 90s Vintage editions.",
+      "Real-company Monopoly and 4–8 player Möbius Citadel spiral mode with sector-scaled building, economy-aware anonymous auctions, tarot Mystery deck, and unbiased multi-factor dice.",
     status: "playable",
     minPlayers: 2,
-    maxPlayers: 5,
+    maxPlayers: 8,
   },
   {
     id: "mafia",

@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
-    COMPANY_SPACES,
     evaluateTradeBalance,
+    getCompaniesFor,
     getCompany,
-    PROPERTY_GROUPS,
+    getGroupsFor,
     type CompanySpace,
     type PlayerState,
     type PropertyGroupId,
@@ -25,6 +25,14 @@
     "technology",
     "finance",
     "industry",
+    "immortal_sects",
+    "martial_guilds",
+    "pantheons",
+    "arcane_orders",
+    "mythic_gates",
+    "primordial_thrones",
+    "constellation_nebulas",
+    "absolute_sovereigns",
   ];
 
   let {
@@ -93,10 +101,14 @@
     offerCashNum === 0 && requestCashNum === 0 && offerProps.length === 0 && requestProps.length === 0,
   );
 
+  const layout = $derived(rules.boardLayout ?? "classic40");
+  const groups = $derived(getGroupsFor(layout));
+  const companies = $derived(getCompaniesFor(layout));
+
   function groupCompanies(ownerId: string | undefined): Array<{ groupId: PropertyGroupId; name: string; items: CompanySpace[] }> {
     if (!ownerId) return [];
     const byGroup = new Map<PropertyGroupId, CompanySpace[]>();
-    for (const c of COMPANY_SPACES) {
+    for (const c of companies) {
       if (properties[c.position]?.ownerId !== ownerId) continue;
       const arr = byGroup.get(c.group) ?? [];
       arr.push(c);
@@ -104,7 +116,7 @@
     }
     return GROUP_ORDER.filter((g) => byGroup.has(g)).map((g) => ({
       groupId: g,
-      name: PROPERTY_GROUPS[g].name,
+      name: groups[g].name,
       items: byGroup.get(g)!,
     }));
   }
@@ -133,7 +145,7 @@
   );
 
   function buildingRefundFor(pos: number): number {
-    const c = getCompany(pos);
+    const c = getCompany(pos, layout);
     const lvl = properties[pos]?.buildingLevel ?? 0;
     if (c.buildCost === null || lvl <= 0) return 0;
     return Math.floor(c.buildCost * rules.buildingSellBackRatio) * lvl;
@@ -146,8 +158,8 @@
     extraGained: number[],
     givenAway: number[],
   ): boolean {
-    const c = getCompany(pos);
-    const groupPositions = PROPERTY_GROUPS[c.group].positions;
+    const c = getCompany(pos, layout);
+    const groupPositions = groups[c.group].positions;
     const gainedSet = new Set(extraGained);
     const lostSet = new Set(givenAway);
     const alreadyOwnedAll = groupPositions.every((gp) => properties[gp]?.ownerId === receiverId);
@@ -164,6 +176,7 @@
       { cash: offerCashNum, properties: offerProps },
       { cash: requestCashNum, properties: requestProps },
       properties,
+      layout,
     ),
   );
   const canSubmitTrade = $derived(
@@ -211,7 +224,7 @@
       const toName = players.find((p) => p.id === trade.toPlayerId)?.name ?? "?";
       const mapItems = (positions: number[], receiverId: string, otherPositions: number[]) =>
         positions.map((pos) => {
-          const c = getCompany(pos);
+          const c = getCompany(pos, layout);
           const lvl = properties[pos]?.buildingLevel ?? 0;
           return {
             company: c,
@@ -501,8 +514,8 @@
                   {#if item.completesSet}
                     <div class="text-[9.5px] font-extrabold {trade.toPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
                       {trade.toPlayerId === viewerId
-                        ? `★ Completes your ${PROPERTY_GROUPS[item.company.group].name} set!`
-                        : `⚠ Completes ${toName}'s ${PROPERTY_GROUPS[item.company.group].name} set!`}
+                        ? `★ Completes your ${groups[item.company.group].name} set!`
+                        : `⚠ Completes ${toName}'s ${groups[item.company.group].name} set!`}
                     </div>
                   {/if}
                 </div>
@@ -529,8 +542,8 @@
                   {#if item.completesSet}
                     <div class="text-[9.5px] font-extrabold {trade.fromPlayerId === viewerId ? 'text-gain' : 'text-loss'}">
                       {trade.fromPlayerId === viewerId
-                        ? `★ Completes your ${PROPERTY_GROUPS[item.company.group].name} set!`
-                        : `⚠ Gives ${fromName} the full ${PROPERTY_GROUPS[item.company.group].name} set!`}
+                        ? `★ Completes your ${groups[item.company.group].name} set!`
+                        : `⚠ Gives ${fromName} the full ${groups[item.company.group].name} set!`}
                     </div>
                   {/if}
                 </div>

@@ -3,11 +3,13 @@
  * Designed to be 100% Discord-agnostic so it can power bots, CLIs, web UIs, and simulations.
  */
 
-export type GameMode = "classic" | "speed" | "showdown" | "team2v2" | "custom";
+export type GameMode = "classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom";
+
+export type BoardLayout = "classic40" | "mobius64";
 
 export type RentTaxMode = "soft" | "off" | "harsh";
 
-export type ColorGroupId =
+export type ClassicColorGroupId =
   | "supermarkets"
   | "apparel"
   | "cafes"
@@ -17,7 +19,19 @@ export type ColorGroupId =
   | "automotive"
   | "technology";
 
-export type PropertyGroupId = ColorGroupId | "finance" | "industry";
+export type ClassicPropertyGroupId = ClassicColorGroupId | "finance" | "industry";
+
+export type ColorGroupId =
+  | ClassicColorGroupId
+  | "immortal_sects"
+  | "martial_guilds"
+  | "pantheons"
+  | "arcane_orders"
+  | "primordial_thrones"
+  | "constellation_nebulas"
+  | "absolute_sovereigns";
+
+export type PropertyGroupId = ColorGroupId | "finance" | "industry" | "mythic_gates";
 
 export type BotDifficulty = "easy" | "normal" | "hard";
 
@@ -32,14 +46,19 @@ export interface ColorGroupInfo {
 
 export interface CornerSpace {
   position: number;
-  kind: "go" | "jail" | "casino" | "go_to_jail";
+  kind: "go" | "jail" | "casino" | "go_to_jail" | "warp_gate";
   name: string;
+  /** Ring index (0 = Outer, 1 = Mid, 2 = Inner) for mobius64. */
+  ring?: 0 | 1 | 2;
+  /** Target ring unlocked/entered when passing a warp_gate. */
+  targetRing?: 0 | 1 | 2;
 }
 
 export interface ChanceSpace {
   position: number;
   kind: "chance";
-  name: "Chance";
+  name: "Chance" | "Mystery";
+  ring?: 0 | 1 | 2;
 }
 
 export interface TaxSpace {
@@ -47,6 +66,7 @@ export interface TaxSpace {
   kind: "tax";
   name: string;
   amount: number;
+  ring?: 0 | 1 | 2;
 }
 
 export interface CompanySpace {
@@ -57,14 +77,16 @@ export interface CompanySpace {
   group: PropertyGroupId;
   price: number;
   mortgageValue: number;
-  /** Cost per branch (levels 1-4) and Corporation (level 5). Null for Finance & Industry. */
+  /** Cost per branch (levels 1-4) and Corporation (level 5). Null for Finance, Industry & Mythic Gates. */
   buildCost: number | null;
   /**
    * Rent table for buildable companies: [base, 1 branch, 2 branches, 3 branches, 4 branches, corporation].
-   * Null for Finance & Industry (calculated dynamically).
+   * Null for Finance, Industry & Mythic Gates (calculated dynamically).
    */
   rentTable: readonly [number, number, number, number, number, number] | null;
-  /** Real-world profile metadata (from monopoly-game.io/en/companies). */
+  /** Ring index (0 = Outer, 1 = Mid, 2 = Inner) for mobius64. */
+  ring?: 0 | 1 | 2;
+  /** Profile metadata. */
   profile: {
     founded: number;
     sector: string;
@@ -79,11 +101,17 @@ export type SpeedDieFace = "1" | "2" | "3" | "bus" | "m1";
 export interface DiceRoll {
   die1: number;
   die2: number;
+  /** Additional unbiased d6 dice rolled during Möbius Era II (3d6 -> 1 extra) and Era III (4d6 -> 2 extra). */
+  extraDice?: number[];
+  /** Number of standard d6 dice rolled (2, 3, or 4). */
+  diceCount?: number;
   speedDie: SpeedDieFace | null;
-  /** True only when die1 === die2 and NOT a triple (triples never count as doubles). */
+  /** True when rolling 2d6 doubles, 3d6 triples, or 4d6 3-of-a-kind (grants extra turn). */
   isDoubles: boolean;
-  /** True when speedDie is numeric and die1 === die2 === Number(speedDie). */
+  /** True when speedDie is numeric and die1 === die2 === Number(speedDie), or 3d6/4d6 all-match jackpot. */
   isTriple: boolean;
+  /** True when 4d6 rolls four of a kind (Scenario Break!). */
+  isQuad?: boolean;
   /** Numeric sum of active dice (for speed die "1"|"2"|"3", includes it; BUS/M1 uses die1+die2 initially). */
   total: number;
 }
@@ -168,6 +196,18 @@ export interface RulesConfig {
   setCompletionBonusEnabled: boolean;
   /** Whether the match enforces standard trade fairness (diff <= 50% of larger side, ratio <= 2x). */
   enforceTradeBalance: boolean;
+  /** Board topology ("classic40" default, "mobius64" for 3-ring nested Möbius spiral). */
+  boardLayout?: BoardLayout;
+  /** Escalate dice 2d6 -> 3d6 -> 4d6 automatically as rings unlock and players bust. */
+  diceEscalationEnabled?: boolean;
+  /** Bonus paid when completing the Inner Core diagonal escape back to Outer GO. */
+  diagonalEscapeBonus?: number;
+  /** Round when Era II (3d6) auto-activates if Inner Core hasn't been reached yet. */
+  era2RoundTrigger?: number;
+  /** Round when Era III (4d6) auto-activates if <= 50% players remain hasn't triggered yet. */
+  era3RoundTrigger?: number;
+  /** Include the Möbius ring-warping / shortcut Tarot cards in the Mystery deck. */
+  mobiusMysteryCards?: boolean;
 }
 
 export interface PropertyState {
@@ -232,20 +272,31 @@ export type ChanceCardId =
   | "self_demolition"
   | "opponent_demolition"
   | "surprise_auction"
-  | "field_destruction";
+  | "field_destruction"
+  | "dimensional_ascent"
+  | "cast_out_rim"
+  | "nebula_swap"
+  | "scenario_breach"
+  | "dokkaebi_tribute"
+  | "cataclysm"
+  | "potlatch_pact";
 
 export type InteractiveMysteryCardId =
   | "shared_cash_gift"
   | "self_level_up"
   | "opponent_level_up"
   | "self_demolition"
-  | "opponent_demolition";
+  | "opponent_demolition"
+  | "cast_out_rim"
+  | "nebula_swap"
+  | "cataclysm";
 
 export interface ChanceCardDef {
   id: ChanceCardId;
   title: string;
   description: string;
   showdownOnly?: boolean;
+  mobiusOnly?: boolean;
 }
 
 export interface BuyDecisionState {
@@ -525,6 +576,9 @@ export type GameEventType =
   | "mystery_choice_resolved"
   | "mystery_no_target"
   | "set_bonus_awarded"
+  | "ring_unlocked"
+  | "dice_era_changed"
+  | "diagonal_escape"
   | "info";
 
 export interface GameEvent {
@@ -592,6 +646,35 @@ export interface GameState {
   salaryEndAnnounced: boolean;
   /** Color groups that have already received the one-time +1 level completion bonus this match. */
   setBonusAwardedGroups: PropertyGroupId[];
+  /** Current Möbius dice escalation era: 1 = 2d6, 2 = 3d6, 3 = 4d6. */
+  diceEra?: 1 | 2 | 3;
+  /** Highest Möbius ring unlocked so far (1 = Outer only, 2 = Mid revealed, 3 = Inner Core revealed). */
+  unlockedRings?: 1 | 2 | 3;
+  /** Player ID -> remaining rounds of Potlatch Pact rent immunity. */
+  potlatchImmunity?: Record<string, number>;
+  /** Secret heavy telemetry log captured exclusively during `mobius` matches for /dev export. */
+  mobiusTelemetry?: MobiusTelemetryEvent[];
+}
+
+export interface MobiusTelemetryEvent {
+  seq: number;
+  ts: number;
+  round: number;
+  elapsedMs: number;
+  diceEra: 1 | 2 | 3;
+  unlockedRings: 1 | 2 | 3;
+  alivePlayers: number;
+  type: GameEventType;
+  playerId?: string;
+  ring?: 0 | 1 | 2;
+  position?: number;
+  amount?: number;
+  diceCount?: number;
+  diceTotal?: number;
+  auctionRatio?: number;
+  auctionFloorRatio?: number;
+  turnDurationMs?: number;
+  note?: string;
 }
 
 export interface ActionResult {

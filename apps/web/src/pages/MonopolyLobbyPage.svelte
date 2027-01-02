@@ -26,7 +26,7 @@
   let creating = $state(false);
 
   // Room creation state
-  let mode = $state<"classic" | "speed" | "showdown" | "team2v2" | "custom">("classic");
+  let mode = $state<"classic" | "speed" | "showdown" | "team2v2" | "mobius" | "custom">("classic");
   let isPrivate = $state(false);
   let maxPlayers = $state(4);
   let rerollChargesEnabled = $state(true);
@@ -67,8 +67,22 @@
     { id: "speed", label: "Speed", hint: "2–5p · 45s + Speed Die" },
     { id: "showdown", label: "Showdown", hint: "3p · Pre-dealt" },
     { id: "team2v2", label: "Teams 2v2", hint: "4p · Alternating" },
+    { id: "mobius", label: "Möbius Citadel", hint: "4–8p · 3-Ring Spiral" },
     { id: "custom", label: "Custom", hint: "Your rules" },
   ];
+
+  let lastLobbyMode = $state<typeof mode>("classic");
+  $effect(() => {
+    if (mode !== lastLobbyMode) {
+      if (mode === "mobius") {
+        if (maxPlayers < 4) maxPlayers = 6;
+        rentTaxMode = "off";
+      } else if (lastLobbyMode === "mobius" && maxPlayers > 5) {
+        maxPlayers = 5;
+      }
+      lastLobbyMode = mode;
+    }
+  });
 
   function modeLabel(m: string): string {
     switch (m) {
@@ -80,6 +94,8 @@
         return "Showdown";
       case "team2v2":
         return "Teams 2v2";
+      case "mobius":
+        return "Möbius";
       case "custom":
         return "Custom";
       default:
@@ -95,6 +111,8 @@
         return "border-rose-700/45 bg-rose-200/80 text-rose-950";
       case "team2v2":
         return "border-sky-700/45 bg-sky-200/80 text-sky-950";
+      case "mobius":
+        return "border-purple-700/55 bg-purple-200/85 text-purple-950";
       case "custom":
         return "border-violet-700/45 bg-violet-200/80 text-violet-950";
       default:
@@ -178,7 +196,14 @@
         body: JSON.stringify({
           gameId: "monopoly",
           isPrivate,
-          maxPlayers: mode === "showdown" ? 3 : mode === "team2v2" ? 4 : maxPlayers,
+          maxPlayers:
+            mode === "showdown"
+              ? 3
+              : mode === "team2v2"
+                ? 4
+                : mode === "mobius"
+                  ? Math.min(8, Math.max(4, maxPlayers))
+                  : Math.min(5, Math.max(2, maxPlayers)),
           mode,
           rerollChargesEnabled,
           rentTaxMode,
@@ -421,9 +446,9 @@
           <!-- Max players + CTA -->
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             {#if mode !== "showdown" && mode !== "team2v2"}
-              <div class="flex items-center gap-2">
-                <span class="font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Seats</span>
-                {#each [2, 3, 4, 5] as n}
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="mr-0.5 font-mono text-[11px] font-bold uppercase tracking-wider opacity-70">Seats</span>
+                {#each mode === "mobius" ? [4, 5, 6, 7, 8] : [2, 3, 4, 5] as n}
                   <button
                     type="button"
                     class="h-10 w-10 rounded-[var(--radius-control)] border-2 font-mono text-sm font-bold {maxPlayers ===

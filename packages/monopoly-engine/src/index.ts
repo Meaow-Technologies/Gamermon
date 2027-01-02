@@ -1,5 +1,6 @@
 export * from "./types.js";
 export * from "./rng.js";
+export * from "./mobius.js";
 export * from "./board.js";
 export * from "./modes.js";
 export * from "./chance.js";

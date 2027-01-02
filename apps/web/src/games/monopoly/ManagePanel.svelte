@@ -1,10 +1,10 @@
 <script lang="ts">
   import {
     getCompany,
+    getGroupsFor,
     getMaxBuildLevel,
     getUnmortgageCost,
     ownsFullGroup,
-    PROPERTY_GROUPS,
     type PropertyState,
     type RulesConfig,
   } from "@gamermon/monopoly-engine";
@@ -51,6 +51,8 @@
     tab = initialTab;
   });
 
+  const layout = $derived(rules.boardLayout ?? "classic40");
+  const groups = $derived(getGroupsFor(layout));
   const shortfall = $derived(debt ? Math.max(0, debt.amountOwed - debt.cash) : 0);
 
   const activeMortgages = $derived(
@@ -58,7 +60,7 @@
       .filter((p) => p.ownerId === viewerId && p.mortgaged)
       .sort((a, b) => (a.mortgageRoundsLeft ?? 99) - (b.mortgageRoundsLeft ?? 99))
       .map((prop) => {
-        const c = getCompany(prop.position);
+        const c = getCompany(prop.position, layout);
         return {
           prop,
           c,
@@ -71,7 +73,7 @@
 
   const buildRows = $derived(
     upgradablePositions.map((pos) => {
-      const c = getCompany(pos);
+      const c = getCompany(pos, layout);
       return { pos, c, p: properties[pos]!, cap: getMaxBuildLevel(properties, viewerId, c.group, rules) };
     }),
   );
@@ -79,7 +81,7 @@
   const sellRows = $derived(
     sellablePositions
       .map((pos) => {
-        const c = getCompany(pos);
+        const c = getCompany(pos, layout);
         const p = properties[pos]!;
         const refund = Math.floor((c.buildCost ?? 0) * rules.buildingSellBackRatio);
         return { pos, c, p, refund };
@@ -90,8 +92,8 @@
   const mortRows = $derived(
     mortgageablePositions
       .map((pos) => {
-        const c = getCompany(pos);
-        const inFullSet = ownsFullGroup(properties, viewerId, c.group);
+        const c = getCompany(pos, layout);
+        const inFullSet = ownsFullGroup(properties, viewerId, c.group, layout);
         return { pos, c, inFullSet, value: c.mortgageValue };
       })
       .sort((a, b) => {
@@ -106,15 +108,15 @@
     return Object.values(properties)
       .filter((p) => p.ownerId === viewerId && p.buildingLevel > 0 && !sellableSet.has(p.position))
       .map((p) => {
-        const c = getCompany(p.position);
-        const higherPos = PROPERTY_GROUPS[c.group].positions.find(
+        const c = getCompany(p.position, layout);
+        const higherPos = groups[c.group].positions.find(
           (pos) => properties[pos]?.ownerId === viewerId && (properties[pos]?.buildingLevel ?? 0) > p.buildingLevel,
         );
         return {
           pos: p.position,
           c,
           level: p.buildingLevel,
-          higherName: higherPos !== undefined ? getCompany(higherPos).name : "higher tile",
+          higherName: higherPos !== undefined ? getCompany(higherPos, layout).name : "higher tile",
         };
       });
   });
@@ -154,7 +156,7 @@
         c: m.c,
         amount: m.value,
         subtitle: m.inFullSet
-          ? `Breaks full ${PROPERTY_GROUPS[m.c.group].name} set · ${rules.mortgageDurationRounds}r to redeem`
+          ? `Breaks full ${groups[m.c.group].name} set · ${rules.mortgageDurationRounds}r to redeem`
           : `Single tile · ${rules.mortgageDurationRounds}r to redeem`,
         inFullSet: m.inFullSet,
         recommended: false,

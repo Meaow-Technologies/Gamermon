@@ -378,7 +378,14 @@ export function checkInvariants(state: GameState): Violation[] {
       }
       if (phase.kind === "game_over") {
         push("state.pending-m1-at-game-over", "medium", "pendingM1PlayerId left set at game over");
-      } else if (phase.kind !== "buy_decision" && phase.kind !== "auction" && phase.kind !== "debt") {
+      } else if (
+        phase.kind !== "buy_decision" &&
+        phase.kind !== "auction" &&
+        phase.kind !== "sealed_auction" &&
+        phase.kind !== "debt" &&
+        phase.kind !== "mystery_choice" &&
+        phase.kind !== "casino"
+      ) {
         push("state.pending-m1-phase", "high", "pending Mr. Monopoly move outside a decision/auction/debt phase", {
           phase: phase.kind,
         });

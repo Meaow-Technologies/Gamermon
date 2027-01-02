@@ -1,23 +1,27 @@
 <script lang="ts">
-  import { COMPANY_SPACES, PROPERTY_GROUPS, type PropertyGroupId, type PropertyState } from "@gamermon/monopoly-engine";
+  import { getCompaniesFor, getGroupsFor, type BoardLayout, type CompanySpace, type PropertyGroupId, type PropertyState } from "@gamermon/monopoly-engine";
   import { fmtCash, getSectorVar } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
 
   let {
     viewerId,
     properties,
+    layout = "classic40",
     onInspect,
     onClose,
   }: {
     viewerId: string;
     properties: Record<number, PropertyState>;
+    layout?: BoardLayout;
     onInspect: (position: number) => void;
     onClose: () => void;
   } = $props();
 
   const grouped = $derived.by(() => {
-    const map = new Map<PropertyGroupId, typeof COMPANY_SPACES[number][]>();
-    for (const c of COMPANY_SPACES) {
+    const companies = getCompaniesFor(layout);
+    const groups = getGroupsFor(layout);
+    const map = new Map<PropertyGroupId, CompanySpace[]>();
+    for (const c of companies) {
       if (properties[c.position]?.ownerId !== viewerId) continue;
       const list = map.get(c.group) ?? [];
       list.push(c);
@@ -25,7 +29,7 @@
     }
     return [...map.entries()].map(([groupId, items]) => ({
       groupId,
-      info: PROPERTY_GROUPS[groupId],
+      info: groups[groupId],
       items: items.map((company) => ({ company, prop: properties[company.position]! })),
     }));
   });

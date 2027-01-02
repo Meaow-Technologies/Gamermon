@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PlayerState, PropertyState } from "@gamermon/monopoly-engine";
+  import type { BoardLayout, PlayerState, PropertyState } from "@gamermon/monopoly-engine";
   import { getNetWorth } from "@gamermon/monopoly-engine";
   import type { MatchEndReport } from "@gamermon/shared";
   import { auth, openAuthModal } from "../../lib/auth.svelte.js";
@@ -14,6 +14,7 @@
     viewerId,
     seatColorIndexById = {},
     isHost,
+    layout = "classic40",
     matchReport = null,
     onRematch,
     onClose,
@@ -24,6 +25,7 @@
     viewerId: string;
     seatColorIndexById?: Record<string, number>;
     isHost: boolean;
+    layout?: BoardLayout;
     matchReport?: MatchEndReport | null;
     onRematch: () => void;
     onClose?: () => void;
@@ -33,14 +35,14 @@
     [...players]
       .sort((a, b) => {
         if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
-        return getNetWorth(b, properties) - getNetWorth(a, properties);
+        return getNetWorth(b, properties, layout) - getNetWorth(a, properties, layout);
       })
       .map((p, idx) => ({
         playerId: p.isBot ? null : p.id,
         displayName: p.name,
         isBot: p.isBot,
         placement: idx + 1,
-        netWorth: p.bankrupt ? 0 : getNetWorth(p, properties),
+        netWorth: p.bankrupt ? 0 : getNetWorth(p, properties, layout),
         bankrupt: p.bankrupt,
         tok: getSeatToken(seatColorIndexById[p.id] ?? players.findIndex((x) => x.id === p.id)),
       })),

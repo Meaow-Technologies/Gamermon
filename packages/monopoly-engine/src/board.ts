@@ -1,5 +1,18 @@
+import {
+  getMobiusRing,
+  MOBIUS_BOARD_SIZE,
+  MOBIUS_CASINO_POS,
+  MOBIUS_COMPANY_SPACES,
+  MOBIUS_JAIL_POS,
+  MOBIUS_MAX_COMPANY_PRICE,
+  MOBIUS_PROPERTY_GROUPS,
+  MOBIUS_SPACES,
+  MYTHIC_GATE_RENT_BY_COUNT,
+} from "./mobius.js";
 import type {
+  BoardLayout,
   BoardSpace,
+  ClassicPropertyGroupId,
   ColorGroupInfo,
   CompanySpace,
   PropertyGroupId,
@@ -15,7 +28,7 @@ export const POSITION_JAIL = 10;
 export const POSITION_CASINO = 20;
 
 /** All 10 industry/color groups matching monopoly-game.io/en. */
-export const PROPERTY_GROUPS: Record<PropertyGroupId, ColorGroupInfo> = {
+export const PROPERTY_GROUPS: Record<ClassicPropertyGroupId, ColorGroupInfo> = {
   supermarkets: {
     id: "supermarkets",
     name: "Supermarkets",
@@ -472,19 +485,63 @@ export const CHANCE_POSITIONS: readonly number[] = BOARD_SPACES.filter(
   (s) => s.kind === "chance",
 ).map((s) => s.position);
 
-/** Returns a board space by position (wraps mod 40). */
-export function getSpace(position: number): BoardSpace {
-  const normalized = ((position % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
-  const space = BOARD_SPACES[normalized];
+/** Returns the total number of squares on the given board layout. */
+export function getBoardSizeFor(layout: BoardLayout = "classic40"): number {
+  return layout === "mobius64" ? MOBIUS_BOARD_SIZE : BOARD_SIZE;
+}
+
+/** Returns all spaces for the given board layout. */
+export function getSpacesFor(layout: BoardLayout = "classic40"): readonly BoardSpace[] {
+  return layout === "mobius64" ? MOBIUS_SPACES : BOARD_SPACES;
+}
+
+/** Returns all buyable company spaces for the given board layout. */
+export function getCompaniesFor(layout: BoardLayout = "classic40"): readonly CompanySpace[] {
+  return layout === "mobius64" ? MOBIUS_COMPANY_SPACES : COMPANY_SPACES;
+}
+
+/** Returns the property group dictionary for the given board layout. */
+export function getGroupsFor(layout: BoardLayout = "classic40"): Record<PropertyGroupId, ColorGroupInfo> {
+  return layout === "mobius64"
+    ? MOBIUS_PROPERTY_GROUPS
+    : (PROPERTY_GROUPS as Record<PropertyGroupId, ColorGroupInfo>);
+}
+
+/** Returns the Jail square position for the given board layout. */
+export function getJailPositionFor(layout: BoardLayout = "classic40"): number {
+  return layout === "mobius64" ? MOBIUS_JAIL_POS : POSITION_JAIL;
+}
+
+/** Returns the Casino square position for the given board layout. */
+export function getCasinoPositionFor(layout: BoardLayout = "classic40"): number {
+  return layout === "mobius64" ? MOBIUS_CASINO_POS : POSITION_CASINO;
+}
+
+/** Returns the highest base company price on the given board layout. */
+export function getMaxCompanyPriceFor(layout: BoardLayout = "classic40"): number {
+  return layout === "mobius64" ? MOBIUS_MAX_COMPANY_PRICE : 4000;
+}
+
+/** Returns the ring index (0/1/2) on mobius64, or 0 on classic40. */
+export function getRingFor(layout: BoardLayout = "classic40", position: number): 0 | 1 | 2 {
+  return layout === "mobius64" ? getMobiusRing(position) : 0;
+}
+
+/** Returns a board space by position (wraps mod boardSize). */
+export function getSpace(position: number, layout: BoardLayout = "classic40"): BoardSpace {
+  const size = getBoardSizeFor(layout);
+  const spaces = getSpacesFor(layout);
+  const normalized = ((position % size) + size) % size;
+  const space = spaces[normalized];
   if (!space) {
-    throw new Error(`Invalid board position: ${position}`);
+    throw new Error(`Invalid board position: ${position} (${layout})`);
   }
   return space;
 }
 
 /** Returns a company space by position, or throws if not a company. */
-export function getCompany(position: number): CompanySpace {
-  const space = getSpace(position);
+export function getCompany(position: number, layout: BoardLayout = "classic40"): CompanySpace {
+  const space = getSpace(position, layout);
   if (space.kind !== "company") {
     throw new Error(`Board position ${position} (${space.name}) is not a company`);
   }
@@ -492,17 +549,17 @@ export function getCompany(position: number): CompanySpace {
 }
 
 /** Looks up a company by id or case-insensitive name. */
-export function findCompany(query: string): CompanySpace | undefined {
+export function findCompany(query: string, layout: BoardLayout = "classic40"): CompanySpace | undefined {
   const q = query.trim().toLowerCase();
-  return COMPANY_SPACES.find(
+  return getCompaniesFor(layout).find(
     (c) => c.id === q || c.name.toLowerCase() === q || c.name.toLowerCase().includes(q),
   );
 }
 
-/** Creates the initial unowned property state map for all 28 companies. */
-export function createInitialProperties(): Record<number, PropertyState> {
+/** Creates the initial unowned property state map for all companies on the given layout. */
+export function createInitialProperties(layout: BoardLayout = "classic40"): Record<number, PropertyState> {
   const props: Record<number, PropertyState> = {};
-  for (const company of COMPANY_SPACES) {
+  for (const company of getCompaniesFor(layout)) {
     props[company.position] = {
       position: company.position,
       ownerId: null,
@@ -519,8 +576,10 @@ export function ownsFullGroup(
   properties: Record<number, PropertyState>,
   ownerId: string,
   group: PropertyGroupId,
+  layout: BoardLayout = "classic40",
 ): boolean {
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layout)[group];
+  if (!info || info.positions.length === 0) return false;
   return info.positions.every((pos) => properties[pos]?.ownerId === ownerId);
 }
 
@@ -528,8 +587,9 @@ export function ownsFullGroup(
 export function groupHasMortgage(
   properties: Record<number, PropertyState>,
   group: PropertyGroupId,
+  layout: BoardLayout = "classic40",
 ): boolean {
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layout)[group];
   return info.positions.some((pos) => properties[pos]?.mortgaged === true);
 }
 
@@ -537,8 +597,9 @@ export function groupHasMortgage(
 export function groupHasBuildings(
   properties: Record<number, PropertyState>,
   group: PropertyGroupId,
+  layout: BoardLayout = "classic40",
 ): boolean {
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layout)[group];
   return info.positions.some((pos) => (properties[pos]?.buildingLevel ?? 0) > 0);
 }
 
@@ -547,8 +608,9 @@ export function countUnmortgagedInGroup(
   properties: Record<number, PropertyState>,
   ownerId: string,
   group: PropertyGroupId,
+  layout: BoardLayout = "classic40",
 ): number {
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layout)[group];
   return info.positions.filter((pos) => {
     const p = properties[pos];
     return p?.ownerId === ownerId && !p.mortgaged;
@@ -562,31 +624,31 @@ export function getUnmortgageCost(company: CompanySpace): number {
 
 /**
  * Calculates the rent owed when landing on an owned, unmortgaged company.
- * Follows monopoly-game.io/en rules:
- * - Bare lot: base rent.
- * - Full color group with NO mortgaged properties in the group: 2x base rent.
- * - Buildings (1-5): value from rentTable.
- * - Finance: $250 / $500 / $1,000 / $2,000 by count of unmortgaged Finance owned.
- * - Industry: 100x dice total (1 unmortgaged) or 250x dice total (2 unmortgaged).
  */
 export function calculateRent(
   position: number,
   properties: Record<number, PropertyState>,
   diceTotal: number,
+  layout: BoardLayout = "classic40",
 ): number {
-  const company = getCompany(position);
+  const company = getCompany(position, layout);
   const prop = properties[position];
   if (!prop || !prop.ownerId || prop.mortgaged) {
     return 0;
   }
 
   if (company.group === "finance") {
-    const count = countUnmortgagedInGroup(properties, prop.ownerId, "finance");
+    const count = countUnmortgagedInGroup(properties, prop.ownerId, "finance", layout);
     return FINANCE_RENT_BY_COUNT[count as 0 | 1 | 2 | 3 | 4] ?? 0;
   }
 
+  if (company.group === "mythic_gates") {
+    const count = countUnmortgagedInGroup(properties, prop.ownerId, "mythic_gates", layout);
+    return MYTHIC_GATE_RENT_BY_COUNT[count as 0 | 1 | 2] ?? 0;
+  }
+
   if (company.group === "industry") {
-    const count = countUnmortgagedInGroup(properties, prop.ownerId, "industry");
+    const count = countUnmortgagedInGroup(properties, prop.ownerId, "industry", layout);
     if (count >= 2) return diceTotal * INDUSTRY_MULTIPLIER_BOTH;
     if (count === 1) return diceTotal * INDUSTRY_MULTIPLIER_ONE;
     return 0;
@@ -597,9 +659,8 @@ export function calculateRent(
     return table[prop.buildingLevel];
   }
 
-  const hasMonopoly = ownsFullGroup(properties, prop.ownerId, company.group);
-  const anyMortgaged = groupHasMortgage(properties, company.group);
-  // monopoly-game.io rule: a single mortgaged lot breaks double rent for the whole group
+  const hasMonopoly = ownsFullGroup(properties, prop.ownerId, company.group, layout);
+  const anyMortgaged = groupHasMortgage(properties, company.group, layout);
   return hasMonopoly && !anyMortgaged ? table[0] * 2 : table[0];
 }
 
@@ -607,11 +668,13 @@ export function calculateRent(
 export function findNextPosition(
   from: number,
   predicate: (pos: number) => boolean,
+  layout: BoardLayout = "classic40",
 ): { position: number; passedGo: boolean } {
-  for (let step = 1; step <= BOARD_SIZE; step++) {
-    const pos = (from + step) % BOARD_SIZE;
+  const size = getBoardSizeFor(layout);
+  for (let step = 1; step <= size; step++) {
+    const pos = (from + step) % size;
     if (predicate(pos)) {
-      return { position: pos, passedGo: from + step >= BOARD_SIZE };
+      return { position: pos, passedGo: from + step >= size };
     }
   }
   return { position: from, passedGo: false };
@@ -621,11 +684,13 @@ export function findNextPosition(
 export function advanceBy(
   from: number,
   steps: number,
+  layout: BoardLayout = "classic40",
 ): { position: number; passedGo: boolean } {
+  const size = getBoardSizeFor(layout);
   const raw = from + steps;
   return {
-    position: ((raw % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE,
-    passedGo: steps > 0 && raw >= BOARD_SIZE,
+    position: ((raw % size) + size) % size,
+    passedGo: steps > 0 && raw >= size,
   };
 }
 
@@ -633,8 +698,10 @@ export function advanceBy(
 export function advanceTo(
   from: number,
   target: number,
+  layout: BoardLayout = "classic40",
 ): { position: number; passedGo: boolean } {
-  const normTarget = ((target % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
+  const size = getBoardSizeFor(layout);
+  const normTarget = ((target % size) + size) % size;
   return {
     position: normTarget,
     passedGo: normTarget < from,

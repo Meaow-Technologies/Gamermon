@@ -59,7 +59,8 @@ self.onmessage = (event: MessageEvent<SimRequest>) => {
     });
 
     let steps = 0;
-    while (state.phase.kind !== "game_over" && steps < 4500) {
+    const maxSteps = req.mode === "mobius" ? 9000 : 4500;
+    while (state.phase.kind !== "game_over" && steps < maxSteps) {
       nowMs += 15_000;
       const res = runBotStep(state, nowMs, rng);
       if (!res || !res.ok) break;

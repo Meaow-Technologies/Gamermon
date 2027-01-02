@@ -41,9 +41,23 @@
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
       <div class="font-bold">Unbiased Dice &amp; Reroll ({rules.rerollChargesEnabled ? "On" : "Off"})</div>
       <p class="mt-0.5 opacity-80">
-        Pure unbiased 2d6 via CSPRNG + SHA-256 live table entropy and exact rejection sampling (no bag cushion, no streak guardrail). Passing GO while salary is active grants max 1 ⚡ Reroll Charge (kept even after salary ends).
+        {#if rules.diceEscalationEnabled}
+          Escalating unbiased dice: Era I (2d6) → Era II (3d6 at Inner Core or R{rules.era2RoundTrigger ?? 8}) → Era III (4d6 at ≤50% alive or R{rules.era3RoundTrigger ?? 16}). Pure CSPRNG + SHA-256 live entropy.
+        {:else}
+          Pure unbiased 2d6 via CSPRNG + SHA-256 live table entropy and exact rejection sampling (no bag cushion, no streak guardrail).
+        {/if}
+        Passing GO while salary is active grants max 1 ⚡ Reroll Charge (kept even after salary ends).
       </p>
     </div>
+
+    {#if rules.boardLayout === "mobius64"}
+      <div class="rounded border border-amber-500/60 bg-amber-100/70 p-2.5">
+        <div class="font-bold">Möbius Citadel (64-Tile 3-Ring Spiral)</div>
+        <p class="mt-0.5 opacity-85">
+          Outer Realm (0–31, real companies) → Mythic Ring (32–51, sects &amp; pantheons) → Inner Core (52–62, absolute nebulas) → Diagonal Escape (63 → GO, +{fmtCash(rules.diagonalEscapeBonus ?? 3500)} while salary is active). Shortcuts open only via Mystery Tarot cards.
+        </p>
+      </div>
+    {/if}
 
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
       <div class="font-bold">Economy-Aware Anonymous Auctions</div>
@@ -65,9 +79,13 @@
     </div>
 
     <div class="rounded border border-paper-rule bg-white/60 p-2.5">
-      <div class="font-bold">24-Card Mystery Deck (Public Reveal)</div>
+      <div class="font-bold">{rules.boardLayout === "mobius64" ? "31-Card Möbius Tarot Deck" : "24-Card Mystery Deck"} (Public Reveal)</div>
       <p class="mt-0.5 opacity-80">
-        24 standard cards (25 in Showdown / Field Destruction). Every drawn card is revealed to everyone — includes Shared Cash Gift ({fmtCash(rules.sharedCashGiftAmount)} each), Self/Other Level Up (bypasses Logic 1 cap), Self/Other Demolition, and Surprise Auction.
+        {#if rules.boardLayout === "mobius64"}
+          31 cards publicly revealed — includes Dimensional Ascent, Scenario Breach, Cast Out to Rim, Nebula Swap, Dokkaebi Tribute, Cataclysm, Potlatch Pact, and Surprise Auction.
+        {:else}
+          24 standard cards (25 in Showdown / Field Destruction). Every drawn card is revealed to everyone — includes Shared Cash Gift ({fmtCash(rules.sharedCashGiftAmount)} each), Self/Other Level Up (bypasses Logic 1 cap), Self/Other Demolition, and Surprise Auction.
+        {/if}
       </p>
     </div>
   </div>

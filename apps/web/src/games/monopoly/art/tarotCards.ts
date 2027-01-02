@@ -229,6 +229,63 @@ export const TAROT_BY_CARD_ID: Record<string, TarotMeta> = {
     glow: "rgba(248, 113, 113, 0.6)",
     tagline: "Shockwaves tear the sector",
   },
+  // ── Möbius Citadel Exclusive Tarot Cards ─────────────────────────────────
+  dimensional_ascent: {
+    numeral: "XXV",
+    arcana: "THE STAIRWAY",
+    effect: "portal",
+    accent: "#38bdf8",
+    glow: "rgba(56, 189, 248, 0.6)",
+    tagline: "Tear a seam inward toward the Core",
+  },
+  cast_out_rim: {
+    numeral: "XXVI",
+    arcana: "THE EXILE",
+    effect: "jail",
+    accent: "#fb7185",
+    glow: "rgba(251, 113, 133, 0.6)",
+    tagline: "Banish a rival to the Outer Rim",
+  },
+  nebula_swap: {
+    numeral: "XXVII",
+    arcana: "THE MIRROR",
+    effect: "auction",
+    accent: "#a78bfa",
+    glow: "rgba(167, 139, 250, 0.6)",
+    tagline: "Two souls trade places across rings",
+  },
+  scenario_breach: {
+    numeral: "XXVIII",
+    arcana: "THE RIFT",
+    effect: "portal",
+    accent: "#2dd4bf",
+    glow: "rgba(45, 212, 191, 0.6)",
+    tagline: "A hidden shortcut yawns wide open",
+  },
+  dokkaebi_tribute: {
+    numeral: "XXIX",
+    arcana: "THE LEDGER",
+    effect: "drain",
+    accent: "#f59e0b",
+    glow: "rgba(245, 158, 11, 0.58)",
+    tagline: "The Star Stream collects its toll",
+  },
+  cataclysm: {
+    numeral: "XXX",
+    arcana: "THE CATACLYSM",
+    effect: "quake",
+    accent: "#ef4444",
+    glow: "rgba(239, 68, 68, 0.65)",
+    tagline: "A ring trembles; one tower falls",
+  },
+  potlatch_pact: {
+    numeral: "XXXI",
+    arcana: "THE COVENANT",
+    effect: "gift",
+    accent: "#34d399",
+    glow: "rgba(52, 211, 153, 0.6)",
+    tagline: "Offer wealth; walk untouched for a round",
+  },
 };
 
 export function getTarotMeta(cardId: string): TarotMeta {

@@ -1,4 +1,4 @@
-import type { DiceRoll, GameEvent, PlayerState } from "@gamermon/monopoly-engine";
+import { getBoardSizeFor, getJailPositionFor, type BoardLayout, type DiceRoll, type GameEvent, type PlayerState } from "@gamermon/monopoly-engine";
 import { fmtCash } from "./art/boardData.js";
 
 export type TileFxKind = "buy" | "build" | "bonus" | "demolish" | "land";
@@ -97,6 +97,7 @@ export class MonopolyMotion {
   casinoReveal = $state<CasinoReveal | null>(null);
 
   private initialized = false;
+  private layout: BoardLayout = "classic40";
   private lastSeq = 0;
   private nextId = 1;
   private timers = new Set<ReturnType<typeof setTimeout>>();
@@ -146,7 +147,13 @@ export class MonopolyMotion {
     this.flushDeferred();
   }
 
-  ingest(events: GameEvent[], players: PlayerState[], seatColorFor: (playerId: string) => string): void {
+  ingest(
+    events: GameEvent[],
+    players: PlayerState[],
+    seatColorFor: (playerId: string) => string,
+    layout: BoardLayout = "classic40",
+  ): void {
+    this.layout = layout;
     const nextPos = { ...this.visualPositions };
     const latest: Record<string, number> = {};
     for (const p of players) latest[p.id] = p.position;
@@ -228,9 +235,14 @@ export class MonopolyMotion {
         if (rollEvent!.type === "reroll_used") {
           this.showBanner("⚡ REROLL!", `${rollerName} spent a Reroll Charge`, "gold");
           if (rollEvent!.playerId) this.pushCashFloat(rollEvent!.playerId, "⚡ -1", "spark");
-        } else if (roll?.isTriple) {
+        } else if (roll?.isQuad) {
+          this.showBanner("QUAD BREAK!", `${rollerName} hit 4-of-a-kind (+$3,000)!`, "gold");
+          this.triggerShake(false);
+        } else if (roll?.isTriple && roll.speedDie !== null) {
           this.showBanner("TRIPLE!", `${rollerName} can jump anywhere!`, "gold");
           this.triggerShake(false);
+        } else if (roll?.isTriple) {
+          this.showBanner("TRIPLE!", `${rollerName} earns a bonus turn!`, "gold");
         } else if (roll?.isDoubles) {
           this.showBanner("DOUBLES!", `${rollerName} rolled ${roll.die1}+${roll.die2}`, "accent");
         }
@@ -285,8 +297,12 @@ export class MonopolyMotion {
             if (ev.type === "reroll_used") {
               this.showBanner("⚡ REROLL!", `${playerName(pid)} spent a Reroll Charge`, "gold");
               if (pid) this.pushCashFloat(pid, "⚡ -1", "spark");
-            } else if (roll?.isTriple) {
+            } else if (roll?.isQuad) {
+              this.showBanner("QUAD BREAK!", `${playerName(pid)} hit 4-of-a-kind (+$3,000)!`, "gold");
+            } else if (roll?.isTriple && roll.speedDie !== null) {
               this.showBanner("TRIPLE!", `${playerName(pid)} can jump anywhere!`, "gold");
+            } else if (roll?.isTriple) {
+              this.showBanner("TRIPLE!", `${playerName(pid)} earns a bonus turn!`, "gold");
             } else if (roll?.isDoubles) {
               this.showBanner("DOUBLES!", `${playerName(pid)} rolled ${roll.die1}+${roll.die2}`, "accent");
             }
@@ -305,15 +321,46 @@ export class MonopolyMotion {
         }
 
         case "sent_to_jail": {
+          const jailPos = getJailPositionFor(this.layout);
           runOrDefer(() => {
             if (pid) {
               this.cancelMoveTimer(pid);
-              this.visualPositions = { ...this.visualPositions, [pid]: 10 };
+              this.visualPositions = { ...this.visualPositions, [pid]: jailPos };
               this.triggerHop(pid, true);
-              this.triggerTileFx(10, "demolish", "#ef4444");
+              this.triggerTileFx(jailPos, "demolish", "#ef4444");
             }
             this.showBanner("SENT TO JAIL!", playerName(pid), "loss");
             this.triggerShake(reduced);
+          });
+          break;
+        }
+
+        case "ring_unlocked": {
+          const unlocked = Number(d.unlockedRings ?? 2);
+          const ringLabel = unlocked === 3 ? "INNER CORE UNLOCKED!" : "MYTHIC RING UNLOCKED!";
+          runOrDefer(() => {
+            this.showBanner(ringLabel, ev.message, "gold");
+            this.triggerShake(reduced);
+          });
+          break;
+        }
+
+        case "dice_era_changed": {
+          const diceEra = Number(d.diceEra ?? 2);
+          const diceLabel = diceEra === 3 ? "ERA III · 4D6!" : "ERA II · 3D6!";
+          runOrDefer(() => {
+            this.showBanner(diceLabel, ev.message, "accent");
+            this.triggerShake(reduced);
+          });
+          break;
+        }
+
+        case "diagonal_escape": {
+          const bonus = Number(d.bonus ?? d.amount ?? 0);
+          runOrDefer(() => {
+            if (pid && bonus > 0) this.pushCashFloat(pid, `+${fmtCash(bonus)}`, "gain");
+            this.triggerTileFx(0, "bonus", "#facc15");
+            this.showBanner("DIAGONAL ESCAPE!", `${playerName(pid)} +${fmtCash(bonus)}`, "gold");
           });
           break;
         }
@@ -556,10 +603,11 @@ export class MonopolyMotion {
       return;
     }
 
-    const fwd = (to - from + 40) % 40;
-    const bwd = (from - to + 40) % 40;
+    const size = getBoardSizeFor(this.layout);
+    const fwd = (to - from + size) % size;
+    const bwd = (from - to + size) % size;
 
-    if (fwd > 15 && bwd > 6) {
+    if (fwd > 18 && bwd > 6) {
       this.moveStepMs = { ...this.moveStepMs, [playerId]: 560 };
       this.visualPositions = { ...this.visualPositions, [playerId]: to };
       this.triggerHop(playerId, true);
@@ -571,12 +619,12 @@ export class MonopolyMotion {
     const dir = bwd <= 6 && bwd < fwd ? -1 : 1;
     const totalSteps = dir === 1 ? fwd : bwd;
     // Deliberate, silky 60fps glide speed per tile so the player's bead is effortless to follow!
-    const stepMs = totalSteps >= 9 ? 260 : totalSteps >= 5 ? 290 : 320;
+    const stepMs = totalSteps >= 12 ? 210 : totalSteps >= 9 ? 250 : totalSteps >= 5 ? 280 : 310;
     this.moveStepMs = { ...this.moveStepMs, [playerId]: stepMs };
 
     const path: number[] = [];
     for (let i = 1; i <= totalSteps; i++) {
-      path.push((from + dir * i + 40) % 40);
+      path.push((from + dir * i + size) % size);
     }
 
     let stepIdx = 0;

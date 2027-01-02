@@ -12,7 +12,7 @@
     speed?: boolean;
     size?: number;
     rolling?: boolean;
-    variant?: 0 | 1 | 2;
+    variant?: number;
   } = $props();
 
   const half = $derived(size / 2);
@@ -40,9 +40,10 @@
     bus: { x: -90, y: 0, z: 0 },
   };
 
+  const v = $derived(((variant % 3) + 3) % 3);
   const rot = $derived((speed ? SPEED_ROT[String(value)] : TARGET_ROT[String(value)]) ?? { x: 0, y: 0, z: 0 });
   const endRotStyle = $derived(
-    `--rx: ${rot.x + (variant === 1 ? -8 : variant === 2 ? 6 : 4)}deg; --ry: ${rot.y + (variant === 1 ? 10 : variant === 2 ? -8 : -6)}deg; --rz: ${variant === 0 ? -7 : variant === 1 ? 9 : -4}deg; --end-rx: ${rot.x}deg; --end-ry: ${rot.y}deg; --end-rz: ${variant === 0 ? -5 : variant === 1 ? 7 : -2}deg;`,
+    `--rx: ${rot.x + (v === 1 ? -8 : v === 2 ? 6 : 4)}deg; --ry: ${rot.y + (v === 1 ? 10 : v === 2 ? -8 : -6)}deg; --rz: ${v === 0 ? -7 : v === 1 ? 9 : -4}deg; --end-rx: ${rot.x}deg; --end-ry: ${rot.y}deg; --end-rz: ${v === 0 ? -5 : v === 1 ? 7 : -2}deg;`,
   );
 
   const PIPS: Record<number, Array<[number, number]>> = {
@@ -83,9 +84,9 @@
   <!-- Grounded soft felt shadow (radial-gradient instead of expensive blur filter!) -->
   <div
     class="pointer-events-none absolute -bottom-2.5 h-3.5 w-[96%] rounded-full {rolling
-      ? variant === 0
+      ? v === 0
         ? 'gm-die3d-shadow-a'
-        : variant === 1
+        : v === 1
           ? 'gm-die3d-shadow-b'
           : 'gm-die3d-shadow-c'
       : 'opacity-55'}"
@@ -95,13 +96,13 @@
   <!-- 3D Cube -->
   <div
     class="gm-die3d-cube relative h-full w-full {rolling
-      ? variant === 0
+      ? v === 0
         ? 'gm-die3d-throw-a'
-        : variant === 1
+        : v === 1
           ? 'gm-die3d-throw-b'
           : 'gm-die3d-throw-c'
       : ''}"
-    style="transform-style: preserve-3d; {endRotStyle} transform: rotateX({rot.x}deg) rotateY({rot.y}deg) rotateZ({variant === 0 ? -5 : variant === 1 ? 7 : -2}deg);"
+    style="transform-style: preserve-3d; {endRotStyle} transform: rotateX({rot.x}deg) rotateY({rot.y}deg) rotateZ({v === 0 ? -5 : v === 1 ? 7 : -2}deg);"
   >
     {#each faces as f (f.key)}
       <div

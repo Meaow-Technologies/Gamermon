@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { getMaxBuildLevel, getUnmortgageCost, groupHasMortgage, ownsFullGroup } from "@gamermon/monopoly-engine";
+  import { getGroupsFor, getMaxBuildLevel, getUnmortgageCost, groupHasMortgage, ownsFullGroup } from "@gamermon/monopoly-engine";
   import type { PlayerState, PropertyState, RulesConfig } from "@gamermon/monopoly-engine";
-  import { fmtCash, getSectorVar, PROPERTY_GROUPS, type BoardSpace } from "./art/boardData.js";
+  import { fmtCash, getSectorVar, type BoardSpace } from "./art/boardData.js";
   import CompanyEmblem from "./art/CompanyEmblem.svelte";
   import { getSeatToken } from "./art/tokens.js";
 
@@ -37,6 +37,8 @@
     onClose: () => void;
   } = $props();
 
+  const layout = $derived(rules.boardLayout ?? "classic40");
+  const groups = $derived(getGroupsFor(layout));
   const property = $derived(space.kind === "company" ? properties[space.position] : undefined);
   const ownerIdx = $derived(
     property?.ownerId ? players.findIndex((p) => p.id === property.ownerId) : -1,
@@ -68,8 +70,8 @@
     if (space.kind !== "company" || !owner || property?.mortgaged) return null;
     if (
       property?.buildingLevel === 0 &&
-      ownsFullGroup(properties, owner.id, space.group) &&
-      !groupHasMortgage(properties, space.group)
+      ownsFullGroup(properties, owner.id, space.group, layout) &&
+      !groupHasMortgage(properties, space.group, layout)
     ) {
       return -1;
     }
@@ -105,7 +107,7 @@
         ✕
       </button>
       <div class="truncate px-7 font-mono text-[9px] font-extrabold uppercase tracking-[0.13em] opacity-90">
-        {PROPERTY_GROUPS[space.group].name}
+        {groups[space.group].name}
       </div>
       <h3 class="mt-0.5 truncate px-5 font-display text-lg font-black uppercase tracking-tight leading-tight">
         {space.name}
@@ -174,6 +176,11 @@
           <div class="flex justify-between"><span>2 Finance owned</span><span class="font-extrabold">$500</span></div>
           <div class="flex justify-between"><span>3 Finance owned</span><span class="font-extrabold">$1,000</span></div>
           <div class="flex justify-between"><span>4 Finance owned</span><span class="font-extrabold">$2,000</span></div>
+        </div>
+      {:else if space.group === "mythic_gates"}
+        <div class="space-y-1 font-mono text-[12.5px] tabular-nums">
+          <div class="flex justify-between"><span>1 World Gate owned</span><span class="font-extrabold">$1,000</span></div>
+          <div class="flex justify-between"><span>2 World Gates owned</span><span class="font-extrabold">$3,000</span></div>
         </div>
       {:else}
         <div class="space-y-1 font-mono text-[12.5px]">
@@ -275,11 +282,17 @@
         {:else if space.kind === "casino"}
           Bet {fmtCash(rules.casinoBetAmount)}, pick 1–3 numbers (1–6) for 6× / 3× / 2× payout plus a 1-in-20 shot at the progressive jackpot.
         {:else if space.kind === "chance"}
-          Draw from the 24-card Mystery deck (25 in Showdown, publicly revealed to everyone!). Includes cash gifts, free upgrades, demolitions, and Surprise Auction.
+          {#if rules.boardLayout === "mobius64"}
+            Draw from the 31-card Möbius Tarot deck (publicly revealed!). Includes ring shortcuts, exile to Outer Rim, Nebula swaps, Cataclysm, Potlatch Pact, and Surprise Auction.
+          {:else}
+            Draw from the 24-card Mystery deck (25 in Showdown, publicly revealed to everyone!). Includes cash gifts, free upgrades, demolitions, and Surprise Auction.
+          {/if}
         {:else if space.kind === "tax"}
           Pay {fmtCash(space.amount)} to the bank.
         {:else if space.kind === "jail"}
           Just visiting — or locked up! Owners in Jail collect $0 rent.
+        {:else if space.kind === "warp_gate"}
+          Diagonal Escape Seam! Stepping onto this Inner Core rift warps you straight back to GO (+{fmtCash(rules.diagonalEscapeBonus ?? 3500)} while GO salary is active)!
         {:else}
           Go straight to Jail without collecting GO salary.
         {/if}

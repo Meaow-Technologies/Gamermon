@@ -179,4 +179,52 @@ describe("monopolyAdapter", () => {
     expect(state.turnStartedAtMs).toBe(15_000);
     expect(state.phase.deadlineMs).toBe(25_500);
   });
+
+  it("strips secret mobiusTelemetry from views and enforces layout-aware bounds", () => {
+    const rng = createSeededRng(77);
+    const state = monopolyAdapter.createInitialState(
+      "MOB123",
+      [
+        { id: "p1", name: "A", isBot: false },
+        { id: "p2", name: "B", isBot: false },
+        { id: "p3", name: "C", isBot: false },
+        { id: "p4", name: "D", isBot: false },
+      ],
+      {
+        mode: "mobius",
+        rerollChargesEnabled: true,
+        rentTaxMode: "soft",
+        requireFullSetToBuild: false,
+        setCompletionBonusEnabled: true,
+      },
+      1000,
+      rng,
+    );
+
+    expect(state.rules.boardLayout).toBe("mobius64");
+    expect(Array.isArray(state.mobiusTelemetry)).toBe(true);
+
+    // Put an upgraded Inner Core property under p1 while in pre_roll to exercise getSellablePositions with mobius64
+    state.properties[62]!.ownerId = "p1";
+    state.properties[62]!.buildingLevel = 2;
+
+    const preRollView = monopolyAdapter.projectView(state, "p1", 1000);
+    expect(preRollView.eligibility.sellablePositions).toContain(62);
+    expect(preRollView.chanceDeckRemaining).toBe(31);
+
+    // Execute a roll so secret telemetry logs an entry
+    const rolled = monopolyAdapter.applyAction(state, "p1", { kind: "roll" }, 1500, rng);
+    expect(rolled.ok).toBe(true);
+    expect(state.mobiusTelemetry?.length).toBeGreaterThan(0);
+
+    const view = monopolyAdapter.projectView(state, "p1", 1500);
+    expect("mobiusTelemetry" in view.state).toBe(false);
+    expect(view.state.diceEra).toBe(1);
+    expect(view.state.unlockedRings).toBe(1);
+
+    // Sandbox teleport allows 0..63 on mobius64
+    expect(applyMonopolySandboxCommand(state, { cmd: "teleport", playerId: "p1", position: 63 }, 2000, rng).ok).toBe(true);
+    expect(state.players[0]!.position).toBe(63);
+    expect(applyMonopolySandboxCommand(state, { cmd: "teleport", playerId: "p1", position: 64 }, 2000, rng).ok).toBe(false);
+  });
 });

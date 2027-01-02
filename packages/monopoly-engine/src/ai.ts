@@ -2,11 +2,11 @@ import {
   advanceBy,
   calculateRent,
   getCompany,
+  getGroupsFor,
   getUnmortgageCost,
   groupHasBuildings,
   groupHasMortgage,
   ownsFullGroup,
-  PROPERTY_GROUPS,
 } from "./board.js";
 import {
   acceptRoll,
@@ -59,9 +59,10 @@ function getCashReserve(state: GameState, difficulty: BotDifficulty): number {
 
 /** True if buying/winning `position` completes a monopoly for `playerId`. */
 function completesGroup(state: GameState, playerId: string, position: number): boolean {
-  const company = getCompany(position);
-  const info = PROPERTY_GROUPS[company.group];
-  return info.positions.every(
+  const layout = state.rules.boardLayout ?? "classic40";
+  const company = getCompany(position, layout);
+  const info = getGroupsFor(layout)[company.group];
+  return info.positions.length > 0 && info.positions.every(
     (pos) => pos === position || state.properties[pos]?.ownerId === playerId,
   );
 }
@@ -110,13 +111,16 @@ function tryPreRollManagement(
   const difficulty = player.botDifficulty ?? "normal";
   const reserve = getCashReserve(state, difficulty);
 
+  const layout = state.rules.boardLayout ?? "classic40";
+  const groups = getGroupsFor(layout);
+
   // 1. Unmortgage endangered properties first (especially if mortgage timer <= 2)
   const mortgaged = Object.values(state.properties)
     .filter((p) => p.ownerId === player.id && p.mortgaged)
     .sort((a, b) => (a.mortgageRoundsLeft ?? 99) - (b.mortgageRoundsLeft ?? 99));
 
   for (const prop of mortgaged) {
-    const cost = getUnmortgageCost(getCompany(prop.position));
+    const cost = getUnmortgageCost(getCompany(prop.position, layout));
     const urgent = (prop.mortgageRoundsLeft ?? 99) <= 2;
     if (player.cash >= cost + (urgent ? 0 : reserve)) {
       const res = unmortgageProperty(state, player.id, prop.position, nowMs);
@@ -126,19 +130,26 @@ function tryPreRollManagement(
 
   // 2. Build on eligible sectors (respects Logic 1 sector-scaled cap or classic full-set rule)
   const maxTarget = getTargetBuildLevel(difficulty);
-  const ownedGroups = (Object.keys(PROPERTY_GROUPS) as PropertyGroupId[]).filter((gid) => {
-    const g = PROPERTY_GROUPS[gid];
-    if (!g.buildable) return false;
+  const ownedGroups = (Object.keys(groups) as PropertyGroupId[]).filter((gid) => {
+    const g = groups[gid];
+    if (!g.buildable || g.positions.length === 0) return false;
     const cap = getMaxBuildLevel(state.properties, player.id, gid, state.rules);
     if (cap === 0) return false;
-    if (ownsFullGroup(state.properties, player.id, gid) && groupHasMortgage(state.properties, gid)) {
+    if (ownsFullGroup(state.properties, player.id, gid, layout) && groupHasMortgage(state.properties, gid, layout)) {
       return false;
     }
     return true;
   });
 
-  // Prioritize Social Networks (orange) & Cafes (pink) & Airlines (red)
+  // Prioritize high-ROI Mid/Inner rings on Möbius, plus classic orange/pink/red
   const priorityOrder: PropertyGroupId[] = [
+    "absolute_sovereigns",
+    "constellation_nebulas",
+    "primordial_thrones",
+    "arcane_orders",
+    "pantheons",
+    "martial_guilds",
+    "immortal_sects",
     "social",
     "cafes",
     "airlines",
@@ -151,7 +162,7 @@ function tryPreRollManagement(
   ownedGroups.sort((a, b) => priorityOrder.indexOf(a) - priorityOrder.indexOf(b));
 
   for (const gid of ownedGroups) {
-    const info = PROPERTY_GROUPS[gid];
+    const info = groups[gid];
     if (!info.buildCost || player.cash < info.buildCost + reserve * 0.5) continue;
     const cap = Math.min(maxTarget, getMaxBuildLevel(state.properties, player.id, gid, state.rules));
 
@@ -181,21 +192,22 @@ function handleBotDebt(
     return payDebt(state, player.id, nowMs, rng);
   }
 
+  const layout = state.rules.boardLayout ?? "classic40";
   // 1. Mortgage bare unmortgaged properties without buildings first, protecting complete color sets!
   const mortgageCandidates = Object.values(state.properties)
     .filter((p) => {
       if (p.ownerId !== player.id || p.mortgaged) return false;
-      const c = getCompany(p.position);
+      const c = getCompany(p.position, layout);
       if (c.buildCost === null) return true;
       return state.rules.requireFullSetToBuild
-        ? !groupHasBuildings(state.properties, c.group)
-        : !ownerGroupHasBuildings(state.properties, player.id, c.group);
+        ? !groupHasBuildings(state.properties, c.group, layout)
+        : !ownerGroupHasBuildings(state.properties, player.id, c.group, layout);
     })
     .sort((a, b) => {
-      const ca = getCompany(a.position);
-      const cb = getCompany(b.position);
-      const aSet = ownsFullGroup(state.properties, player.id, ca.group) ? 1 : 0;
-      const bSet = ownsFullGroup(state.properties, player.id, cb.group) ? 1 : 0;
+      const ca = getCompany(a.position, layout);
+      const cb = getCompany(b.position, layout);
+      const aSet = ownsFullGroup(state.properties, player.id, ca.group, layout) ? 1 : 0;
+      const bSet = ownsFullGroup(state.properties, player.id, cb.group, layout) ? 1 : 0;
       if (aSet !== bSet) return aSet - bSet; // sacrifice non-monopoly tiles before breaking a full set
       return ca.price - cb.price;
     });
@@ -268,8 +280,9 @@ export function runBotStep(
         return passAuction(state, bidder.id, nowMs, rng);
       }
 
+      const layout = state.rules.boardLayout ?? "classic40";
       const difficulty = bidder.botDifficulty ?? "normal";
-      const company = getCompany(state.phase.position);
+      const company = getCompany(state.phase.position, layout);
       const completesMine = completesGroup(state, bidder.id, state.phase.position);
       const blocksOpp = blocksOpponentGroup(state, bidder.id, state.phase.position);
 
@@ -300,8 +313,9 @@ export function runBotStep(
       });
       if (!pendingId) return null;
       const bidder = getPlayer(state, pendingId)!;
+      const layout = state.rules.boardLayout ?? "classic40";
       const difficulty = bidder.botDifficulty ?? "normal";
-      const company = getCompany(auction.position);
+      const company = getCompany(auction.position, layout);
       const completesMine = completesGroup(state, bidder.id, auction.position);
       const blocksOpp = blocksOpponentGroup(state, bidder.id, auction.position);
 
@@ -353,11 +367,12 @@ export function runBotStep(
         return useRerollCharge(state, player.id, nowMs, rng);
       }
       if (!isJailRoll && (player.botDifficulty ?? "normal") !== "easy") {
-        const dest = advanceBy(player.position, roll.total).position;
+        const layout = state.rules.boardLayout ?? "classic40";
+        const dest = advanceBy(player.position, roll.total, layout).position;
         const prop = state.properties[dest];
         if (prop?.ownerId && prop.ownerId !== player.id && !areTeammates(state, player.id, prop.ownerId)) {
           const owner = getPlayer(state, prop.ownerId);
-          const rent = owner && !owner.inJail ? calculateRent(dest, state.properties, roll.total) : 0;
+          const rent = owner && !owner.inJail ? calculateRent(dest, state.properties, roll.total, layout) : 0;
           if (rent >= player.cash * 0.35 && rent >= 1500) {
             return useRerollCharge(state, player.id, nowMs, rng);
           }
@@ -370,6 +385,7 @@ export function runBotStep(
       const player = getPlayer(state, state.phase.playerId);
       if (!player || !player.isBot) return null;
       const { cardId, eligiblePlayerIds, eligiblePositions } = state.phase;
+      const layout = state.rules.boardLayout ?? "classic40";
       if (cardId === "shared_cash_gift") {
         const teammate = eligiblePlayerIds.find((id) => areTeammates(state, player.id, id));
         const lowestCash = eligiblePlayerIds
@@ -378,30 +394,44 @@ export function runBotStep(
           .sort((a, b) => a.cash - b.cash)[0]?.id;
         return resolveMysteryChoice(state, player.id, { targetPlayerId: teammate ?? lowestCash }, nowMs, rng);
       }
+      if (cardId === "cast_out_rim") {
+        const richestRival = eligiblePlayerIds
+          .filter((id) => id !== player.id && !areTeammates(state, player.id, id))
+          .map((id) => getPlayer(state, id))
+          .filter((p): p is PlayerState => p !== undefined)
+          .sort((a, b) => b.position - a.position)[0]?.id;
+        return resolveMysteryChoice(state, player.id, { targetPlayerId: richestRival ?? eligiblePlayerIds[0] }, nowMs, rng);
+      }
+      if (cardId === "nebula_swap") {
+        const bestSwap = eligiblePlayerIds
+          .map((id) => getPlayer(state, id))
+          .filter((p): p is PlayerState => p !== undefined)
+          .sort((a, b) => b.position - a.position)[0]?.id;
+        return resolveMysteryChoice(state, player.id, { targetPlayerId: bestSwap }, nowMs, rng);
+      }
       if (cardId === "self_level_up") {
         const best = [...eligiblePositions].sort(
-          (a, b) => getCompany(b).price - getCompany(a).price,
+          (a, b) => getCompany(b, layout).price - getCompany(a, layout).price,
         )[0];
         return resolveMysteryChoice(state, player.id, { position: best }, nowMs, rng);
       }
       if (cardId === "opponent_level_up") {
-        // Favor teammate if 2v2, otherwise pick cheapest property
         const teammatePos = eligiblePositions.find((pos) => {
           const o = state.properties[pos]?.ownerId;
           return o ? areTeammates(state, player.id, o) : false;
         });
         const safest = [...eligiblePositions].sort(
-          (a, b) => getCompany(a).price - getCompany(b).price,
+          (a, b) => getCompany(a, layout).price - getCompany(b, layout).price,
         )[0];
         return resolveMysteryChoice(state, player.id, { position: teammatePos ?? safest }, nowMs, rng);
       }
       if (cardId === "self_demolition") {
         const cheapest = [...eligiblePositions].sort(
-          (a, b) => getCompany(a).price - getCompany(b).price,
+          (a, b) => getCompany(a, layout).price - getCompany(b, layout).price,
         )[0];
         return resolveMysteryChoice(state, player.id, { position: cheapest }, nowMs, rng);
       }
-      // opponent_demolition: hit highest-level non-teammate property
+      // opponent_demolition / cataclysm: hit highest-level non-teammate property
       const nonTeam = eligiblePositions.filter((pos) => {
         const o = state.properties[pos]?.ownerId;
         return o ? !areTeammates(state, player.id, o) : false;
@@ -409,7 +439,7 @@ export function runBotStep(
       const pool = nonTeam.length > 0 ? nonTeam : eligiblePositions;
       const target = [...pool].sort((a, b) => {
         const propDiff = (state.properties[b]?.buildingLevel ?? 0) - (state.properties[a]?.buildingLevel ?? 0);
-        return propDiff !== 0 ? propDiff : getCompany(b).price - getCompany(a).price;
+        return propDiff !== 0 ? propDiff : getCompany(b, layout).price - getCompany(a, layout).price;
       })[0];
       return resolveMysteryChoice(state, player.id, { position: target }, nowMs, rng);
     }

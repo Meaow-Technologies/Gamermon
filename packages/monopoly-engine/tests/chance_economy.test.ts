@@ -13,16 +13,20 @@ import {
 } from "../src/index.js";
 
 describe("Chance deck", () => {
-  it("contains 24 cards normally and 25 cards in Showdown", () => {
+  it("contains 24 cards normally, 25 in Showdown, and 31 in Möbius", () => {
     const rng = createSeededRng(42);
     const classicDeck = createChanceDeck(false, rng);
     const showdownDeck = createChanceDeck(true, rng);
+    const mobiusDeck = createChanceDeck(false, rng, true);
 
     expect(classicDeck).toHaveLength(24);
     expect(classicDeck).not.toContain("field_destruction");
+    expect(classicDeck).not.toContain("dimensional_ascent");
     expect(showdownDeck).toHaveLength(25);
     expect(showdownDeck).toContain("field_destruction");
-    expect(Object.keys(CHANCE_CARDS)).toHaveLength(25);
+    expect(mobiusDeck).toHaveLength(31);
+    expect(mobiusDeck).toContain("dimensional_ascent");
+    expect(Object.keys(CHANCE_CARDS)).toHaveLength(32);
   });
 
   it("removes Get Out of Jail Free from circulation while held and reshuffles when empty", () => {

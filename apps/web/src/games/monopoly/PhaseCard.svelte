@@ -47,6 +47,7 @@
     onOpenManage: (tab: "sell" | "mortgage") => void;
   } = $props();
 
+  const layout = $derived(gs.rules.boardLayout ?? "classic40");
   const phase = $derived(gs.phase);
   const current = $derived(gs.players[gs.currentPlayerIndex]!);
   const me = $derived(gs.players.find((p) => p.id === viewerId));
@@ -100,7 +101,7 @@
   const standings = $derived(
     [...gs.players].sort((a, b) => {
       if (a.bankrupt !== b.bankrupt) return a.bankrupt ? 1 : -1;
-      return getNetWorth(b, gs.properties) - getNetWorth(a, gs.properties);
+      return getNetWorth(b, gs.properties, layout) - getNetWorth(a, gs.properties, layout);
     }),
   );
 
@@ -114,7 +115,7 @@
       if (phase.isJailRoll && !phase.roll.isDoubles) {
         return { kind: "note" as const, headline: "Stay in Jail", detail: `No doubles (${phase.roll.die1}+${phase.roll.die2})` };
       }
-      if (!phase.isJailRoll && phase.roll.isTriple) {
+      if (!phase.isJailRoll && phase.roll.isTriple && phase.roll.speedDie !== null) {
         return { kind: "note" as const, headline: "TRIPLE!", detail: "Teleport to any tile on the board" };
       }
       if (!phase.isJailRoll && phase.roll.speedDie === "bus") {
@@ -124,8 +125,8 @@
           detail: `Pick ${phase.roll.die1}, ${phase.roll.die2}, or ${phase.roll.total} steps`,
         };
       }
-      const moved = advanceBy(current.position, phase.roll.total);
-      const sp = getSpace(moved.position);
+      const moved = advanceBy(current.position, phase.roll.total, layout);
+      const sp = getSpace(moved.position, layout);
       if (sp.kind === "company") {
         const prop = gs.properties[sp.position];
         const owner = prop?.ownerId ? gs.players.find((p) => p.id === prop.ownerId) : null;
@@ -135,7 +136,7 @@
         const ownerInJail = Boolean(owner?.inJail);
         const rent =
           owner && !isSelf && !mortgaged && !ownerInJail
-            ? calculateRent(sp.position, gs.properties, phase.roll.total)
+            ? calculateRent(sp.position, gs.properties, phase.roll.total, layout)
             : 0;
         const isTeammate = Boolean(
           owner && !isSelf && current.team !== null && owner.team !== null && owner.team === current.team,
@@ -165,9 +166,11 @@
               ? `Casino (jackpot ${fmtCash(gs.casinoJackpot)})`
               : sp.kind === "go_to_jail"
                 ? "Sent straight to Jail!"
-                : sp.kind === "go"
-                  ? "Land on GO"
-                  : "Just visiting";
+                : sp.kind === "warp_gate"
+                  ? `Diagonal Escape → GO (+${fmtCash(gs.rules.diagonalEscapeBonus ?? 4000)})!`
+                  : sp.kind === "go"
+                    ? "Land on GO"
+                    : "Just visiting";
       return {
         kind: "tile" as const,
         space: sp,
@@ -196,7 +199,7 @@
   const buyView = $derived(
     phase.kind === "buy_decision"
       ? {
-          company: getCompany(phase.position),
+          company: getCompany(phase.position, layout),
           isActor: !isSpectator && phase.playerId === viewerId,
           canAfford: (me?.cash ?? 0) >= phase.price,
           opening: Math.max(1, Math.round(phase.price * gs.rules.auctionOpeningPriceRatio)),
@@ -226,7 +229,7 @@
       parsedCustom >= minNext &&
       parsedCustom <= (me?.cash ?? 0);
     return {
-      company: getCompany(phase.position),
+      company: getCompany(phase.position, layout),
       currentLabel,
       highestLabel,
       moodLabel: formatAuctionMood(phase.economyMood),
@@ -255,7 +258,7 @@
       parsed >= phase.openingBid &&
       parsed <= (me?.cash ?? 0);
     return {
-      company: getCompany(phase.position),
+      company: getCompany(phase.position, layout),
       moodLabel: formatAuctionMood(phase.economyMood),
       openPct: Math.round(phase.openingRatio * 100),
       leftMs: phase.deadlineMs ? Math.max(0, phase.deadlineMs - nowMs) : 0,
@@ -293,7 +296,7 @@
           })),
           positionOptions: phase.eligiblePositions.map((pos) => ({
             pos,
-            name: getCompany(pos).name,
+            name: getCompany(pos, layout).name,
             level: gs.properties[pos]?.buildingLevel ?? 0,
           })),
           phase,
@@ -364,7 +367,7 @@
         {#each standings as p, i (p.id)}
           <div class="flex items-center justify-between rounded border border-paper-rule bg-white/70 px-2.5 py-1.5 {i === 0 ? 'border-gain font-bold' : ''}">
             <span>#{i + 1} {p.name}</span>
-            <span>{p.bankrupt ? "Bankrupt" : fmtCash(getNetWorth(p, gs.properties))}</span>
+            <span>{p.bankrupt ? "Bankrupt" : fmtCash(getNetWorth(p, gs.properties, layout))}</span>
           </div>
         {/each}
       </div>
@@ -379,9 +382,14 @@
       <div class="font-mono text-[10.5px] font-extrabold uppercase tracking-widest text-amber-700">
         ⚡ Push Your Luck · {fmtClock(rerollView.leftMs)}
       </div>
-      <div class="flex items-center justify-center gap-2">
+      <div class="flex flex-wrap items-center justify-center gap-2">
         <DiceFace value={rerollView.phase.roll.die1} size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={0} />
         <DiceFace value={rerollView.phase.roll.die2} size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={55} />
+        {#if rerollView.phase.roll.extraDice?.length}
+          {#each rerollView.phase.roll.extraDice as extraDie, eIdx (`ex-${eIdx}`)}
+            <DiceFace value={extraDie} size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110 + eIdx * 55} />
+          {/each}
+        {/if}
         {#if rerollView.phase.roll.speedDie}
           <DiceFace value={rerollView.phase.roll.speedDie} speed size={compact ? 36 : 46} rolling={diceRolling} settleKey={diceSettleKey} delayMs={110} />
         {/if}
@@ -750,11 +758,25 @@
       <h3 class="font-display text-xl font-bold leading-tight">{mysteryView.card.title}</h3>
       <p class="text-xs opacity-80">{mysteryView.card.description}</p>
       {#if mysteryView.isActor}
-        {#if mysteryView.phase.cardId === "shared_cash_gift"}
+        {#if mysteryView.phase.cardId === "shared_cash_gift" || mysteryView.phase.cardId === "cast_out_rim" || mysteryView.phase.cardId === "nebula_swap"}
           <div class="flex flex-wrap justify-center gap-2 pt-1">
             {#each mysteryView.playerOptions as opt (opt.id)}
-              <button type="button" class="min-h-10 rounded border-2 border-paper-ink bg-gain px-3 text-xs font-bold text-white" onclick={() => onAction({ kind: "mystery_choice", targetPlayerId: opt.id })}>
-                Gift with {opt.name}
+              <button
+                type="button"
+                class="min-h-10 rounded border-2 border-paper-ink px-3 text-xs font-bold {mysteryView.phase.cardId === 'cast_out_rim'
+                  ? 'bg-loss text-white'
+                  : mysteryView.phase.cardId === 'nebula_swap'
+                    ? 'bg-purple-700 text-white'
+                    : 'bg-gain text-white'}"
+                onclick={() => onAction({ kind: "mystery_choice", targetPlayerId: opt.id })}
+              >
+                {#if mysteryView.phase.cardId === "cast_out_rim"}
+                  Exile {opt.name}
+                {:else if mysteryView.phase.cardId === "nebula_swap"}
+                  Swap with {opt.name}
+                {:else}
+                  Gift with {opt.name}
+                {/if}
               </button>
             {/each}
           </div>
@@ -848,7 +870,7 @@
         <div class="flex flex-wrap justify-center gap-1.5">
           {#if phase.kind === "pre_roll" || phase.kind === "jail_turn"}
             <button type="button" class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink font-bold text-paper hover:opacity-90 {compact ? 'min-h-9 w-full px-4 text-xs' : 'min-h-11 px-6 text-sm'}" onclick={() => onAction({ kind: "roll" })}>
-              Roll Dice
+              Roll Dice{gs.rules.diceEscalationEnabled ? ` (${(gs.diceEra ?? 1) + 1}d6)` : ""}
             </button>
             {#if phase.kind === "jail_turn"}
               <button type="button" disabled={current.cash < gs.rules.jailFine} class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white font-bold disabled:opacity-40 {compact ? 'min-h-8 px-2.5 text-[10.5px]' : 'min-h-11 px-3 text-xs'}" onclick={() => onAction({ kind: "pay_jail_fine" })}>

@@ -1,5 +1,6 @@
 import { getCompany } from "./board.js";
 import type {
+  BoardLayout,
   GameState,
   PlayerState,
   PropertyState,
@@ -66,10 +67,11 @@ export function getBuildingLiquidationValue(
   properties: Record<number, PropertyState>,
   rules: RulesConfig,
 ): number {
+  const layout: BoardLayout = rules.boardLayout ?? "classic40";
   let total = 0;
   for (const prop of Object.values(properties)) {
     if (prop.ownerId === playerId && prop.buildingLevel > 0) {
-      const company = getCompany(prop.position);
+      const company = getCompany(prop.position, layout);
       if (company.buildCost !== null) {
         total += Math.floor(company.buildCost * rules.buildingSellBackRatio) * prop.buildingLevel;
       }
@@ -82,11 +84,12 @@ export function getBuildingLiquidationValue(
 export function getMortgageCapacity(
   playerId: string,
   properties: Record<number, PropertyState>,
+  layout: BoardLayout = "classic40",
 ): number {
   let total = 0;
   for (const prop of Object.values(properties)) {
     if (prop.ownerId === playerId && !prop.mortgaged) {
-      total += getCompany(prop.position).mortgageValue;
+      total += getCompany(prop.position, layout).mortgageValue;
     }
   }
   return total;
@@ -101,10 +104,11 @@ export function getLiquidatableAssets(
   properties: Record<number, PropertyState>,
   rules: RulesConfig,
 ): number {
+  const layout: BoardLayout = rules.boardLayout ?? "classic40";
   return (
     player.cash +
     getBuildingLiquidationValue(player.id, properties, rules) +
-    getMortgageCapacity(player.id, properties)
+    getMortgageCapacity(player.id, properties, layout)
   );
 }
 
@@ -115,11 +119,12 @@ export function getLiquidatableAssets(
 export function getNetWorth(
   player: PlayerState,
   properties: Record<number, PropertyState>,
+  layout: BoardLayout = "classic40",
 ): number {
   let total = player.cash;
   for (const prop of Object.values(properties)) {
     if (prop.ownerId !== player.id) continue;
-    const company = getCompany(prop.position);
+    const company = getCompany(prop.position, layout);
     total += prop.mortgaged ? company.mortgageValue : company.price;
     if (company.buildCost !== null && prop.buildingLevel > 0) {
       total += company.buildCost * prop.buildingLevel;
@@ -135,10 +140,11 @@ export function getNetWorth(
 export function calculateTradeSideValue(
   side: TradeOfferSide,
   properties: Record<number, PropertyState>,
+  layout: BoardLayout = "classic40",
 ): number {
   let value = side.cash;
   for (const pos of side.properties) {
-    const company = getCompany(pos);
+    const company = getCompany(pos, layout);
     const prop = properties[pos];
     value += prop?.mortgaged ? company.mortgageValue : company.price;
   }
@@ -155,6 +161,7 @@ export function evaluateTradeBalance(
   offer: TradeOfferSide,
   request: TradeOfferSide,
   properties: Record<number, PropertyState>,
+  layout: BoardLayout = "classic40",
 ): {
   valid: boolean;
   offerValue: number;
@@ -162,8 +169,8 @@ export function evaluateTradeBalance(
   diffPercentOfLarger: number;
   reason?: string;
 } {
-  const offerValue = calculateTradeSideValue(offer, properties);
-  const requestValue = calculateTradeSideValue(request, properties);
+  const offerValue = calculateTradeSideValue(offer, properties, layout);
+  const requestValue = calculateTradeSideValue(request, properties, layout);
   const larger = Math.max(offerValue, requestValue);
   const smaller = Math.min(offerValue, requestValue);
 

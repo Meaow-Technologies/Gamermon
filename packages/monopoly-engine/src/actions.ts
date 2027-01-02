@@ -1,22 +1,28 @@
 import {
   advanceBy,
   advanceTo,
-  BOARD_SIZE,
-  COMPANY_SPACES,
+  calculateRent,
   createInitialProperties,
   findNextPosition,
+  getBoardSizeFor,
+  getCasinoPositionFor,
+  getCompaniesFor,
   getCompany,
+  getGroupsFor,
+  getJailPositionFor,
+  getRingFor,
   getSpace,
   getUnmortgageCost,
   groupHasBuildings,
   groupHasMortgage,
   ownsFullGroup,
-  POSITION_CASINO,
   POSITION_GO,
-  POSITION_JAIL,
-  PROPERTY_GROUPS,
-  calculateRent,
 } from "./board.js";
+import {
+  MAX_MOBIUS_TELEMETRY,
+  MOBIUS_RINGS,
+  getMobiusRing,
+} from "./mobius.js";
 import {
   assignAuctionMasks,
   computeAuctionOpeningQuote,
@@ -58,12 +64,14 @@ import { defaultRng, randomIntUnbiased, shuffle, type Rng } from "./rng.js";
 import type {
   ActionResult,
   AuctionState,
+  BoardLayout,
   DebtState,
   DiceRoll,
   GameEvent,
   GameMode,
   GameState,
   InteractiveMysteryCardId,
+  MobiusTelemetryEvent,
   PlayerCreateInput,
   PlayerState,
   PropertyGroupId,
@@ -117,9 +125,148 @@ function updateTurnTimerSuspension(state: GameState, nowMs: number): void {
   }
 }
 
-/** True for an integer board space position (0..39). */
-function isValidBoardPosition(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < BOARD_SIZE;
+function layoutOf(state: GameState): BoardLayout {
+  return state.rules.boardLayout ?? "classic40";
+}
+
+function recordMobiusTelemetry(
+  state: GameState,
+  events: readonly GameEvent[],
+  nowMs: number,
+  extra?: Partial<MobiusTelemetryEvent>,
+): void {
+  if (layoutOf(state) !== "mobius64") return;
+  if (!state.mobiusTelemetry) state.mobiusTelemetry = [];
+  const elapsedMs = getActiveElapsedMs(state, nowMs);
+  const alivePlayers = getActivePlayers(state).length;
+  const diceEra = state.diceEra ?? 1;
+  const unlockedRings = state.unlockedRings ?? 1;
+  for (const ev of events) {
+    if (ev.type === "info") continue;
+    const d = ev.data ?? {};
+    const pos =
+      typeof d.to === "number"
+        ? d.to
+        : typeof d.position === "number"
+          ? d.position
+          : ev.playerId
+            ? getPlayer(state, ev.playerId)?.position
+            : undefined;
+    const roll = d.roll as DiceRoll | undefined;
+    const entry: MobiusTelemetryEvent = {
+      seq: ev.seq,
+      ts: ev.timestampMs,
+      round: ev.round,
+      elapsedMs,
+      diceEra,
+      unlockedRings,
+      alivePlayers,
+      type: ev.type,
+      ...(ev.playerId ? { playerId: ev.playerId } : {}),
+      ...(pos !== undefined ? { position: pos, ring: getMobiusRing(pos) } : {}),
+      ...(typeof d.grossRent === "number"
+        ? { amount: d.grossRent }
+        : typeof d.amount === "number"
+          ? { amount: d.amount }
+          : typeof d.salary === "number"
+            ? { amount: d.salary }
+            : {}),
+      ...(roll ? { diceCount: roll.diceCount ?? 2, diceTotal: roll.total } : {}),
+      ...(typeof d.openingRatio === "number" ? { auctionRatio: d.openingRatio } : {}),
+      ...(typeof d.floorRatio === "number" ? { auctionFloorRatio: d.floorRatio } : {}),
+      ...extra,
+    };
+    state.mobiusTelemetry.push(entry);
+  }
+  if (state.mobiusTelemetry.length > MAX_MOBIUS_TELEMETRY) {
+    // Always retain key structural milestones so long 8p matches never lose unlock/era/elimination history.
+    const MUST_KEEP = new Set(["ring_unlocked", "dice_era_changed", "player_bankrupt"]);
+    let excess = state.mobiusTelemetry.length - MAX_MOBIUS_TELEMETRY;
+    const kept: MobiusTelemetryEvent[] = [];
+    for (const item of state.mobiusTelemetry) {
+      if (excess > 0 && !MUST_KEEP.has(item.type)) {
+        excess -= 1;
+        continue;
+      }
+      kept.push(item);
+    }
+    state.mobiusTelemetry = kept;
+  }
+}
+
+function checkMobiusRingUnlock(
+  state: GameState,
+  pos: number,
+  player: PlayerState,
+  nowMs: number,
+  events: GameEvent[],
+): void {
+  if (layoutOf(state) !== "mobius64") return;
+  const ring = getMobiusRing(pos);
+  const targetUnlocked = (ring + 1) as 1 | 2 | 3;
+  const current = state.unlockedRings ?? 1;
+  if (targetUnlocked <= current) return;
+  state.unlockedRings = targetUnlocked;
+  const meta = MOBIUS_RINGS[ring]!;
+  events.push(
+    emitEvent(
+      state,
+      nowMs,
+      "ring_unlocked",
+      `${player.name} breached the ${meta.name} (${meta.subtitle})! The ring has awakened.`,
+      player.id,
+      { ring, unlockedRings: targetUnlocked },
+    ),
+  );
+  maybeEscalateDiceEra(state, nowMs, events);
+}
+
+function maybeEscalateDiceEra(
+  state: GameState,
+  nowMs: number,
+  events: GameEvent[],
+): void {
+  if (!state.rules.diceEscalationEnabled || state.phase.kind === "game_over") return;
+  const cur = state.diceEra ?? 1;
+  const alive = getActivePlayers(state).length;
+  const total = state.players.length;
+  const era2Round = state.rules.era2RoundTrigger ?? 8;
+  const era3Round = state.rules.era3RoundTrigger ?? 16;
+
+  if (cur < 3 && (alive <= Math.floor(total / 2) || state.round >= era3Round)) {
+    state.diceEra = 3;
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "dice_era_changed",
+        "APOCALYPSE ERA BEGINS! Dice escalate to 4d6 (3-of-a-kind = extra turn, 4-of-a-kind = +$3,000 Quad Break!).",
+        undefined,
+        { diceEra: 3, diceCount: 4 },
+      ),
+    );
+    return;
+  }
+
+  if (cur < 2 && ((state.unlockedRings ?? 1) >= 3 || state.round >= era2Round)) {
+    state.diceEra = 2;
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "dice_era_changed",
+        "SCENARIO ESCALATION! Dice escalate to 3d6 (Triples = extra turn + bonus!).",
+        undefined,
+        { diceEra: 2, diceCount: 3 },
+      ),
+    );
+  }
+}
+
+/** True for an integer board space position valid for the active layout. */
+function isValidBoardPosition(value: unknown, layout: BoardLayout = "classic40"): value is number {
+  const size = getBoardSizeFor(layout);
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < size;
 }
 
 export interface CreateGameOptions {
@@ -177,12 +324,13 @@ export function createGame(options: CreateGameOptions): GameState {
     };
   });
 
-  const properties = createInitialProperties();
+  const layout = rules.boardLayout ?? "classic40";
+  const properties = createInitialProperties(layout);
 
-  // Showdown deals all 28 properties evenly among the 3 players before round 1
+  // Showdown deals all companies evenly before round 1
   if (rules.dealBoardAtStart) {
     const shuffledCompanies = shuffle(
-      COMPANY_SPACES.map((c) => c.position),
+      getCompaniesFor(layout).map((c) => c.position),
       rng,
     );
     shuffledCompanies.forEach((pos, idx) => {
@@ -202,7 +350,7 @@ export function createGame(options: CreateGameOptions): GameState {
     extraTurnGranted: false,
     lastRoll: null,
     casinoJackpot: 0,
-    chanceDeck: createChanceDeck(rules.fieldDestructionCard, rng),
+    chanceDeck: createChanceDeck(rules.fieldDestructionCard, rng, Boolean(rules.mobiusMysteryCards)),
     chanceDiscard: [],
     pendingTrades: [],
     pauseVote: null,
@@ -222,6 +370,14 @@ export function createGame(options: CreateGameOptions): GameState {
     diceBag: [],
     salaryEndAnnounced: false,
     setBonusAwardedGroups: [],
+    ...(layout === "mobius64"
+      ? {
+          diceEra: 1 as const,
+          unlockedRings: 1 as const,
+          potlatchImmunity: {},
+          mobiusTelemetry: [],
+        }
+      : {}),
   };
 
   emitEvent(
@@ -255,8 +411,36 @@ export function rollDiceValues(useSpeedDie: boolean, rng: Rng): DiceRoll {
  * exact rejection-sampled independent throws with zero bag cushion and zero guardrail.
  * Production servers supply a CSPRNG + SHA-256 live table-entropy RNG.
  */
-function rollHybridDiceValues(_state: GameState, useSpeedDie: boolean, rng: Rng): DiceRoll {
-  return rollDiceValues(useSpeedDie, rng);
+function rollHybridDiceValues(state: GameState, useSpeedDie: boolean, rng: Rng): DiceRoll {
+  const era = state.rules.diceEscalationEnabled ? (state.diceEra ?? 1) : 1;
+  if (era === 1) {
+    return rollDiceValues(useSpeedDie, rng);
+  }
+  const diceCount = era === 3 ? 4 : 3;
+  const all = Array.from({ length: diceCount }, () => randomIntUnbiased(rng, 1, 6));
+  const counts = new Map<number, number>();
+  for (const v of all) counts.set(v, (counts.get(v) ?? 0) + 1);
+  const maxFreq = Math.max(...counts.values());
+  const total = all.reduce((a, b) => a + b, 0);
+
+  // Exact probabilities:
+  // - 3d6: Triples only = 2.8% (pairs are 41.7%, too frequent!)
+  // - 4d6: 3-of-a-kind = 9.3% -> extra turn; 4-of-a-kind = 0.46% -> Scenario Break!
+  const isQuad = diceCount === 4 && maxFreq >= 4;
+  const isTriple = diceCount === 3 ? maxFreq >= 3 : maxFreq >= 3;
+  const isDoubles = diceCount === 3 ? maxFreq >= 3 : maxFreq >= 3;
+
+  return {
+    die1: all[0]!,
+    die2: all[1]!,
+    extraDice: all.slice(2),
+    diceCount,
+    speedDie: null,
+    isDoubles,
+    isTriple,
+    ...(isQuad ? { isQuad: true } : {}),
+    total,
+  };
 }
 
 function buildDiceRoll(die1: number, die2: number, useSpeedDie: boolean, rng: Rng): DiceRoll {
@@ -293,7 +477,7 @@ function sendToJail(
   nowMs: number,
   events: GameEvent[],
 ): void {
-  player.position = POSITION_JAIL;
+  player.position = getJailPositionFor(layoutOf(state));
   player.inJail = true;
   player.jailAttempts = 0;
   player.consecutiveDoubles = 0;
@@ -383,15 +567,41 @@ function moveAndResolve(
   events: GameEvent[],
   depth = 0,
 ): void {
+  const layout = layoutOf(state);
+  const size = getBoardSizeFor(layout);
   const fromPos = player.position;
-  player.position = ((newPos % BOARD_SIZE) + BOARD_SIZE) % BOARD_SIZE;
+  player.position = ((newPos % size) + size) % size;
 
   const landedOnGo = player.position === POSITION_GO;
   if (passedGo || (landedOnGo && fromPos !== POSITION_GO)) {
     creditGoSalary(state, player, landedOnGo, nowMs, events);
+    // Completing the Inner Core diagonal escape seam grants the Möbius Re-Entry Bonus while GO salary is active.
+    if (
+      layout === "mobius64" &&
+      getMobiusRing(fromPos) === 2 &&
+      getMobiusRing(player.position) === 0 &&
+      isSalaryActive(state, nowMs) &&
+      (state.rules.diagonalEscapeBonus ?? 0) > 0
+    ) {
+      const bonus = state.rules.diagonalEscapeBonus!;
+      player.cash += bonus;
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "diagonal_escape",
+          `${player.name} escaped the Inner Core along the Diagonal Seam for a +$${bonus.toLocaleString()} Re-Entry Bonus!`,
+          player.id,
+          { bonus, amount: bonus, from: fromPos, to: player.position },
+        ),
+      );
+    }
   }
 
-  const space = getSpace(player.position);
+  // Unlock nested Möbius rings dynamically as players breach them
+  checkMobiusRingUnlock(state, player.position, player, nowMs, events);
+
+  const space = getSpace(player.position, layout);
   events.push(
     emitEvent(
       state,
@@ -422,11 +632,13 @@ function resolveCurrentSpace(
     return;
   }
 
-  const space = getSpace(player.position);
+  const layout = layoutOf(state);
+  const space = getSpace(player.position, layout);
 
   switch (space.kind) {
     case "go":
     case "jail":
+    case "warp_gate":
       finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
       return;
 
@@ -555,7 +767,23 @@ function resolveCurrentSpace(
         return;
       }
 
-      const rent = calculateRent(space.position, state.properties, diceTotal);
+      // Potlatch Pact rent immunity (Möbius mode)
+      if ((state.potlatchImmunity?.[player.id] ?? 0) > 0) {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "info",
+            `${player.name}'s Potlatch Pact shields them from rent at ${space.name}!`,
+            player.id,
+            { position: space.position, ownerId: owner.id },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+
+      const rent = calculateRent(space.position, state.properties, diceTotal, layoutOf(state));
       const paid = chargePayment(
         state,
         player,
@@ -599,11 +827,11 @@ function finishLandingOrRunM1(
     state.pendingM1PlayerId = null;
     // Nearest unowned company first; otherwise nearest opponent-owned company
     const nextUnowned = findNextPosition(player.position, (pos) => {
-      const sp = getSpace(pos);
+      const sp = getSpace(pos, layoutOf(state));
       return sp.kind === "company" && state.properties[pos]?.ownerId === null;
-    });
+    }, layoutOf(state));
     const hasUnowned =
-      getSpace(nextUnowned.position).kind === "company" &&
+      getSpace(nextUnowned.position, layoutOf(state)).kind === "company" &&
       state.properties[nextUnowned.position]?.ownerId === null;
 
     if (hasUnowned) {
@@ -631,12 +859,12 @@ function finishLandingOrRunM1(
     }
 
     const nextOpponent = findNextPosition(player.position, (pos) => {
-      const sp = getSpace(pos);
+      const sp = getSpace(pos, layoutOf(state));
       if (sp.kind !== "company") return false;
       const ownerId = state.properties[pos]?.ownerId;
       return ownerId !== null && ownerId !== undefined && ownerId !== player.id;
     });
-    const sp = getSpace(nextOpponent.position);
+    const sp = getSpace(nextOpponent.position, layoutOf(state));
     const ownerId = state.properties[nextOpponent.position]?.ownerId;
     if (sp.kind === "company" && ownerId && ownerId !== player.id) {
       events.push(
@@ -901,25 +1129,30 @@ function resolveChanceCard(
     }
 
     case "nearest_finance": {
+      const layout = layoutOf(state);
       const target = findNextPosition(
         player.position,
-        (pos) => getSpace(pos).kind === "company" && getCompany(pos).group === "finance",
+        (pos) => getSpace(pos, layout).kind === "company" && getCompany(pos, layout).group === "finance",
+        layout,
       );
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
       return;
     }
 
     case "nearest_industry": {
+      const layout = layoutOf(state);
       const target = findNextPosition(
         player.position,
-        (pos) => getSpace(pos).kind === "company" && getCompany(pos).group === "industry",
+        (pos) => getSpace(pos, layout).kind === "company" && getCompany(pos, layout).group === "industry",
+        layout,
       );
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
       return;
     }
 
     case "go_back_3": {
-      const backPos = ((player.position - 3) % BOARD_SIZE + BOARD_SIZE) % BOARD_SIZE;
+      const size = getBoardSizeFor(layoutOf(state));
+      const backPos = ((player.position - 3) % size + size) % size;
       // Moving backwards never collects GO salary
       moveAndResolve(state, player, backPos, false, diceTotal, nowMs, rng, events, depth + 1);
       return;
@@ -973,26 +1206,204 @@ function resolveChanceCard(
       return;
 
     case "advance_to_tesla": {
-      const target = advanceTo(player.position, 31);
+      const layout = layoutOf(state);
+      const target = advanceTo(player.position, layout === "mobius64" ? 29 : 31, layout);
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
       return;
     }
 
     case "casino_trip": {
-      const target = advanceTo(player.position, POSITION_CASINO);
+      const layout = layoutOf(state);
+      const target = advanceTo(player.position, getCasinoPositionFor(layout), layout);
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
       return;
     }
 
     case "advance_to_amazon": {
-      const target = advanceTo(player.position, 26);
+      const layout = layoutOf(state);
+      const target = advanceTo(player.position, layout === "mobius64" ? 25 : 26, layout);
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
       return;
     }
 
     case "advance_to_mcdonalds": {
-      const target = advanceTo(player.position, 11);
+      const layout = layoutOf(state);
+      const target = advanceTo(player.position, layout === "mobius64" ? 13 : 11, layout);
       moveAndResolve(state, player, target.position, target.passedGo, diceTotal, nowMs, rng, events, depth + 1);
+      return;
+    }
+
+    case "dimensional_ascent": {
+      const layout = layoutOf(state);
+      if (layout !== "mobius64") {
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+      const curRing = getMobiusRing(player.position);
+      const targetRing = curRing === 0 ? 1 : curRing === 1 ? 2 : 0;
+      const ringCompanies = getCompaniesFor(layout).filter((c) => getMobiusRing(c.position) === targetRing);
+      const unownedInRing = ringCompanies.filter((c) => state.properties[c.position]?.ownerId === null);
+      const pool = unownedInRing.length > 0 ? unownedInRing : ringCompanies;
+      const dest = pool[randomIntUnbiased(rng, 0, pool.length - 1)]!;
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "mystery_choice_resolved",
+          `${player.name} tore open a Dimensional Rift directly to ${dest.name} (#${dest.position})!`,
+          player.id,
+          { cardId, position: dest.position, targetRing },
+        ),
+      );
+      moveAndResolve(state, player, dest.position, false, diceTotal, nowMs, rng, events, depth + 1);
+      return;
+    }
+
+    case "dokkaebi_tribute": {
+      const layout = layoutOf(state);
+      const highTierOwned = Object.values(state.properties).filter(
+        (p) => p.ownerId === player.id && getRingFor(layout, p.position) >= 1,
+      ).length;
+      if (highTierOwned === 0) {
+        player.cash += 1500;
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "mystery_choice_resolved",
+            `Dokkaebi Bureau granted ${player.name} a $1,500 Outer Realm subsidy!`,
+            player.id,
+            { cardId, amount: 1500 },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+      const fee = highTierOwned * 400;
+      const paid = chargePayment(
+        state,
+        player,
+        null,
+        fee,
+        `Dokkaebi Tribute (${highTierOwned} Mythic/Inner companies)`,
+        false,
+        nowMs,
+        events,
+        { type: "post_roll" },
+      );
+      if (paid) finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+      return;
+    }
+
+    case "potlatch_pact": {
+      const rivals = getActivePlayers(state)
+        .filter((p) => p.id !== player.id)
+        .sort((a, b) => a.cash - b.cash)
+        .slice(0, 2);
+      const giftTotal = 1500;
+      if (rivals.length > 0 && player.cash >= giftTotal) {
+        const share = Math.floor(giftTotal / rivals.length);
+        player.cash -= share * rivals.length;
+        for (const r of rivals) r.cash += share;
+        if (!state.potlatchImmunity) state.potlatchImmunity = {};
+        state.potlatchImmunity[player.id] = (state.potlatchImmunity[player.id] ?? 0) + 2;
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "mystery_choice_resolved",
+            `${player.name} invoked Potlatch Pact — gifted $${share.toLocaleString()} each to ${rivals.map((r) => r.name).join(" & ")} for 2 rounds of rent immunity!`,
+            player.id,
+            { cardId, amount: share * rivals.length },
+          ),
+        );
+      } else {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "mystery_no_target",
+            "Potlatch Pact fizzled — not enough cash or rivals to gift.",
+            player.id,
+            { cardId },
+          ),
+        );
+      }
+      finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+      return;
+    }
+
+    case "scenario_breach": {
+      const layout = layoutOf(state);
+      const highTierUnowned = getCompaniesFor(layout).filter(
+        (c) => getRingFor(layout, c.position) >= 1 && state.properties[c.position]?.ownerId === null,
+      );
+      const pool =
+        highTierUnowned.length > 0
+          ? highTierUnowned
+          : getCompaniesFor(layout).filter((c) => state.properties[c.position]?.ownerId === null);
+      if (pool.length === 0) {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "mystery_no_target",
+            "Every organization across all rings is already claimed — Scenario Breach found no unowned target!",
+            player.id,
+            { cardId },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+      const eligiblePlayerIds = getActivePlayers(state).map((p) => p.id);
+      const picked = pool[randomIntUnbiased(rng, 0, pool.length - 1)]!;
+      const quote = computeAuctionOpeningQuote(state, picked.position, eligiblePlayerIds, "declined", nowMs);
+      if (!eligiblePlayerIds.some((id) => (getPlayer(state, id)?.cash ?? 0) >= quote.openingBid)) {
+        events.push(
+          emitEvent(
+            state,
+            nowMs,
+            "auction_unsold",
+            `Scenario Breach for ${picked.name} went unsold: no player can afford $${quote.openingBid.toLocaleString()}.`,
+            undefined,
+            { position: picked.position, openingBid: quote.openingBid, surprise: true },
+          ),
+        );
+        finishLandingOrRunM1(state, player, diceTotal, nowMs, rng, events, depth);
+        return;
+      }
+      state.phase = {
+        kind: "sealed_auction",
+        position: picked.position,
+        openingBid: quote.openingBid,
+        openingRatio: quote.openingRatio,
+        floorBid: quote.floorBid,
+        floorRatio: quote.floorRatio,
+        economyIndex: quote.economyIndex,
+        economyMood: quote.mood,
+        eligiblePlayerIds,
+        submissions: {},
+        deadlineMs: timerNow(state, nowMs) + 25_000,
+        resumePhase: "post_roll",
+      };
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "sealed_auction_started",
+          `SCENARIO BREACH! ${picked.name} (listed $${picked.price.toLocaleString()}) enters a secret sealed-bid auction — Min bid $${quote.openingBid.toLocaleString()}!`,
+          undefined,
+          {
+            position: picked.position,
+            openingBid: quote.openingBid,
+            openingRatio: quote.openingRatio,
+            floorRatio: quote.floorRatio,
+            economyMood: quote.mood,
+            surprise: true,
+          },
+        ),
+      );
       return;
     }
 
@@ -1000,10 +1411,13 @@ function resolveChanceCard(
     case "self_level_up":
     case "opponent_level_up":
     case "self_demolition":
-    case "opponent_demolition": {
+    case "opponent_demolition":
+    case "cast_out_rim":
+    case "nebula_swap":
+    case "cataclysm": {
       const targets = getMysteryCardTargets(state, player.id, cardId);
       const hasTargets =
-        cardId === "shared_cash_gift"
+        cardId === "shared_cash_gift" || cardId === "cast_out_rim" || cardId === "nebula_swap"
           ? targets.eligiblePlayerIds.length > 0
           : targets.eligiblePositions.length > 0;
 
@@ -1043,7 +1457,7 @@ function resolveChanceCard(
     }
 
     case "surprise_auction": {
-      const unowned = COMPANY_SPACES.filter((c) => state.properties[c.position]?.ownerId === null);
+      const unowned = getCompaniesFor(layoutOf(state)).filter((c) => state.properties[c.position]?.ownerId === null);
       if (unowned.length === 0) {
         events.push(
           emitEvent(
@@ -1120,12 +1534,14 @@ function resolveChanceCard(
     }
 
     case "field_destruction": {
+      const layout = layoutOf(state);
+      const size = getBoardSizeFor(layout);
       const affected: string[] = [];
       for (let delta = -3; delta <= 3; delta++) {
-        const pos = ((player.position + delta) % BOARD_SIZE + BOARD_SIZE) % BOARD_SIZE;
+        const pos = ((player.position + delta) % size + size) % size;
         const prop = state.properties[pos];
         if (!prop || !prop.ownerId) continue;
-        const company = getCompany(pos);
+        const company = getCompany(pos, layout);
         if (prop.buildingLevel > 0) {
           prop.buildingLevel = (prop.buildingLevel - 1) as 0 | 1 | 2 | 3 | 4 | 5;
           affected.push(`${company.name} (-1 building)`);
@@ -1169,7 +1585,7 @@ function startAuction(
   events: GameEvent[],
   rng: Rng = defaultRng,
 ): boolean {
-  const company = getCompany(position);
+  const company = getCompany(position, layoutOf(state));
 
   // Build eligible bidder order starting right after current player (or origin player)
   const total = state.players.length;
@@ -1322,7 +1738,7 @@ function drainAuctionQueue(
           state,
           nowMs,
           "info",
-          `Skipped stale queued auction for ${getCompany(next.position).name}: the property is no longer eligible.`,
+          `Skipped stale queued auction for ${getCompany(next.position, layoutOf(state)).name}: the property is no longer eligible.`,
           undefined,
           { position: next.position, reason: next.reason, dropped: true },
         ),
@@ -1357,7 +1773,7 @@ function drainAuctionQueue(
           state,
           nowMs,
           "auction_unsold",
-          `Auction for ${getCompany(next.position).name} had no eligible bidders; it remains unowned.`,
+          `Auction for ${getCompany(next.position, layoutOf(state)).name} had no eligible bidders; it remains unowned.`,
           undefined,
           { position: next.position },
         ),
@@ -1379,7 +1795,7 @@ function drainAuctionQueue(
           state,
           nowMs,
           "auction_unsold",
-          `Auction for ${getCompany(next.position).name} went unsold: no eligible bidder can afford the minimum opening price of $${quote.openingBid.toLocaleString()}.`,
+          `Auction for ${getCompany(next.position, layoutOf(state)).name} went unsold: no eligible bidder can afford the minimum opening price of $${quote.openingBid.toLocaleString()}.`,
           undefined,
           { position: next.position, openingBid: quote.openingBid, reason: next.reason },
         ),
@@ -1396,7 +1812,7 @@ function drainAuctionQueue(
     next.masks = assignAuctionMasks(next.eligibleOrder, rng);
     next.deadlineMs = timerNow(state, nowMs) + state.rules.auctionBidTimerSeconds * 1000;
     state.phase = next;
-    const nextCompany = getCompany(next.position);
+    const nextCompany = getCompany(next.position, layoutOf(state));
     const firstId = next.eligibleOrder[0]!;
     const firstPlayer = getPlayer(state, firstId);
     const firstMask = getMaskForPlayer(next, firstId);
@@ -1556,7 +1972,7 @@ function maybeAwardSetCompletionBonus(
   events: GameEvent[],
 ): void {
   if (!state.rules.setCompletionBonusEnabled) return;
-  const info = PROPERTY_GROUPS[group];
+  const info = getGroupsFor(layoutOf(state))[group];
   if (!info.buildable || info.buildCost === null) return;
   if (state.setBonusAwardedGroups.includes(group)) return;
   if (!ownsFullGroup(state.properties, playerId, group)) return;
@@ -1569,7 +1985,7 @@ function maybeAwardSetCompletionBonus(
     const prop = state.properties[pos]!;
     if (prop.mortgaged || prop.buildingLevel >= 5) continue;
     prop.buildingLevel = Math.min(5, prop.buildingLevel + 1) as 0 | 1 | 2 | 3 | 4 | 5;
-    upgraded.push({ position: pos, name: getCompany(pos).name, buildingLevel: prop.buildingLevel });
+    upgraded.push({ position: pos, name: getCompany(pos, layoutOf(state)).name, buildingLevel: prop.buildingLevel });
   }
   events.push(
     emitEvent(
@@ -1592,7 +2008,7 @@ function finalizeAuction(
   events: GameEvent[],
   rng: Rng,
 ): void {
-  const company = getCompany(auction.position);
+  const company = getCompany(auction.position, layoutOf(state));
   const prop = state.properties[auction.position]!;
   let sold = false;
 
@@ -1700,7 +2116,8 @@ function finalizeAuction(
 function getNoTargetMessage(cardId: InteractiveMysteryCardId): string {
   switch (cardId) {
     case "self_demolition":
-      return "Saved by your luck! You have no built properties to demolish.";
+    case "cataclysm":
+      return "Saved by your luck! No built properties on this ring could be demolished.";
     case "self_level_up":
       return "Unlucky break! None of your properties can be upgraded right now.";
     case "opponent_demolition":
@@ -1708,7 +2125,9 @@ function getNoTargetMessage(cardId: InteractiveMysteryCardId): string {
     case "opponent_level_up":
       return "Blame your luck! No other player has a property that can be upgraded.";
     case "shared_cash_gift":
-      return "No other active player available to share the gift with.";
+    case "nebula_swap":
+    case "cast_out_rim":
+      return "No other active player available for this card.";
   }
 }
 
@@ -1751,13 +2170,68 @@ export function resolveMysteryChoice(
         { cardId, recipientId, amount },
       ),
     );
+  } else if (cardId === "cast_out_rim") {
+    const victimId = target.targetPlayerId;
+    if (!victimId || !eligiblePlayerIds.includes(victimId)) {
+      return fail("Choose a valid active player to cast out.");
+    }
+    const victim = getPlayer(state, victimId);
+    if (!victim || victim.bankrupt) return fail("Selected player is no longer active.");
+    const fromPos = victim.position;
+    victim.position = POSITION_GO;
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "player_moved",
+        `${player.name} cast ${victim.name} out to Outer Ring GO (#0)!`,
+        victim.id,
+        { from: fromPos, to: POSITION_GO, cardId },
+      ),
+    );
+  } else if (cardId === "nebula_swap") {
+    const swapId = target.targetPlayerId;
+    if (!swapId || !eligiblePlayerIds.includes(swapId)) {
+      return fail("Choose a valid active rival to swap positions with.");
+    }
+    const rival = getPlayer(state, swapId);
+    if (!rival || rival.bankrupt) return fail("Selected player is no longer active.");
+    const myFrom = player.position;
+    const rivalFrom = rival.position;
+    player.position = rivalFrom;
+    rival.position = myFrom;
+    checkMobiusRingUnlock(state, player.position, player, nowMs, events);
+    checkMobiusRingUnlock(state, rival.position, rival, nowMs, events);
+    events.push(
+      emitEvent(
+        state,
+        nowMs,
+        "mystery_choice_resolved",
+        `${player.name} swapped positions with ${rival.name} across the spiral!`,
+        player.id,
+        { cardId, targetPlayerId: rival.id, from: myFrom, to: rivalFrom },
+      ),
+    );
+    events.push(
+      emitEvent(state, nowMs, "player_moved", `${player.name} warped to #${player.position}.`, player.id, {
+        from: myFrom,
+        to: player.position,
+      }),
+    );
+    events.push(
+      emitEvent(state, nowMs, "player_moved", `${rival.name} warped to #${rival.position}.`, rival.id, {
+        from: rivalFrom,
+        to: rival.position,
+      }),
+    );
   } else {
+    const layout = layoutOf(state);
     const pos = target.position;
-    if (pos === undefined || !isValidBoardPosition(pos) || !eligiblePositions.includes(pos)) {
+    if (pos === undefined || !isValidBoardPosition(pos, layout) || !eligiblePositions.includes(pos)) {
       return fail("Choose a valid highlighted property for this Mystery card.");
     }
     const prop = state.properties[pos]!;
-    const company = getCompany(pos);
+    const company = getCompany(pos, layout);
     const owner = prop.ownerId ? getPlayer(state, prop.ownerId) : undefined;
     if (cardId === "self_level_up" || cardId === "opponent_level_up") {
       // Bypasses Logic 1 cap intentionally; capped strictly at Corporation (Lv 5).
@@ -1817,13 +2291,14 @@ export function rollDice(
   const isJailRoll = state.phase.kind === "jail_turn";
   const roll = rollHybridDiceValues(state, isJailRoll ? false : isSpeedDieActive(state), rng);
   state.lastRoll = roll;
+  const diceLabel = [roll.die1, roll.die2, ...(roll.extraDice ?? [])].join(" + ");
   const speedText = !isJailRoll && roll.speedDie ? ` + Speed Die [${roll.speedDie.toUpperCase()}]` : "";
   events.push(
     emitEvent(
       state,
       nowMs,
       "dice_rolled",
-      `${player.name} rolled ${roll.die1} + ${roll.die2}${speedText}${isJailRoll ? " in Jail" : ""}${roll.isTriple ? " (TRIPLE!)" : roll.isDoubles ? " (DOUBLES!)" : ""}.`,
+      `${player.name} rolled ${diceLabel}${speedText}${isJailRoll ? " in Jail" : ""}${roll.isQuad ? " (QUAD BREAK!)" : roll.isTriple ? " (TRIPLE!)" : roll.isDoubles ? " (DOUBLES!)" : ""}.`,
       player.id,
       { roll, isJailRoll },
     ),
@@ -1927,7 +2402,7 @@ function applyRolledMove(
       events.push(
         emitEvent(state, nowMs, "escaped_jail", `${player.name} rolled doubles and escaped Jail!`, player.id),
       );
-      const move = advanceBy(player.position, roll.die1 + roll.die2);
+      const move = advanceBy(player.position, roll.die1 + roll.die2, layoutOf(state));
       moveAndResolve(state, player, move.position, move.passedGo, roll.total, nowMs, rng, events);
       return;
     }
@@ -1957,7 +2432,7 @@ function applyRolledMove(
       if (paid) {
         player.inJail = false;
         player.jailAttempts = 0;
-        const move = advanceBy(player.position, roll.die1 + roll.die2);
+        const move = advanceBy(player.position, roll.die1 + roll.die2, layoutOf(state));
         moveAndResolve(state, player, move.position, move.passedGo, roll.total, nowMs, rng, events);
       }
       return;
@@ -1977,14 +2452,36 @@ function applyRolledMove(
   }
 
   // Triple on Speed Die lets you jump anywhere on the board (does NOT count as doubles)
-  if (roll.isTriple) {
+  if (roll.isTriple && roll.speedDie !== null) {
     player.consecutiveDoubles = 0;
     state.extraTurnGranted = false;
     state.phase = { kind: "speed_triple_choice", playerId: player.id };
     return;
   }
 
-  if (roll.isDoubles) {
+  // Möbius Era II/III (3d6 / 4d6) extra-turn rules (exact probabilities!)
+  if (roll.diceCount && roll.diceCount >= 3) {
+    if (roll.isDoubles && player.consecutiveDoubles < 1) {
+      player.consecutiveDoubles += 1;
+      state.extraTurnGranted = true;
+    } else {
+      player.consecutiveDoubles = 0;
+      state.extraTurnGranted = false;
+    }
+    if (roll.isQuad) {
+      player.cash += 3000;
+      events.push(
+        emitEvent(
+          state,
+          nowMs,
+          "info",
+          `${player.name} hit a QUAD BREAK (4-of-a-kind, 0.46%!) — Star Stream awards +$3,000 bonus!`,
+          player.id,
+          { amount: 3000, isQuad: true },
+        ),
+      );
+    }
+  } else if (roll.isDoubles) {
     player.consecutiveDoubles += 1;
     if (player.consecutiveDoubles >= 3) {
       sendToJail(state, player, "rolled doubles 3 times in a row", nowMs, events);
@@ -2010,7 +2507,7 @@ function applyRolledMove(
     state.pendingM1PlayerId = player.id;
   }
 
-  const move = advanceBy(player.position, roll.total);
+  const move = advanceBy(player.position, roll.total, layoutOf(state));
   moveAndResolve(state, player, move.position, move.passedGo, roll.total, nowMs, rng, events);
 }
 
@@ -2042,7 +2539,7 @@ export function chooseSpeedBusMove(
       steps,
     }),
   ];
-  const move = advanceBy(player.position, steps);
+  const move = advanceBy(player.position, steps, layoutOf(state));
   moveAndResolve(state, player, move.position, move.passedGo, steps, nowMs, rng, events);
   return settleAndOk(state, nowMs, events);
 }
@@ -2059,14 +2556,15 @@ export function chooseSpeedTripleTarget(
   if (blocked) return fail(blocked);
   if (state.phase.kind !== "speed_triple_choice") return fail("No Triple jump choice is active.");
   if (state.phase.playerId !== playerId) return fail("It is not your Triple choice.");
-  if (!Number.isInteger(targetPosition) || targetPosition < 0 || targetPosition >= BOARD_SIZE) {
-    return fail(`Target position must be an integer between 0 and ${BOARD_SIZE - 1}.`);
+  const bSize = getBoardSizeFor(layoutOf(state));
+  if (!Number.isInteger(targetPosition) || targetPosition < 0 || targetPosition >= bSize) {
+    return fail(`Target position must be an integer between 0 and ${bSize - 1}.`);
   }
 
   const player = getCurrentPlayer(state);
   if (player.bankrupt) return fail("You are bankrupt and can no longer take actions.");
   const events: GameEvent[] = [];
-  const move = advanceTo(player.position, targetPosition);
+  const move = advanceTo(player.position, targetPosition, layoutOf(state));
   moveAndResolve(
     state,
     player,
@@ -2094,7 +2592,7 @@ export function buyProperty(
 
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return fail("Player is not active in this game.");
-  const company = getCompany(state.phase.position);
+  const company = getCompany(state.phase.position, layoutOf(state));
   if (player.cash < state.phase.price) {
     return fail(`Insufficient cash ($${player.cash.toLocaleString()} < $${state.phase.price.toLocaleString()}).`);
   }
@@ -2138,7 +2636,7 @@ export function declineProperty(
   const player = getPlayer(state, playerId);
   if (!player || player.bankrupt) return fail("Player is not active in this game.");
   const position = state.phase.position;
-  const company = getCompany(position);
+  const company = getCompany(position, layoutOf(state));
 
   const events = [
     emitEvent(
@@ -2215,7 +2713,7 @@ export function placeAuctionBid(
     return fail(`Insufficient cash to bid $${targetAmount.toLocaleString()} (you have $${player.cash.toLocaleString()}).`);
   }
 
-  const company = getCompany(auction.position);
+  const company = getCompany(auction.position, layoutOf(state));
   auction.currentBid = targetAmount;
   auction.highestBidderId = player.id;
   auction.hasBid = true;
@@ -2323,7 +2821,7 @@ function finalizeSealedAuction(
   events: GameEvent[],
   rng: Rng,
 ): void {
-  const company = getCompany(auction.position);
+  const company = getCompany(auction.position, layoutOf(state));
   const prop = state.properties[auction.position]!;
 
   // Gather active valid numeric bids & format reveal summary
@@ -2434,7 +2932,7 @@ export function submitSealedBid(
       state,
       nowMs,
       "sealed_auction_submitted",
-      `A secret bid was locked in for ${getCompany(auction.position).name}.`,
+      `A secret bid was locked in for ${getCompany(auction.position, layoutOf(state)).name}.`,
       undefined,
       { position: auction.position, surprise: true },
     ),
@@ -2623,9 +3121,9 @@ export function buildUpgrade(
     return fail("Buildings can only be purchased before rolling the dice.");
   }
   if (current.bankrupt) return fail("You are bankrupt and can no longer take actions.");
-  if (!isValidBoardPosition(position)) return fail("Invalid board position.");
+  if (!isValidBoardPosition(position, layoutOf(state))) return fail("Invalid board position.");
 
-  const space = getSpace(position);
+  const space = getSpace(position, layoutOf(state));
   if (space.kind !== "company" || space.buildCost === null) {
     return fail("This space cannot be upgraded with buildings.");
   }
@@ -2636,10 +3134,10 @@ export function buildUpgrade(
 
   const maxLevel = getMaxBuildLevel(state.properties, playerId, space.group, state.rules);
   if (maxLevel === 0) {
-    return fail(`You must own all companies in ${PROPERTY_GROUPS[space.group].name} to build.`);
+    return fail(`You must own all companies in ${getGroupsFor(layoutOf(state))[space.group].name} to build.`);
   }
-  const fullOwned = ownsFullGroup(state.properties, playerId, space.group);
-  if (fullOwned && groupHasMortgage(state.properties, space.group)) {
+  const fullOwned = ownsFullGroup(state.properties, playerId, space.group, layoutOf(state));
+  if (fullOwned && groupHasMortgage(state.properties, space.group, layoutOf(state))) {
     return fail("Cannot build while any company in this group is mortgaged.");
   }
   if (prop.buildingLevel >= 5) {
@@ -2647,7 +3145,7 @@ export function buildUpgrade(
   }
   if (prop.buildingLevel >= maxLevel) {
     return fail(
-      `Own more companies in ${PROPERTY_GROUPS[space.group].name} to unlock beyond level ${maxLevel}.`,
+      `Own more companies in ${getGroupsFor(layoutOf(state))[space.group].name} to unlock beyond level ${maxLevel}.`,
     );
   }
 
@@ -2655,11 +3153,11 @@ export function buildUpgrade(
   const onePerTurn =
     state.rules.oneBuildPerGroupPerTurn || (state.rules.mode === "showdown" && current.soldBuildingThisTurn);
   if (onePerTurn && current.builtGroupsThisTurn.includes(space.group)) {
-    return fail(`You have already upgraded ${PROPERTY_GROUPS[space.group].name} this turn.`);
+    return fail(`You have already upgraded ${getGroupsFor(layoutOf(state))[space.group].name} this turn.`);
   }
 
   if (state.rules.buildEvenly && (state.rules.requireFullSetToBuild || fullOwned)) {
-    const groupLevels = PROPERTY_GROUPS[space.group].positions
+    const groupLevels = getGroupsFor(layoutOf(state))[space.group].positions
       .filter((pos) => state.properties[pos]?.ownerId === playerId)
       .map((pos) => state.properties[pos]!.buildingLevel);
     const minLevel = Math.min(...groupLevels);
@@ -2709,9 +3207,9 @@ export function sellBuilding(
   if (!allowedInDebt && !allowedOwnTurn) {
     return fail("You can only sell buildings on your turn or during your debt resolution.");
   }
-  if (!isValidBoardPosition(position)) return fail("Invalid board position.");
+  if (!isValidBoardPosition(position, layoutOf(state))) return fail("Invalid board position.");
 
-  const space = getSpace(position);
+  const space = getSpace(position, layoutOf(state));
   if (space.kind !== "company" || space.buildCost === null) {
     return fail("This space has no buildable upgrades.");
   }
@@ -2720,9 +3218,9 @@ export function sellBuilding(
   if (prop.ownerId !== playerId) return fail("You do not own this company.");
   if (prop.buildingLevel === 0) return fail(`${space.name} has no buildings to sell.`);
 
-  const fullOwned = ownsFullGroup(state.properties, playerId, space.group);
+  const fullOwned = ownsFullGroup(state.properties, playerId, space.group, layoutOf(state));
   if (state.rules.buildEvenly && (state.rules.requireFullSetToBuild || fullOwned)) {
-    const groupLevels = PROPERTY_GROUPS[space.group].positions
+    const groupLevels = getGroupsFor(layoutOf(state))[space.group].positions
       .filter((pos) => state.properties[pos]?.ownerId === playerId)
       .map((pos) => state.properties[pos]!.buildingLevel);
     const maxLevel = Math.max(...groupLevels);
@@ -2770,9 +3268,9 @@ export function mortgageProperty(
   if (!allowedInDebt && !allowedOwnTurn) {
     return fail("You can only mortgage properties on your turn or during your debt resolution.");
   }
-  if (!isValidBoardPosition(position)) return fail("Invalid board position.");
+  if (!isValidBoardPosition(position, layoutOf(state))) return fail("Invalid board position.");
 
-  const space = getSpace(position);
+  const space = getSpace(position, layoutOf(state));
   if (space.kind !== "company") return fail("This space cannot be mortgaged.");
 
   const prop = state.properties[position]!;
@@ -2780,8 +3278,8 @@ export function mortgageProperty(
   if (prop.mortgaged) return fail(`${space.name} is already mortgaged.`);
   if (space.buildCost !== null) {
     const hasBlocking = state.rules.requireFullSetToBuild
-      ? groupHasBuildings(state.properties, space.group)
-      : ownerGroupHasBuildings(state.properties, playerId, space.group);
+      ? groupHasBuildings(state.properties, space.group, layoutOf(state))
+      : ownerGroupHasBuildings(state.properties, playerId, space.group, layoutOf(state));
     if (hasBlocking) {
       return fail("Sell your buildings in this color group before mortgaging.");
     }
@@ -2830,9 +3328,9 @@ export function unmortgageProperty(
   if (!allowedOwnTurn) {
     return fail("You can only unmortgage properties on your own turn.");
   }
-  if (!isValidBoardPosition(position)) return fail("Invalid board position.");
+  if (!isValidBoardPosition(position, layoutOf(state))) return fail("Invalid board position.");
 
-  const space = getSpace(position);
+  const space = getSpace(position, layoutOf(state));
   if (space.kind !== "company") return fail("This space is not a company.");
 
   const prop = state.properties[position]!;
@@ -2946,8 +3444,8 @@ export function validateTrade(
     const unique = new Set(side.properties);
     if (unique.size !== side.properties.length) return "Duplicate property in trade offer.";
     for (const pos of side.properties) {
-      if (!isValidBoardPosition(pos)) return `Position ${String(pos)} is not a tradeable company.`;
-      const sp = getSpace(pos);
+      if (!isValidBoardPosition(pos, layoutOf(state))) return `Position ${String(pos)} is not a tradeable company.`;
+      const sp = getSpace(pos, layoutOf(state));
       if (sp.kind !== "company") return `Position ${pos} is not a tradeable company.`;
       const prop = state.properties[pos]!;
       if (prop.ownerId !== owner.id) return `${owner.name} does not own ${sp.name}.`;
@@ -2964,7 +3462,7 @@ export function validateTrade(
   if (reqErr) return reqErr;
 
   if (state.rules.enforceTradeBalance && !teammateTrade) {
-    const balance = evaluateTradeBalance(offer, request, state.properties);
+    const balance = evaluateTradeBalance(offer, request, state.properties, layoutOf(state));
     if (!balance.valid) return balance.reason ?? "Trade is unbalanced.";
   }
 
@@ -3064,8 +3562,8 @@ export function acceptTrade(
 
   const verifySide = (side: TradeOfferSide, ownerId: string): string | null => {
     for (const pos of side.properties) {
-      if (!isValidBoardPosition(pos)) return "Invalid trade property.";
-      const sp = getSpace(pos);
+      if (!isValidBoardPosition(pos, layoutOf(state))) return "Invalid trade property.";
+      const sp = getSpace(pos, layoutOf(state));
       if (sp.kind !== "company") return "Invalid trade property.";
       const prop = state.properties[pos]!;
       if (prop.ownerId !== ownerId) return `${sp.name} is no longer owned by the trader.`;
@@ -3085,7 +3583,7 @@ export function acceptTrade(
   const events: GameEvent[] = [];
   const liquidateTradedBuildings = (seller: PlayerState, positions: number[]): void => {
     for (const pos of positions) {
-      const sp = getCompany(pos);
+      const sp = getCompany(pos, layoutOf(state));
       const prop = state.properties[pos]!;
       if (sp.buildCost !== null && prop.buildingLevel > 0) {
         const soldLevels = prop.buildingLevel;
@@ -3128,8 +3626,8 @@ export function acceptTrade(
       { tradeId, fromPlayerId: from.id, offer: trade.offer, request: trade.request },
     ),
   );
-  const toGroups = new Set(trade.offer.properties.map((pos) => getCompany(pos).group));
-  const fromGroups = new Set(trade.request.properties.map((pos) => getCompany(pos).group));
+  const toGroups = new Set(trade.offer.properties.map((pos) => getCompany(pos, layoutOf(state)).group));
+  const fromGroups = new Set(trade.request.properties.map((pos) => getCompany(pos, layoutOf(state)).group));
   for (const g of toGroups) maybeAwardSetCompletionBonus(state, to.id, g, nowMs, events);
   for (const g of fromGroups) maybeAwardSetCompletionBonus(state, from.id, g, nowMs, events);
   return ok(events);
@@ -3272,7 +3770,7 @@ function resumeAfterDebt(
       return;
     }
     case "auction_win": {
-      const company = getCompany(onResolved.position);
+      const company = getCompany(onResolved.position, layoutOf(state));
       const prop = state.properties[onResolved.position]!;
       prop.ownerId = debtor.id;
       prop.buildingLevel = 0;
@@ -3300,7 +3798,7 @@ function resumeAfterDebt(
     case "after_jail_mandatory_fine": {
       debtor.inJail = false;
       debtor.jailAttempts = 0;
-      const move = advanceBy(debtor.position, onResolved.dice.die1 + onResolved.dice.die2);
+      const move = advanceBy(debtor.position, onResolved.dice.die1 + onResolved.dice.die2, layoutOf(state));
       moveAndResolve(
         state,
         debtor,
@@ -3411,7 +3909,7 @@ function resumeFailedDebt(
       return;
     }
     case "auction_win": {
-      const company = getCompany(onResolved.position);
+      const company = getCompany(onResolved.position, layoutOf(state));
       if (onResolved.reason === "mortgage_expired" || onResolved.reason === "own_mortgage") {
         releaseMortgageAuctionProperty(state, onResolved.position, onResolved.auctionOriginPlayerId);
       }
@@ -3519,7 +4017,7 @@ function tickMortgagesForPlayer(
   }
 
   for (const pos of expiredPositions) {
-    const company = getCompany(pos);
+    const company = getCompany(pos, layoutOf(state));
     events.push(
       emitEvent(
         state,
@@ -3567,7 +4065,9 @@ function settleAndOk(
 ): ActionResult {
   updateTurnTimerSuspension(state, nowMs);
   settleIfCurrentBankrupt(state, nowMs, events, rng);
+  maybeEscalateDiceEra(state, nowMs, events);
   expireInvalidTrades(state, nowMs, events);
+  recordMobiusTelemetry(state, events, nowMs);
   return ok(events);
 }
 
@@ -3599,6 +4099,15 @@ function advanceToNextTurn(
     return;
   }
 
+  const prevTurnStarted = state.turnStartedAtMs;
+  if (layoutOf(state) === "mobius64" && prevTurnStarted > 0 && nowMs > prevTurnStarted) {
+    recordMobiusTelemetry(state, [], nowMs, {
+      type: "info",
+      playerId: current.id,
+      turnDurationMs: nowMs - prevTurnStarted,
+    });
+  }
+
   state.extraTurnGranted = false;
   const n = state.players.length;
   let nextIdx = (state.currentPlayerIndex + 1) % n;
@@ -3610,6 +4119,15 @@ function advanceToNextTurn(
 
   if (nextIdx <= state.currentPlayerIndex) {
     state.round += 1;
+    // Tick down Potlatch Pact rent immunity rounds
+    if (state.potlatchImmunity) {
+      for (const pid of Object.keys(state.potlatchImmunity)) {
+        const left = (state.potlatchImmunity[pid] ?? 0) - 1;
+        if (left <= 0) delete state.potlatchImmunity[pid];
+        else state.potlatchImmunity[pid] = left;
+      }
+    }
+    maybeEscalateDiceEra(state, nowMs, events);
   }
   state.currentPlayerIndex = nextIdx;
   state.turnStartedAtMs = timerNow(state, nowMs);

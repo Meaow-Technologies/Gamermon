@@ -30,6 +30,7 @@ import {
   payJailFine,
   placeAuctionBid,
   playCasino,
+  getGroupsFor,
   PROPERTY_GROUPS,
   proposeTrade,
   redactAuctionState,
@@ -225,11 +226,13 @@ describe("Comprehensive site-wide engine permutation & fuzz sandbox", () => {
     expect(split.taxAmount + split.netToOwner).toBe(1001);
   });
 
-  it("verifies every single Mystery card ID is defined and standard/showdown deck counts match", () => {
+  it("verifies every single Mystery card ID is defined and standard/showdown/mobius deck counts match", () => {
     const ids = Object.keys(CHANCE_CARDS) as ChanceCardId[];
-    expect(ids).toHaveLength(25);
-    const standard = ids.filter((id) => !CHANCE_CARDS[id].showdownOnly);
+    expect(ids).toHaveLength(32);
+    const standard = ids.filter((id) => !CHANCE_CARDS[id].showdownOnly && !CHANCE_CARDS[id].mobiusOnly);
     expect(standard).toHaveLength(24);
+    const mobiusOnly = ids.filter((id) => CHANCE_CARDS[id].mobiusOnly);
+    expect(mobiusOnly).toHaveLength(7);
   });
 
   it("verifies surrender cascades cleanly to last_standing game_over and clears all pending states", () => {
@@ -263,7 +266,7 @@ describe("Comprehensive site-wide engine permutation & fuzz sandbox", () => {
     expect(COMPANY_SPACES).toHaveLength(28);
     const seen = new Set<number>();
     for (const c of COMPANY_SPACES) {
-      expect(PROPERTY_GROUPS[c.group].positions).toContain(c.position);
+      expect(getGroupsFor("classic40")[c.group].positions).toContain(c.position);
       expect(seen.has(c.position)).toBe(false);
       seen.add(c.position);
     }

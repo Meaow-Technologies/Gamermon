@@ -233,6 +233,41 @@ export function createRulesConfig(
         enforceTradeBalance: true,
       });
 
+    case "mobius":
+      return applyGamermonToggles({
+        ...SHARED_AUCTION_AND_ECONOMY_DEFAULTS,
+        mode: "mobius",
+        baseMode: "speed",
+        minPlayers: 4,
+        maxPlayers: 8,
+        startingCash: 30000,
+        goSalary: 2500,
+        goLandingBonus: 1000,
+        diagonalEscapeBonus: 3500,
+        jailFine: 1000,
+        turnTimerSeconds: 35,
+        salaryStopMinutes: 35,
+        ...getRentTaxPresetConfig("off", "speed"),
+        mortgageDurationRounds: 7,
+        buildingSellBackRatio: 0.75,
+        buildEvenly: true,
+        oneBuildPerGroupPerTurn: true,
+        speedDieEnabled: false,
+        speedDieJoinRound: 99,
+        auctionOwnMortgage: false,
+        fieldDestructionCard: false,
+        dealBoardAtStart: false,
+        teamMode: false,
+        enforceTradeBalance: true,
+        casinoBetAmount: 1500,
+        casinoJackpotContribution: 750,
+        boardLayout: "mobius64",
+        diceEscalationEnabled: true,
+        era2RoundTrigger: 6,
+        era3RoundTrigger: 12,
+        mobiusMysteryCards: true,
+      });
+
     case "custom": {
       const baseMode = custom?.baseMode ?? "classic";
       const base = createRulesConfig(baseMode);
