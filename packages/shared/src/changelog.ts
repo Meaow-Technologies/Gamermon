@@ -70,6 +70,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "added",
         text: "Upgraded **12/15** Classic **Mythology** logos to bespoke studio-generated transparent WebPs (`delphi`, `troy`, `bifrost`, `lethe`, `mount_meru`, `valkyries`, `griffin`, `phoenix`, `ambrosia`, `mead_hall`, `hephaestus_forge`, `duat`), removing the 12 replaced SVGs and cleaning enclosed white counters for dark themes.",
       },
+      {
+        kind: "added",
+        text: "Completed all **15/15** Classic **Mythology** logos (`avalon`, `atlantis`, `takamagahara`) and upgraded **8/19** Classic **Xianxia** logos (`bamboo_valley`, `cloud_pavilion`, `spirit_market`, `sky_ferry`, `dragon_gate`, `star_bridge`, `mount_hua`, `qingcheng`) to bespoke studio-generated transparent WebPs with counter-punched text and coin holes, removing the 11 replaced SVGs.",
+      },
     ],
     commits: [],
   },

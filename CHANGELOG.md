@@ -15,6 +15,7 @@ The structured source of truth rendered on `/info` lives at `packages/shared/src
 - **Added:** Completed all **22/22** Möbius Citadel Ring 1 & 2 studio-generated transparent WebP logos (`buddhist_sect`, `kunlun_palace`, `murim_alliance`, `demonic_cult`, `asgard`, `vedas`, `eden`, `chronos_order`, `void_sovereign`, `jade_palace`), removed the 10 replaced SVGs, and updated shared slots on Classic **Mythology** and **Xianxia** boards (`29` SVGs + `22` WebPs).
 - **Fixed:** Restored vertical scrolling on the mobile waiting room lobby (`RoomPage.svelte` scroll containers inside `App.svelte`'s `h-dvh overflow-hidden` shell) and extended the mobile playing-page chat panel flush to the bottom action bar (`min-h-[11rem]`, zero bottom gap, tighter Band 3 padding).
 - **Added:** Upgraded **12/15** Classic **Mythology** logos to bespoke studio-generated transparent WebPs (`delphi`, `troy`, `bifrost`, `lethe`, `mount_meru`, `valkyries`, `griffin`, `phoenix`, `ambrosia`, `mead_hall`, `hephaestus_forge`, `duat`), removing the 12 replaced SVGs.
+- **Added:** Completed **15/15** Classic **Mythology** logos (`avalon`, `atlantis`, `takamagahara`) and upgraded **8/19** Classic **Xianxia** logos (`bamboo_valley`, `cloud_pavilion`, `spirit_market`, `sky_ferry`, `dragon_gate`, `star_bridge`, `mount_hua`, `qingcheng`) to studio-generated transparent WebPs with enclosed white text/coin-hole counters punched out, removing the 11 replaced SVGs.
 
 ## [0.1.24] — 2027-01-02
 ### Mythology & Xianxia Classic Board Editions

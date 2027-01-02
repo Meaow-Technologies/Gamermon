@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 74" fill="none">
-  <!-- Qingcheng mist peak & Taoist green wordmark -->
-  <path d="M10 52L34 18l16 18 18-24 22 40H10Z" fill="#0f766e"/>
-  <path d="M20 42c16-4 32 4 58-2" stroke="#f2f5ed" stroke-width="2.4" stroke-linecap="round"/>
-  <text x="98" y="38" font-family="Georgia, serif" font-size="16" font-weight="700" letter-spacing="1.6" fill="#134e4a">QING</text>
-  <text x="98" y="54" font-family="Georgia, serif" font-size="15" font-weight="700" letter-spacing="1.8" fill="#101b19">CHENG</text>
-</svg>
