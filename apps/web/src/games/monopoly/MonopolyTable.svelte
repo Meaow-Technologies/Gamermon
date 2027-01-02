@@ -587,13 +587,15 @@
     mobileSheetOpen = false;
   }
 
-  // Click anywhere outside desktop in-table popups (Deed, Properties, Build/Sell, Mortgage, Rules, Log, Surrender, Sandbox)
+  // Click/tap anywhere outside in-table popups (desktop utility popups + mobile/desktop DeedCard)
   // or press Escape to close them cleanly. Board tiles & right-rail buttons manage their own toggle/switch.
   $effect(() => {
     const hasOpenPopup = overlay.kind !== "none" && overlay.kind !== "trade";
     if (!hasOpenPopup) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+      // On mobile, bottom sheets already have full-screen backdrops; handle the floating DeedCard here.
+      if (!isDesktop && overlay.kind !== "deed") return;
       if (settingsOpen || playerMenuTarget || previewTarget) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
@@ -1694,7 +1696,10 @@
     class="pointer-events-none fixed inset-x-0 top-[7.25rem] z-40 flex justify-center px-6 pb-[4.75rem] lg:hidden"
   >
     {#key `m-deed-${overlay.position}`}
-      <div class="gm-card-enter pointer-events-auto flex max-h-[calc(100dvh-14.5rem)] w-full max-w-[17.5rem] justify-center">
+      <div
+        data-gm-popup="true"
+        class="gm-card-enter pointer-events-auto flex max-h-[calc(100dvh-14.5rem)] w-full max-w-[17.5rem] justify-center"
+      >
         <DeedCard
           space={getSpaceByPos(overlay.position)}
           properties={gs.properties}

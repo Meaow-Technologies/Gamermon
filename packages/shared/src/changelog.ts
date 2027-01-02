@@ -1,15 +1,24 @@
+export type ChangeCategory = "security" | "fixed" | "added" | "changed" | "perf";
+
+export interface ReleaseNoteItem {
+  kind: ChangeCategory;
+  text: string;
+  commits?: string[];
+}
+
 export interface ReleaseEntry {
   version: string;
   date: string;
   title: string;
   summary: string;
   kind: "major" | "minor" | "patch";
-  highlights: string[];
+  compareFrom?: string;
+  notes: ReleaseNoteItem[];
   commits: string[];
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.14";
+export const APP_VERSION = "0.1.15";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
@@ -17,124 +26,326 @@ export const APP_VERSION = "0.1.14";
  */
 export const RELEASES: readonly ReleaseEntry[] = [
   {
+    version: "0.1.15",
+    date: "January 2, 2027",
+    title: "Bigger Mobile Board Tiles, Tap-Outside Popups & Release Notes Redesign",
+    summary:
+      "Shrank the inner board square on phones so property tiles and price/rent bands are much larger and easier to read, fixed tapping outside mobile popups to close them, and rebuilt the Release & Patch Notes layout.",
+    kind: "patch",
+    compareFrom: "v0.1.14",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Tapping anywhere outside a floating property deed card on mobile now closes it immediately while keeping direct tile switching.",
+      },
+      {
+        kind: "changed",
+        text: "Shrank the Monopoly board's inner square on phones (2.15fr outer ring) so tiles grow ~22% larger with bigger price/rent strips, tax labels, and player beads — GPU bead positions stay synced across breakpoints.",
+      },
+      {
+        kind: "changed",
+        text: "Redesigned the Release & Patch Notes section on /info into a clean, categorized open-flow layout inspired by modern browser release notes (Fixed / Added / Change / Perf / Security).",
+      },
+    ],
+    commits: [],
+  },
+  {
     version: "0.1.14",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Full-Stack Bug Audit, Idle Auto-Close & Reliability Fixes",
     summary:
       "Fixed idle room auto-close plus 30+ verified bugs uncovered by a full audit across the Monopoly engine, Durable Objects, stats/friends APIs, and Svelte 5 frontend.",
     kind: "patch",
-    highlights: [
-      "Idle auto-close: WebSocket reconnects/refreshes no longer reset the 15m timer or wipe the 3m warning, missing alarms self-recover on wakeup, overdue rooms close immediately, and invalid lobby actions don't touch the clock.",
-      "Durable Objects & Server: serialized cold-start loads, guarded stale version.json flaps & player-paused live updates, fixed 2v2 winning teammates counted as losses, blocked stale seat-swap host theft & ghost ended-room sockets, atomic match claim before XP/stats increments, validated room invites, safe cookie parsing, and bot pause-vote/alarm-spin guards.",
-      "Monopoly Engine: prevented executeBankruptcy from wiping another player's active debt/queued auctions, excluded 2v2 teammates from pay_each/collect_from_each & bot blocking/bidding, preserved Speed Die M1 moves after Surprise Auction, threaded CSPRNG RNG into all auction mask shuffles, handled surrender during sealed auctions, and fixed Logic 1 mortgaged-count consistency & bot trade valuation.",
-      "Frontend & UI: fixed mobile Spectators header ejecting seated players, overlapping dice throws dropping FX/stranding tokens, skipReveal token snapping, mobile paused action bar, logout clearing active room, TradePanel bankrupt targets / phantom properties / float cash, reload trade hijacking, DeedCard full-set bare highlight, WinReportModal custom seat colors, bankrupt Surrender menu guard, and stale Mystery deck count copy.",
+    compareFrom: "v0.1.13",
+    notes: [
+      {
+        kind: "security",
+        text: "Blocked stale seat-swap invites from stealing Host ownership, validated room existence/status/membership on friend invites, and prevented malformed cookies from throwing HTTP 500s.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "WebSocket reconnects, page refreshes, and deploys no longer reset the 15-minute idle timer or wipe the 3-minute countdown warning; missing alarms now recover on wakeup and overdue rooms close immediately.",
+        commits: ["bcf20f7", "d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Every real lobby action (take seat, spectate, ready confirm, pick color, seat invites, bots, setup, start, cancel) and chat message now reliably resets the 15-minute idle clock.",
+        commits: ["0acc086"],
+      },
+      {
+        kind: "fixed",
+        text: "Serialized cold-start DO loads, stopped transient version.json failures from triggering spurious 5s update pauses, and skipped pause/resume notices on already-paused games.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Fixed team2v2 winning teammates being recorded as losses and made match row claiming atomic before incrementing player XP/stats.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Rejected WebSocket upgrades on ended rooms (410), seated newcomers as spectators during Ready Check/launch, closed zombie lobbies when the last human steps out, and guarded rematch/sandbox edge cases.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Prevented executeBankruptcy from wiping another player's active debt or parked queued auctions, excluded 2v2 teammates from pay_each/collect_from_each and bot blocking/bidding, and preserved Speed Die M1 moves after Surprise Auction.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Threaded CSPRNG RNG into all remaining auction mask shuffles, finalized Surprise Auctions on surrender, and fixed Logic 1 mortgaged-count consistency and bot trade valuation.",
+        commits: ["d308896"],
+      },
+      {
+        kind: "fixed",
+        text: "Fixed mobile Spectators header ejecting seated players, overlapping dice rolls dropping FX/stranding tokens, skipReveal snapping, mobile paused action bar, logout clearing active room, TradePanel bankrupt targets / phantom properties / float cash, reload trade hijacking, DeedCard full-set bare highlight, WinReportModal custom seat colors, bankrupt Surrender menu guard, and Mystery deck count copy.",
+        commits: ["d308896"],
+      },
     ],
     commits: ["bcf20f7", "d308896", "0acc086"],
   },
   {
     version: "0.1.13",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Lobby Self-Switching, Dropdown Fix & Lobby Cleanup",
     summary:
       "Added direct spectator/player seat switching in waiting rooms, removed redundant lobby copy and snapshot cards, and fixed the clipped bot-difficulty dropdown.",
     kind: "patch",
-    highlights: [
-      "Spectators can click any open seat to join it directly (take_seat), and seated players can click the Spectators tab to move to Spectators (become_spectator).",
-      "Removed the waiting room subtitle line and the 3-pillar Table Snapshot cards to keep the lobby cleaner.",
-      "Removed overflow-hidden from the waiting room card so the Bot difficulty CustomSelect dropdown no longer clips at the bottom edge.",
+    compareFrom: "v0.1.12",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Removed overflow-hidden from the waiting room card so the Bot difficulty CustomSelect dropdown no longer clips at the bottom edge.",
+        commits: ["bd067ee"],
+      },
+      {
+        kind: "added",
+        text: "Spectators can click any open seat to join it directly (take_seat), and seated players can move to Spectators from the Spectators tab (become_spectator).",
+        commits: ["bd067ee"],
+      },
+      {
+        kind: "changed",
+        text: "Removed the waiting room subtitle line and the 3-pillar Table Snapshot cards to keep the lobby cleaner.",
+        commits: ["bd067ee"],
+      },
     ],
     commits: ["bd067ee"],
   },
   {
     version: "0.1.12",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Rich Waiting Room, Live Rent Strips & Version Control",
     summary:
       "Upgraded the room lobby experience, brought live rent readouts to the board, expanded Trade outside the board square, and added host room disbanding plus in-site release notes.",
     kind: "minor",
-    highlights: [
-      "Moved desktop Trade into a roomy viewport-level modal with tighter fonts and expanded mobile sheet height (82dvh).",
-      "Owned unmortgaged property color strips now show live current rent (including 2× sets, levels, and ×100/×250 for Industry).",
-      "Added click-outside and Escape closing for in-table desktop popups and the Win Results modal.",
-      "Added Navbar, footer, 3-pillar live table snapshot, and invite/ready strip strictly to the waiting room lobby view.",
-      "Matched Trade, Build & Mortgage, Properties, Rules, History, Surrender, and Sandbox popups to the homepage cream-paper editorial aesthetic.",
-      "Added host-only Close / Disband Room control in both the waiting room toolbar and active match settings gear menu.",
-      "Introduced v0.1.x version control with CHANGELOG.md, git release tags, and this Release / Patch Notes section.",
+    compareFrom: "v0.1.11",
+    notes: [
+      {
+        kind: "added",
+        text: "Owned unmortgaged property color strips now display live current rent (including 2× sets, levels, and ×100/×250 for Industry).",
+        commits: ["f1ddb9d"],
+      },
+      {
+        kind: "added",
+        text: "Added host-only Close / Disband Room control in both the waiting room toolbar and active match settings gear menu.",
+        commits: ["35c40e5"],
+      },
+      {
+        kind: "added",
+        text: "Added Navbar, footer, and invite/ready strip strictly to the waiting room lobby view, keeping active gameplay full-screen.",
+        commits: ["2fc67f4", "e7160d0"],
+      },
+      {
+        kind: "added",
+        text: "Introduced v0.1.x version control with CHANGELOG.md, annotated git tags, and Release & Patch Notes on /info.",
+      },
+      {
+        kind: "changed",
+        text: "Moved desktop Trade into a roomy viewport-level modal with tighter fonts and expanded mobile sheet height (82dvh).",
+        commits: ["7b709c8"],
+      },
+      {
+        kind: "changed",
+        text: "Added click-outside and Escape closing for in-table desktop popups and the Win Results modal.",
+        commits: ["ffcd8a4"],
+      },
+      {
+        kind: "changed",
+        text: "Matched Trade, Build & Mortgage, Properties, Rules, History, Surrender, and Sandbox popups to the homepage cream-paper editorial styling.",
+        commits: ["2fc67f4"],
+      },
     ],
     commits: ["7b709c8", "f1ddb9d", "ffcd8a4", "2fc67f4", "e7160d0", "35c40e5"],
   },
   {
     version: "0.1.11",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Live Deploy Sync, Custom Bid Fix & 7s Reroll Window",
     summary:
       "Fixed custom numeric auction bids, gave players a full ~7s reroll window after the dice reveal, and added seamless 5-second live-update syncing across ongoing games.",
     kind: "patch",
-    highlights: [
-      "Fixed numeric <input> crash in both regular and Surprise Sealed-Bid auctions and merged into one dynamic Bid button.",
-      "Raised rerollDecisionSeconds to 10.5s so the reroll card stays visible for ~7 full seconds after the 3.4–3.5s dice reveal.",
-      "Added CF_VERSION_METADATA + dist/version.json deploy tracking, idempotent ongoing-game migrations, a 5-second timer-safe sync pause, and one-shot client auto-reload.",
+    compareFrom: "v0.1.10",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Fixed numeric <input> crash in both regular and Surprise Sealed-Bid auctions and merged into one dynamic Bid button.",
+        commits: ["e157e3b"],
+      },
+      {
+        kind: "added",
+        text: "Added CF_VERSION_METADATA + dist/version.json deploy tracking, idempotent ongoing-game migrations, a 5-second timer-safe sync pause, and one-shot client auto-reload.",
+        commits: ["4b8222e"],
+      },
+      {
+        kind: "changed",
+        text: "Raised rerollDecisionSeconds to 10.5s so the reroll card stays visible for ~7 full seconds after the 3.4–3.5s dice reveal.",
+        commits: ["d902bc8"],
+      },
     ],
     commits: ["e157e3b", "d902bc8", "4b8222e"],
   },
   {
     version: "0.1.10",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Sandbox Fuzzing, -72% Initial JS & Idle Room Controls",
     summary:
       "Added exhaustive trade and cross-mode fuzz suites, slashed initial JS bundle size by 72%, and added room return/idle-close safeguards.",
     kind: "minor",
-    highlights: [
-      "Added 17-test trade permutation suite and fixed ghost pending trades, 2v2/custom submit gating, and paused decline/cancel guards.",
-      "Added 7-config cross-mode fuzz suite, extended invariants, and fixed friend auto-accept UI state mismatch.",
-      "Route-level code splitting cut initial JS from 533 KB to 149 KB (-72%), removed remaining backdrop-blurs, deduped RoomPage, and trimmed dead CSS.",
-      "Added floating Return to Room/Game bar and 15-minute idle room auto-close with a 3-minute countdown warning.",
+    compareFrom: "v0.1.9",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Added 17-test trade permutation suite and fixed ghost pending trades, 2v2/custom submit gating, and paused decline/cancel guards.",
+        commits: ["8d7c531"],
+      },
+      {
+        kind: "fixed",
+        text: "Added 7-config cross-mode fuzz suite, extended invariants, and fixed friend auto-accept UI state mismatch.",
+        commits: ["4aa7a51"],
+      },
+      {
+        kind: "added",
+        text: "Added floating Return to Room/Game bar and 15-minute idle room auto-close with a 3-minute countdown warning.",
+        commits: ["182823e"],
+      },
+      {
+        kind: "perf",
+        text: "Route-level code splitting cut initial JS from 533 KB to 149 KB (-72%), removed remaining backdrop-blurs, deduped RoomPage, and trimmed dead CSS.",
+        commits: ["825dcef"],
+      },
     ],
     commits: ["8d7c531", "4aa7a51", "825dcef", "182823e"],
   },
   {
     version: "0.1.9",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "3D Tarot Mystery Reveals, Bankruptcy Art & Trade Rework",
     summary:
       "Major playtest UX overhaul introducing OLED black 3D Tarot Mystery reveals, original manhwa bankruptcy/debt art, grouped trading, and smarter debt liquidation.",
     kind: "minor",
-    highlights: [
-      "Scoped PhaseCard popups so other players' turns stay inside the unified chat feed, added 5s reroll destination preview, and added slide-in Discord friend request toasts.",
-      "Reworked Trade with sector grouping, company logos, red set-completion warnings, upgraded-property trading (auto-refunds buildings), and auto-open for incoming offers.",
-      "Added 3D OLED black Tarot Mystery reveals shown to everyone and custom-generated 4:3 crying bankruptcy/debt frames.",
-      "Fixed friendly auction minIncrement for the duration of each auction and added a dynamic RECOMMENDED liquidation queue for debt resolution.",
-      "Removed the despair frame to tighten the bankruptcy animation to 2 crisp beats.",
+    compareFrom: "v0.1.8",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Kept friendly economy-picked auction minIncrement fixed for the duration of each auction instead of escalating mid-bidding.",
+        commits: ["c997164"],
+      },
+      {
+        kind: "added",
+        text: "Added 3D OLED black Tarot Mystery reveals shown to everyone and custom-generated 4:3 crying bankruptcy/debt frames.",
+        commits: ["15b9621", "393e50c", "71061e2"],
+      },
+      {
+        kind: "added",
+        text: "Added slide-in Discord friend request toasts, clickable player action menus, and reroll destination previews.",
+        commits: ["55b7cfd"],
+      },
+      {
+        kind: "changed",
+        text: "Reworked Trade with sector grouping, company logos, red set-completion warnings, upgraded-property trading (auto-refunds buildings), and incoming offer auto-open.",
+        commits: ["55b7cfd"],
+      },
+      {
+        kind: "changed",
+        text: "Scoped PhaseCard popups so other players' turns stay in the unified chat feed, added a RECOMMENDED debt liquidation queue, and tightened bankruptcy reveal to 2 beats.",
+        commits: ["55b7cfd", "71061e2", "51c064e"],
+      },
     ],
     commits: ["55b7cfd", "15b9621", "c997164", "393e50c", "71061e2", "51c064e"],
   },
   {
     version: "0.1.8",
-    date: "2027-01-02",
+    date: "January 2, 2027",
     title: "Creator Info Page, Host Controls & Spectator Swaps",
     summary:
       "Added the Info page with GitHub/Discord links, Kick/Ban host controls, 20-second Ready Check, capped scrollable lobby chat, and spectator seat swapping.",
     kind: "minor",
-    highlights: [
-      "Added GitHub & Info buttons in the navbar, creator Info page (/info), and updated footer attribution to Independent project.",
-      "Added Kick/Ban host controls, clickable player profile preview with friend requests, 20s Ready Check, and launch loading animation.",
-      "Capped waiting room chat height with auto-scroll and added separate Spectators lists in both lobby and active match.",
-      "Added spectator-to-player/bot seat swaps with spectator-only consent popup, expiry guards, and host-reclaim hardening.",
+    compareFrom: "v0.1.7",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Rejected expired spectator seat invites on accept and hardened Ready Check, launch countdown, and host reclaim edge cases.",
+        commits: ["cf6c7b9", "aae1eed"],
+      },
+      {
+        kind: "added",
+        text: "Added GitHub & Info navbar buttons and creator Info page (/info).",
+        commits: ["56fde3c"],
+      },
+      {
+        kind: "added",
+        text: "Added Kick/Ban host controls, clickable player profile preview with friend requests, 20s Ready Check, and launch loading animation.",
+        commits: ["b0d3a87"],
+      },
+      {
+        kind: "added",
+        text: "Added separate Spectators lists and true spectator-to-player/bot seat swaps with spectator-only consent popup.",
+        commits: ["7187c04", "c2d0f9a", "a898075"],
+      },
+      {
+        kind: "changed",
+        text: "Capped waiting room chat height with auto-scroll and updated footer copy to Independent project.",
+        commits: ["35363e3", "54aa6af"],
+      },
     ],
     commits: ["56fde3c", "54aa6af", "b0d3a87", "35363e3", "7187c04", "c2d0f9a", "a898075", "cf6c7b9", "aae1eed"],
   },
   {
     version: "0.1.7",
-    date: "2027-01-01",
+    date: "January 1, 2027",
     title: "Economy-Aware Anonymous Auctions & Surprise Auction",
     summary:
       "Introduced intelligent economy-scaled anonymous auctions with mythological masks, a dynamic reserve floor engine, Surprise Auction sealed bids, and smooth 60fps glides.",
     kind: "minor",
-    highlights: [
-      "Built economy-aware anonymous auctions (opening price & dynamic reserve floor scale with liquidity, scarcity, set heat, and rent tax; $150 absolute floor).",
-      "Added freshly shuffled mythological masks (teammates stay visible in 2v2) and enlarged Trade, Auction, Properties, and Manage panels.",
-      "Added Surprise Auction mystery card (one hidden sealed bid per player; highest wins).",
-      "Switched to compositor-only 60fps bead gliding, 1.7s settled dice hold, bigger chat fonts with player avatars, and full Custom rules builder.",
+    compareFrom: "v0.1.6",
+    notes: [
+      {
+        kind: "added",
+        text: "Built economy-aware anonymous auctions (opening price & dynamic reserve floor scale with liquidity, scarcity, set heat, and rent tax; $150 absolute floor).",
+        commits: ["43e3ed7", "c8966aa", "3d5f6b8"],
+      },
+      {
+        kind: "added",
+        text: "Added freshly shuffled mythological auction masks (teammates stay visible in 2v2) and the Surprise Auction sealed-bid mystery card.",
+        commits: ["43e3ed7", "e032af1"],
+      },
+      {
+        kind: "added",
+        text: "Collapsed Advanced settings and wired the full Custom rules builder.",
+        commits: ["ae6f74c"],
+      },
+      {
+        kind: "changed",
+        text: "Enlarged Trade, Auction, Properties, and Manage panels, increased chat readability with player avatars, and extended settled dice hold to 1.7s.",
+        commits: ["52e63e4", "fa996aa", "e032af1", "49b4c4b"],
+      },
+      {
+        kind: "perf",
+        text: "Switched Monopoly bead glides and animations to compositor-only 60fps transforms.",
+        commits: ["2c51e3c"],
+      },
     ],
     commits: [
       "52e63e4",
@@ -151,103 +362,189 @@ export const RELEASES: readonly ReleaseEntry[] = [
   },
   {
     version: "0.1.6",
-    date: "2027-01-01",
+    date: "January 1, 2027",
     title: "Production Cloudflare Deployment & Wrangler v4",
     summary:
       "Configured production D1 bindings, Workers observability logs, CI build ordering, and upgraded Wrangler to v4.177.0.",
     kind: "patch",
-    highlights: [
-      "Added production D1 database ID and enabled Workers observability invocation logs.",
-      "Fixed web asset build order ahead of server wrangler dry-run.",
-      "Upgraded Wrangler CLI to v4.177.0.",
+    compareFrom: "v0.1.5",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Built web assets ahead of server wrangler dry-run in CI builds.",
+        commits: ["7fb0741"],
+      },
+      {
+        kind: "changed",
+        text: "Configured production D1 database ID, enabled Workers observability invocation logs, and upgraded Wrangler to v4.177.0.",
+        commits: ["df40a32", "e986936", "b2bcb00"],
+      },
     ],
     commits: ["df40a32", "e986936", "7fb0741", "b2bcb00"],
   },
   {
     version: "0.1.5",
-    date: "2027-01-01",
+    date: "January 1, 2027",
     title: "Friends System, List Waiting Room & Unbiased Dice",
     summary:
       "Redesigned the waiting room as a list with colour picking, launched Discord-linked friends & room invites, and moved to pure unbiased multi-factor dice.",
     kind: "minor",
-    highlights: [
-      "Redesigned waiting room with stacked player list, colour picker (0..4), post-creation Change setup modal, and Open/Private toggling.",
-      "Added canonical friendships and 2-hour room invites with Discord avatars shown across navbar, profile, friends, room, and table.",
-      "Hardened Discord OAuth2 token/profile fetches and canonical HMAC session verification.",
-      "Replaced dice bag cushions with pure unbiased 2d6 (CSPRNG XOR SHA-256 live table entropy + exact rejection sampling) and updated brand mark/favicon.",
+    compareFrom: "v0.1.4",
+    notes: [
+      {
+        kind: "security",
+        text: "Hardened Discord OAuth2 token/profile fetches and enforced canonical HMAC session verification.",
+        commits: ["2e6880d", "e50b1cb"],
+      },
+      {
+        kind: "fixed",
+        text: "Fixed private-room delisting and displayed friend Discord avatars consistently.",
+        commits: ["d4f2320"],
+      },
+      {
+        kind: "added",
+        text: "Added canonical friendships and 2-hour room invites with Discord avatars across navbar, profile, friends, room, and game table.",
+        commits: ["c68ae58", "8c2788d"],
+      },
+      {
+        kind: "changed",
+        text: "Redesigned waiting room as a stacked player list with colour picker (0..4), post-creation Change setup modal, Open/Private toggling, pure unbiased multi-factor 2d6 (CSPRNG + SHA-256), and new brand mark/favicon.",
+        commits: ["c68ae58", "e50b1cb", "d4f2320"],
+      },
     ],
     commits: ["c68ae58", "8c2788d", "2e6880d", "e50b1cb", "d4f2320"],
   },
   {
     version: "0.1.4",
-    date: "2027-01-01",
+    date: "January 1, 2027",
     title: "Mobile-First Table, CustomSelect & Swipe Drawer",
     summary:
       "Rebuilt mobile gameplay with live cavity cards, custom styled dropdowns, a right-edge swipe tools drawer, and larger shining price bands.",
     kind: "minor",
-    highlights: [
-      "Overhauled mobile layout with live board cavity cards and full-height unified chat.",
-      "Added 1s settled 3D dice hold after roll animations complete.",
-      "Replaced every native <select> with custom Gamermon CustomSelect (desktop popover + mobile bottom sheet).",
-      "Added mobile right-edge swipe-out drawer for Properties/Build/Mortgage/Trade and enlarged glossy tile price bands.",
+    compareFrom: "v0.1.3",
+    notes: [
+      {
+        kind: "added",
+        text: "Added mobile right-edge swipe-out drawer for Properties/Build/Mortgage/Trade and enlarged glossy tile price bands.",
+        commits: ["c073e97"],
+      },
+      {
+        kind: "changed",
+        text: "Overhauled mobile layout with live board cavity cards, full-height unified chat, and 1s settled 3D dice hold.",
+        commits: ["cf748e5", "4e0b217"],
+      },
+      {
+        kind: "changed",
+        text: "Replaced every native <select> with custom Gamermon CustomSelect (desktop popover + mobile bottom sheet).",
+        commits: ["1f49c66"],
+      },
     ],
     commits: ["cf748e5", "4e0b217", "1f49c66", "c073e97"],
   },
   {
     version: "0.1.3",
-    date: "2027-01-01",
+    date: "January 1, 2027",
     title: "3D Dice, Real Company Logos & Motion Controller",
     summary:
       "Added dedicated 60fps Monopoly animations, thrown 3D dice, 28 real company SVG logos, a bigger navbar-free board, edge-anchored deeds, and the win report modal.",
     kind: "minor",
-    highlights: [
-      "Built MonopolyMotion controller for smooth 60fps animations and reveal-gated dice throws.",
-      "Bundled 28 real-company board SVGs with smart logo orientation and overflow containment.",
-      "Redesigned board with full-screen gameplay, corner gear menu, comprehensive WinReportModal, and edge-anchored glowing DeedCard with Trade button.",
-      "Merged game events into one unified embedded center chat/event feed.",
+    compareFrom: "v0.1.2",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Contained rotated logos, toggle-closed clicked deeds, synced mobile sheet state, and fixed DO alarm reconnects.",
+        commits: ["e5112d2", "45f79de", "8cb75e1"],
+      },
+      {
+        kind: "added",
+        text: "Built MonopolyMotion 60fps controller, thrown 3D dice with reveal gating, 28 real company SVGs, corner gear menu, WinReportModal, and edge-anchored glowing DeedCard with Trade button.",
+        commits: ["725cbcd", "f9665a4", "db6f05a"],
+      },
+      {
+        kind: "changed",
+        text: "Merged game events into one unified embedded center chat/event feed and removed the cosmetics tagline.",
+        commits: ["db6f05a", "8cb75e1"],
+      },
     ],
     commits: ["725cbcd", "e5112d2", "f9665a4", "db6f05a", "45f79de", "8cb75e1"],
   },
   {
     version: "0.1.2",
-    date: "2026-12-31",
+    date: "December 31, 2026",
     title: "Stats, Achievements, Leaderboards & Polish",
     summary:
       "Wired atomic D1 match finalization, 12 achievements, live profile and leaderboard pages, eventLog replay, and Svelte 5 optimizations.",
     kind: "minor",
-    highlights: [
-      "Added D1 match finalization, 12 Monopoly achievements, itemized XP breakdowns, live /profile, and /leaderboard.",
-      "Made D1 stat writes atomic, fixed SQLite leaderboard ordering, added eventLog replay on reconnect, and improved bot debt handling.",
-      "Removed Svelte 5 @const warnings and optimized derived board/table views.",
+    compareFrom: "v0.1.1",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Fixed SQLite leaderboard ordering and removed Svelte 5 @const warnings.",
+        commits: ["4c8366b", "9c54eb1"],
+      },
+      {
+        kind: "added",
+        text: "Added D1 match finalization, 12 Monopoly achievements, itemized XP breakdowns, live /profile, /leaderboard, and eventLog replay.",
+        commits: ["da13833", "4c8366b"],
+      },
+      {
+        kind: "perf",
+        text: "Made D1 stat writes atomic, optimized derived board/table views, and improved bot debt handling.",
+        commits: ["4c8366b", "9c54eb1"],
+      },
     ],
     commits: ["da13833", "4c8366b", "9c54eb1"],
   },
   {
     version: "0.1.1",
-    date: "2026-12-31",
+    date: "December 31, 2026",
     title: "Auth, Durable Objects & First Playable Table",
     summary:
       "Built D1 auth, HMAC sessions, LobbyDirectoryDO, GameRoomDO, the first live Monopoly lobby and table, and the server-gated /dev sandbox.",
     kind: "minor",
-    highlights: [
-      "Added D1 schema, HMAC session cookies, guest nickname auth, and Discord OAuth2 API routes.",
-      "Implemented LobbyDirectoryDO, GameRoomDO (WebSocket Hibernation + SQLite + alarms), monopolyAdapter, and stealth 404 /dev gate.",
-      "Built Gamermon SPA shell, auth modal, hub, mobile-first lobby, 3-column Monopoly table, and sandbox console.",
-      "Fixed urgent-overlay trapping, trade tile auto-targeting, CSRF checks, mode-rule preservation, and WS cleanup.",
+    compareFrom: "v0.1.0",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Fixed urgent-overlay trapping, trade tile auto-targeting, CSRF checks, mode-rule preservation, and WS cleanup.",
+        commits: ["5599084", "fb9d72b"],
+      },
+      {
+        kind: "added",
+        text: "Added D1 schema, HMAC session cookies, guest nickname auth, Discord OAuth2 API routes, LobbyDirectoryDO, GameRoomDO, monopolyAdapter, and stealth 404 /dev gate.",
+        commits: ["f71c6f9", "25a0e00"],
+      },
+      {
+        kind: "added",
+        text: "Built Gamermon SPA shell, auth modal, hub, mobile-first lobby, 3-column Monopoly table, and /dev sandbox console.",
+        commits: ["5c2c2f0", "4c633fb", "c4e9efb"],
+      },
     ],
     commits: ["f71c6f9", "5c2c2f0", "25a0e00", "4c633fb", "5599084", "c4e9efb", "fb9d72b"],
   },
   {
     version: "0.1.0",
-    date: "2026-12-31",
+    date: "December 31, 2026",
     title: "Initial Monorepo Scaffold & Monopoly Engine",
     summary:
       "Scaffolded the Gamermon Bun workspace monorepo and ported the pure TypeScript Monopoly engine with custom Gamermon defaults.",
     kind: "minor",
-    highlights: [
-      "Created monorepo workspaces: @gamermon/monopoly-engine, @gamermon/shared, @gamermon/server, and @gamermon/web.",
-      "Implemented Logic 1 sector-scaled building, 3-way Rent Tax, Reroll Charges, trimmed Mystery deck, and isolated selling rules.",
-      "Added hardened one-time +1 level color-set completion bonus and timeout reroll guards.",
+    notes: [
+      {
+        kind: "security",
+        text: "Guarded /ws/dev with server authorization checks.",
+        commits: ["80c9e40"],
+      },
+      {
+        kind: "fixed",
+        text: "Isolated Logic 1 building selling and skipped reroll prompt on turn timeout.",
+        commits: ["80c9e40"],
+      },
+      {
+        kind: "added",
+        text: "Created Bun workspaces (@gamermon/monopoly-engine, @gamermon/shared, @gamermon/server, @gamermon/web), custom Monopoly defaults, and hardened +1 level color-set completion bonus.",
+        commits: ["44ab7c1", "715fe56"],
+      },
     ],
     commits: ["44ab7c1", "80c9e40", "715fe56"],
   },

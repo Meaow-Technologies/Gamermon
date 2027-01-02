@@ -1,33 +1,36 @@
 <script lang="ts">
-  import { APP_VERSION, GAME_REGISTRY, RELEASES } from "@gamermon/shared";
+  import {
+    APP_VERSION,
+    GAME_REGISTRY,
+    RELEASES,
+    type ChangeCategory,
+    type ReleaseNoteItem,
+  } from "@gamermon/shared";
   import { navigate } from "../lib/router.svelte.js";
 
   const REPO_URL = "https://github.com/Meaow-Technologies/Gamermon";
   const DISCORD_URL = "https://discord.com/users/753867276431654923";
   const GITHUB_URL = "https://github.com/MrMeaow46";
 
-  // Keep the latest 2 releases open by default; older versions expand cleanly on click.
-  let openVersions = $state<Set<string>>(new Set(RELEASES.slice(0, 2).map((r) => r.version)));
+  const CATEGORY_ORDER: ChangeCategory[] = ["security", "fixed", "added", "changed", "perf"];
+  const CATEGORY_META: Record<ChangeCategory, { label: string; colorVar: string }> = {
+    security: { label: "Security", colorVar: "var(--gm-rn-security)" },
+    fixed: { label: "Fixed", colorVar: "var(--gm-rn-fixed)" },
+    added: { label: "Added", colorVar: "var(--gm-rn-added)" },
+    changed: { label: "Change", colorVar: "var(--gm-rn-changed)" },
+    perf: { label: "Perf", colorVar: "var(--gm-rn-perf)" },
+  };
 
-  function toggleVersion(version: string): void {
-    const next = new Set(openVersions);
-    if (next.has(version)) next.delete(version);
-    else next.add(version);
-    openVersions = next;
-  }
+  let showAllReleases = $state(false);
 
-  function expandAll(): void {
-    openVersions = new Set(RELEASES.map((r) => r.version));
-  }
-
-  function collapseAll(): void {
-    openVersions = new Set();
-  }
-
-  const releaseRows = $derived(
-    RELEASES.map((release) => ({
+  const visibleReleases = $derived(
+    (showAllReleases ? RELEASES : RELEASES.slice(0, 2)).map((release) => ({
       release,
-      isOpen: openVersions.has(release.version),
+      groups: CATEGORY_ORDER.map((cat) => ({
+        kind: cat,
+        meta: CATEGORY_META[cat],
+        items: release.notes.filter((n: ReleaseNoteItem) => n.kind === cat),
+      })).filter((g) => g.items.length > 0),
     })),
   );
 </script>
@@ -175,108 +178,101 @@
     </p>
   </section>
 
-  <!-- Release & Patch Notes (v0.1.x full commit history) -->
-  <section id="changelog" class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper text-paper-ink">
-    <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-paper-ink bg-paper px-5 py-4">
-      <div class="space-y-1">
-        <div class="flex flex-wrap items-center gap-2 font-mono text-[10px] font-extrabold uppercase tracking-widest text-paper-ink/60">
-          <span>Version History</span>
-          <span class="rounded-[var(--radius-control)] border border-paper-ink bg-paper-ink px-1.5 py-0.5 text-paper">
-            v{APP_VERSION}
-          </span>
-          <span>· {RELEASES.length} releases</span>
+  <!-- Release & Patch Notes (clean open-flow categorized layout) -->
+  <section id="changelog" class="retro-shadow overflow-hidden rounded-[var(--radius-card)] border-2 border-line-strong bg-surface">
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">
+      <div>
+        <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-muted">
+          Release &amp; Patch Notes · {RELEASES.length} releases
         </div>
-        <h2 class="font-display text-xl font-bold leading-tight sm:text-2xl">
-          Release &amp; Patch Notes
+        <h2 class="mt-0.5 font-display text-xl font-bold leading-tight text-foreground sm:text-2xl">
+          Changelog
         </h2>
       </div>
-
-      <div class="flex items-center gap-1.5">
-        <button
-          type="button"
-          class="min-h-8 rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-white/75 px-2.5 font-mono text-[10.5px] font-bold text-paper-ink hover:border-paper-ink"
-          onclick={expandAll}
-        >
-          Expand all
-        </button>
-        <button
-          type="button"
-          class="min-h-8 rounded-[var(--radius-control)] border-2 border-paper-ink/40 bg-white/75 px-2.5 font-mono text-[10.5px] font-bold text-paper-ink hover:border-paper-ink"
-          onclick={collapseAll}
-        >
-          Collapse all
-        </button>
-      </div>
+      <span class="rounded-[var(--radius-control)] border border-line-strong bg-surface-2 px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+        v{APP_VERSION}
+      </span>
     </div>
 
-    <div class="divide-y divide-paper-rule">
-      {#each releaseRows as { release, isOpen } (release.version)}
-        <div class="bg-paper">
-          <button
-            type="button"
-            class="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-paper-rule/20"
-            onclick={() => toggleVersion(release.version)}
-          >
-            <div class="min-w-0 flex-1 space-y-0.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-2 py-0.5 font-mono text-[11px] font-black tabular-nums">
-                  v{release.version}
-                </span>
-                {#if release.version === APP_VERSION}
-                  <span class="rounded-[var(--radius-control)] border border-gain bg-gain/15 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase text-gain">
-                    Latest
-                  </span>
-                {/if}
-                <span class="rounded-[var(--radius-control)] border border-paper-ink/25 bg-paper-rule/25 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-paper-ink/70">
-                  {release.kind}
-                </span>
-                <span class="font-mono text-[10.5px] text-paper-ink/60 tabular-nums">{release.date}</span>
-              </div>
-              <div class="font-display text-base font-bold leading-snug">{release.title}</div>
+    <div class="divide-y divide-line">
+      {#each visibleReleases as { release, groups } (release.version)}
+        <article class="space-y-4 px-5 py-6 sm:px-7">
+          <!-- Metadata Header Row: v0.1.x · GitHub Release · Compare changes      Date -->
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="font-mono font-bold text-foreground tabular-nums">v{release.version}</span>
+              <span class="text-muted/60">·</span>
+              <a
+                href={`${REPO_URL}/releases/tag/v${release.version}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="underline decoration-dotted underline-offset-4 transition-opacity hover:opacity-80"
+                style="color: var(--gm-rn-link);"
+              >
+                GitHub Release
+              </a>
+              {#if release.compareFrom}
+                <span class="text-muted/60">·</span>
+                <a
+                  href={`${REPO_URL}/compare/${release.compareFrom}...v${release.version}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline decoration-dotted underline-offset-4 transition-opacity hover:opacity-80"
+                  style="color: var(--gm-rn-link);"
+                >
+                  Compare changes
+                </a>
+              {/if}
             </div>
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="shrink-0 text-paper-ink/70 transition-transform {isOpen ? 'rotate-180' : ''}"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
+            <time class="font-mono text-[11.5px] text-muted">{release.date}</time>
+          </div>
 
-          {#if isOpen}
-            <div class="space-y-3 border-t border-paper-rule/60 bg-white/55 px-5 py-3.5 text-xs">
-              <p class="leading-relaxed text-paper-ink/85">{release.summary}</p>
-              <ul class="space-y-1.5 pl-4 text-paper-ink/90 list-disc">
-                {#each release.highlights as item}
-                  <li class="leading-relaxed">{item}</li>
-                {/each}
-              </ul>
-              <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                <span class="font-mono text-[9.5px] font-bold uppercase tracking-wider text-paper-ink/55">
-                  Commits:
-                </span>
-                {#each release.commits as sha (sha)}
-                  <a
-                    href={`${REPO_URL}/commit/${sha}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="rounded border border-paper-rule bg-paper px-1.5 py-0.5 font-mono text-[10px] font-semibold text-paper-ink/80 transition-colors hover:border-paper-ink hover:text-paper-ink"
-                  >
-                    {sha}
-                  </a>
+          <!-- Summary Intro -->
+          <p class="max-w-3xl text-sm leading-relaxed text-foreground/90">
+            {release.summary}
+          </p>
+
+          <!-- Categorized 2-column rows (Security / Fixed / Added / Change / Perf) -->
+          <div class="space-y-4 pt-1">
+            {#each groups as grp (grp.kind)}
+              <div class="space-y-2">
+                {#each grp.items as item, idx (`${grp.kind}-${idx}`)}
+                  <div class="flex flex-col gap-0.5 text-[13.5px] leading-relaxed sm:flex-row sm:items-baseline sm:gap-4">
+                    <span
+                      class="w-[4.75rem] shrink-0 font-mono text-[12px] font-bold"
+                      style="color: {grp.meta.colorVar};"
+                    >
+                      {grp.meta.label}
+                    </span>
+                    <span class="min-w-0 flex-1 text-foreground/85">
+                      {item.text}{#if item.commits && item.commits.length > 0}<span class="ml-1.5 font-mono text-[11.5px] text-muted">({#each item.commits as sha, sIdx (sha)}{#if sIdx > 0}, {/if}<a
+                              href={`${REPO_URL}/commit/${sha}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="underline decoration-dotted underline-offset-2 hover:text-foreground"
+                            >{sha}</a>{/each})</span>{/if}
+                    </span>
+                  </div>
                 {/each}
               </div>
-            </div>
-          {/if}
-        </div>
+            {/each}
+          </div>
+        </article>
       {/each}
     </div>
+
+    {#if RELEASES.length > 2}
+      <div class="border-t border-line px-5 py-4 text-center sm:px-7">
+        <button
+          type="button"
+          class="min-h-9 rounded-[var(--radius-control)] border border-line-strong bg-surface-2 px-4 font-mono text-xs font-bold text-foreground transition-colors hover:bg-accent hover:text-accent-ink"
+          onclick={() => (showAllReleases = !showAllReleases)}
+        >
+          {showAllReleases
+            ? "Show fewer releases"
+            : `Show older releases (${RELEASES.length - 2} more)`}
+        </button>
+      </div>
+    {/if}
   </section>
 </div>

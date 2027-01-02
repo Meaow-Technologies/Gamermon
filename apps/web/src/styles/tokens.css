@@ -49,6 +49,12 @@
   --gm-paper-rule: #d5cfbe;
   --gm-gain: #15803d;
   --gm-loss: #b91c1c;
+  --gm-rn-security: #be123c;
+  --gm-rn-fixed: #b8442f;
+  --gm-rn-added: #15803d;
+  --gm-rn-changed: #b45309;
+  --gm-rn-perf: #0369a1;
+  --gm-rn-link: #b8442f;
 }
 
 /* Dark UI theme (default) */
@@ -68,6 +74,12 @@
   --gm-paper-rule: #cfc6b2;
   --gm-gain: #1f6f43;
   --gm-loss: #b3261e;
+  --gm-rn-security: #f87171;
+  --gm-rn-fixed: #e07b67;
+  --gm-rn-added: #e07b67;
+  --gm-rn-changed: #f59e0b;
+  --gm-rn-perf: #38bdf8;
+  --gm-rn-link: #e07b67;
 }
 
 /* Monopoly Board Edition 1 — Modern (sleek editorial board) */

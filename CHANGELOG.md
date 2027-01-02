@@ -4,6 +4,12 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.15] — 2027-01-02
+### Bigger Mobile Board Tiles, Tap-Outside Popups & Release Notes Redesign
+- **Fixed:** Tapping anywhere outside a floating property deed card on mobile now closes it immediately while keeping direct tile switching.
+- **Change:** Shrank the Monopoly board's inner square on phones (`2.15fr` outer ring) so tiles grow ~22% larger with bigger price/rent strips, tax labels, and player beads, with reactive GPU bead alignment.
+- **Change:** Redesigned `/info` Release & Patch Notes into a clean categorized open-flow layout (`Security`, `Fixed`, `Added`, `Change`, `Perf`).
+
 ## [0.1.14] — 2027-01-02
 ### Full-Stack Bug Audit, Idle Auto-Close & Reliability Fixes
 - **Idle Auto-Close:** WebSocket reconnects/refreshes no longer reset the 15m timer or wipe the 3m warning; `ensureLoaded()` recovers missing alarms and closes overdue rooms immediately via `closeRoomAsIdle()`; invalid lobby actions don't touch the idle clock.
