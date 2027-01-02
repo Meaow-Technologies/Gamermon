@@ -28,9 +28,9 @@ export const RELEASES: readonly ReleaseEntry[] = [
   {
     version: "0.1.19",
     date: "January 2, 2027",
-    title: "Align Casino Result Popup & Dev Preview Handle",
+    title: "Align Casino Popup, Dev Handle & Lost-Civilization Tarot Cards",
     summary:
-      "Fixed the horizontal offset between the 3D casino slot machine cabinet and its centered header pill / win-loss popup caused by the right-side lever taking flex layout width, and displayed real handles inside the /dev Animation Lab.",
+      "Fixed the horizontal offset on the 3D casino slot machine popup, showed real handles in /dev Animation Lab previews, fixed Tarot card backface bleed-through during 3D flips, and engraved original lost-civilization geometric filigree onto both card faces.",
     kind: "patch",
     compareFrom: "v0.1.18",
     notes: [
@@ -42,8 +42,16 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Updated /dev Animation Lab previews to display the signed-in user's handle instead of their raw player ID.",
       },
+      {
+        kind: "fixed",
+        text: "Fixed 3D Tarot card front-face bleed-through during flip by separating front/back Z-planes (translateZ(1px)) and adding -webkit-backface-visibility: hidden, plus increased spacing above the close hint.",
+      },
+      {
+        kind: "added",
+        text: "Engraved original lost-civilization geometric filigree (stepped temple corners, astrolabe rings, ley lines, runic ticks, and per-card motif seeds) across both faces of TarotRevealModal.",
+      },
     ],
-    commits: [],
+    commits: ["6999d68"],
   },
   {
     version: "0.1.18",

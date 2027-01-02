@@ -5,9 +5,12 @@ The project follows semantic versioning within the `0.1.x` series while in activ
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
 ## [0.1.19] — 2027-01-02
-### Align Casino Result Popup & Dev Preview Handle
+### Align Casino Popup, Dev Handle & Lost-Civilization Tarot Cards
 - **Fixed:** Positioned the 3D casino pull lever outside flex flow so the cabinet body, header pill, win/loss popup, and close hint align dead-center (with safe mobile width clamping).
 - **Fixed:** Used the signed-in player's display handle instead of raw `actorId` inside `/dev` Animation Lab previews.
+- **Fixed:** Fixed mirrored front-face bleed-through during 3D Tarot flips (`translateZ(1px)` face separation + `-webkit-backface-visibility: hidden`) and gave `"Tap anywhere to continue"` clean clearance.
+- **Added:** Engraved original lost-civilization geometric filigree (stepped temple corners, astrolabe rings, ley lines, runic ticks, and per-card motif variations) on both faces of `TarotRevealModal.svelte`.
+- Commits: `6999d68`
 
 ## [0.1.18] — 2027-01-02
 ### Animation Lab in `/dev` Console
