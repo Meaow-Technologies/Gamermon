@@ -721,15 +721,17 @@ export class GameRoomDO extends DurableObject<Env> {
     };
   }
 
-  private broadcastState(events?: unknown[]): void {
+  private broadcastState(events?: unknown[], excludeSocket?: WebSocket): void {
     if (!this.room) return;
     const now = Date.now();
     const spectatorMap = new Map<string, { id: string; name: string; avatarUrl: string | null }>();
     const connectedSeatIds = new Set<string>();
-    const sockets = this.ctx.getWebSockets();
+    const sockets = this.ctx.getWebSockets().filter((ws) => ws !== excludeSocket);
     for (const ws of sockets) {
       const meta = ws.deserializeAttachment() as SocketMeta | null;
       if (!meta) continue;
+      // Ignore sockets already closing/closed during DO rollover or tab reload.
+      if (typeof ws.readyState === "number" && ws.readyState > 1) continue;
       if (meta.isSpectator) {
         if (!spectatorMap.has(meta.userId)) {
           spectatorMap.set(meta.userId, {
@@ -1987,10 +1989,22 @@ export class GameRoomDO extends DurableObject<Env> {
     await this.scheduleNextAlarm(now);
   }
 
-  override async webSocketClose(): Promise<void> {
+  override async webSocketClose(ws: WebSocket): Promise<void> {
     await this.ensureLoaded();
     if (this.room) {
-      this.broadcastState();
+      this.broadcastState(undefined, ws);
+    }
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.ensureLoaded();
+    try {
+      ws.close(1011, "Connection error");
+    } catch {
+      // Already closed
+    }
+    if (this.room) {
+      this.broadcastState(undefined, ws);
     }
   }
 }

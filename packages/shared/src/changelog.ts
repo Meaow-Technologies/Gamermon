@@ -54,6 +54,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Centered the mobile floating `DeedCard` cleanly (`inset-0 flex items-center justify-center`), bumped mobile chat `<input>` text to `text-base` to stop iOS Safari auto-zoom, added `.gm-no-scrollbar` for the horizontal player strip, and removed unused edge-touch handlers.",
       },
+      {
+        kind: "fixed",
+        text: "Hardened post-update WebSocket reconnection (`wsClient.svelte.ts`, `auth.svelte.ts`, `RoomPage.svelte`, `GameRoomDO.ts`, `_headers`): added a 6s handshake timeout, 50s ping/pong staleness watchdog, jittered retry, `online`/`visibilitychange` wake-up, `AbortController`-timed `/api/auth/me` retries, `must-revalidate` on `/` & `/games/*` SPA routes, `webSocketError` cleanup & closing-socket filtering on the DO, clean socket teardown before auto-reload, and a delayed `Reconnecting…` pill with `Retry` / `Reload Page` fallbacks.",
+      },
     ],
     commits: [],
   },

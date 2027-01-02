@@ -1,5 +1,6 @@
 /**
- * Auto-reconnecting WebSocket client helper with server clock offset tracking.
+ * Resilient auto-reconnecting WebSocket client with handshake timeout,
+ * ping/pong silence watchdog, visibility/online wake-up, and server clock offset tracking.
  */
 
 export interface ManagedSocketOptions<TServerMsg> {
@@ -10,31 +11,66 @@ export interface ManagedSocketOptions<TServerMsg> {
   onClose?: (event: CloseEvent) => boolean | void;
 }
 
+const CONNECT_TIMEOUT_MS = 6_000;
+const HEARTBEAT_INTERVAL_MS = 20_000;
+const STALE_AFTER_MS = 50_000;
+const MAX_RETRY_MS = 5_000;
+
 export class ManagedSocket<TServerMsg> {
   private ws: WebSocket | null = null;
   private closedByCaller = false;
   private retryMs = 600;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private lastInboundAtMs = 0;
+  private listenersAttached = false;
   public clockOffsetMs = 0;
 
   constructor(private readonly options: ManagedSocketOptions<TServerMsg>) {}
 
+  private readonly handleOnline = (): void => {
+    if (this.closedByCaller) return;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.retryMs = 600;
+      this.connect();
+    }
+  };
+
+  private readonly handleVisibility = (): void => {
+    if (this.closedByCaller || typeof document === "undefined" || document.hidden) return;
+    const stale = this.lastInboundAtMs > 0 && Date.now() - this.lastInboundAtMs > 15_000;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN || stale) {
+      this.retryMs = 600;
+      this.connect();
+    }
+  };
+
+  private attachBrowserListeners(): void {
+    if (this.listenersAttached || typeof window === "undefined") return;
+    window.addEventListener("online", this.handleOnline);
+    document.addEventListener("visibilitychange", this.handleVisibility);
+    this.listenersAttached = true;
+  }
+
+  private detachBrowserListeners(): void {
+    if (!this.listenersAttached || typeof window === "undefined") return;
+    window.removeEventListener("online", this.handleOnline);
+    document.removeEventListener("visibilitychange", this.handleVisibility);
+    this.listenersAttached = false;
+  }
+
+  reconnectNow(): void {
+    if (this.closedByCaller) return;
+    this.retryMs = 600;
+    this.connect();
+  }
+
   connect(): void {
     if (typeof window === "undefined") return;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    this.stopHeartbeat();
-    if (this.ws) {
-      this.ws.onopen = null;
-      this.ws.onmessage = null;
-      this.ws.onclose = null;
-      this.ws.onerror = null;
-      this.ws.close();
-      this.ws = null;
-    }
+    this.attachBrowserListeners();
+    this.clearTimers();
+    this.teardownSocket();
     this.closedByCaller = false;
     this.options.onStatus?.("connecting");
 
@@ -43,14 +79,27 @@ export class ManagedSocket<TServerMsg> {
     const socket = new WebSocket(url);
     this.ws = socket;
 
+    // Abort hung CONNECTING handshakes (common during deploy rollovers / mobile carrier drops).
+    this.connectTimer = setTimeout(() => {
+      if (this.ws === socket && socket.readyState === WebSocket.CONNECTING) {
+        this.teardownSocket();
+        this.options.onStatus?.("closed");
+        this.scheduleReconnect();
+      }
+    }, CONNECT_TIMEOUT_MS);
+
     socket.onopen = () => {
+      if (this.ws !== socket) return;
+      this.clearConnectTimer();
       this.retryMs = 600;
+      this.lastInboundAtMs = Date.now();
       this.options.onStatus?.("open");
       this.startHeartbeat();
     };
 
     socket.onmessage = (event) => {
-      if (typeof event.data !== "string") return;
+      if (this.ws !== socket || typeof event.data !== "string") return;
+      this.lastInboundAtMs = Date.now();
       try {
         const msg = JSON.parse(event.data) as TServerMsg & { serverTimeMs?: number };
         if (typeof msg.serverTimeMs === "number") {
@@ -63,20 +112,30 @@ export class ManagedSocket<TServerMsg> {
     };
 
     socket.onclose = (event) => {
-      this.stopHeartbeat();
+      if (this.ws !== socket) return;
+      this.ws = null;
+      this.clearTimers();
       this.options.onStatus?.("closed");
       const shouldReconnect = this.options.onClose?.(event) !== false;
       if (!this.closedByCaller && shouldReconnect) {
-        this.reconnectTimer = setTimeout(() => {
-          this.retryMs = Math.min(8000, Math.round(this.retryMs * 1.6));
-          this.connect();
-        }, this.retryMs);
+        this.scheduleReconnect();
       }
     };
 
     socket.onerror = () => {
-      // onclose handles reconnect cleanly
+      // onclose (or connectTimer if handshake hangs) handles reconnect cleanly
     };
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closedByCaller || this.reconnectTimer) return;
+    const jitter = Math.floor(Math.random() * 250);
+    const delay = Math.min(MAX_RETRY_MS, this.retryMs) + jitter;
+    this.retryMs = Math.min(MAX_RETRY_MS, Math.round(this.retryMs * 1.5));
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.closedByCaller) this.connect();
+    }, delay);
   }
 
   send(payload: unknown): boolean {
@@ -88,8 +147,16 @@ export class ManagedSocket<TServerMsg> {
   private startHeartbeat(): void {
     this.stopHeartbeat();
     this.pingTimer = setInterval(() => {
+      if (this.closedByCaller || !this.ws) return;
+      // Detect half-open zombie connections that never received a pong or broadcast.
+      if (this.lastInboundAtMs > 0 && Date.now() - this.lastInboundAtMs > STALE_AFTER_MS) {
+        this.teardownSocket();
+        this.options.onStatus?.("closed");
+        this.scheduleReconnect();
+        return;
+      }
       this.send({ type: "ping" });
-    }, 25_000);
+    }, HEARTBEAT_INTERVAL_MS);
   }
 
   private stopHeartbeat(): void {
@@ -99,20 +166,41 @@ export class ManagedSocket<TServerMsg> {
     }
   }
 
-  destroy(): void {
-    this.closedByCaller = true;
+  private clearConnectTimer(): void {
+    if (this.connectTimer) {
+      clearTimeout(this.connectTimer);
+      this.connectTimer = null;
+    }
+  }
+
+  private clearTimers(): void {
     this.stopHeartbeat();
+    this.clearConnectTimer();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
-    if (this.ws) {
-      this.ws.onopen = null;
-      this.ws.onmessage = null;
-      this.ws.onclose = null;
-      this.ws.onerror = null;
-      this.ws.close();
-      this.ws = null;
+  }
+
+  private teardownSocket(): void {
+    if (!this.ws) return;
+    const prev = this.ws;
+    this.ws = null;
+    prev.onopen = null;
+    prev.onmessage = null;
+    prev.onclose = null;
+    prev.onerror = null;
+    try {
+      prev.close();
+    } catch {
+      // Ignore already-closing socket
     }
+  }
+
+  destroy(): void {
+    this.closedByCaller = true;
+    this.detachBrowserListeners();
+    this.clearTimers();
+    this.teardownSocket();
   }
 }

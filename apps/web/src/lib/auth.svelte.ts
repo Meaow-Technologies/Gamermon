@@ -24,17 +24,36 @@ export function closeAuthModal(): void {
 }
 
 export async function loadSession(): Promise<void> {
+  const maxAttempts = 3;
   try {
-    const res = await fetch("/api/auth/me", { credentials: "same-origin" });
-    if (!res.ok) {
-      auth.loaded = true;
-      return;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6_000);
+      try {
+        const res = await fetch("/api/auth/me", {
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (res.status >= 500 && attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+          continue;
+        }
+        if (!res.ok) return;
+        const data = (await res.json()) as { user: SessionUser | null; discordConfigured?: boolean };
+        auth.user = data.user;
+        auth.discordConfigured = Boolean(data.discordConfigured);
+        return;
+      } catch {
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => setTimeout(r, 900 * (attempt + 1)));
+          continue;
+        }
+        // Running offline or preview without API proxy
+      } finally {
+        clearTimeout(timeout);
+      }
     }
-    const data = (await res.json()) as { user: SessionUser | null; discordConfigured?: boolean };
-    auth.user = data.user;
-    auth.discordConfigured = Boolean(data.discordConfigured);
-  } catch {
-    // Running offline or preview without API proxy
   } finally {
     auth.loaded = true;
   }

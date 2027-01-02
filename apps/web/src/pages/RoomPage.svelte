@@ -140,6 +140,30 @@
   } | null>(null);
   let confirmCloseOpen = $state(false);
   let reconnectKey = $state(0);
+  let connectSlow = $state(false);
+  let wsDropBanner = $state(false);
+
+  $effect(() => {
+    if (room || !auth.user || removedNotice) {
+      connectSlow = false;
+      return;
+    }
+    const id = setTimeout(() => {
+      connectSlow = true;
+    }, 5_000);
+    return () => clearTimeout(id);
+  });
+
+  $effect(() => {
+    if (!room || wsStatus === "open" || removedNotice) {
+      wsDropBanner = false;
+      return;
+    }
+    const id = setTimeout(() => {
+      wsDropBanner = true;
+    }, 1_800);
+    return () => clearTimeout(id);
+  });
 
   // Player Profile Preview popup (delegated to shared PlayerPreviewModal)
   let previewTarget = $state<{ id: string; role: string; color: string; glyph: string } | null>(null);
@@ -186,6 +210,9 @@
       // If sessionStorage is blocked, avoid risking a reload loop.
       return;
     }
+    // Tear down active socket before reloading so the server marks the transition cleanly.
+    socket?.destroy();
+    socket = null;
     window.location.reload();
   }
 
@@ -612,6 +639,22 @@
     </div>
   </div>
 {:else if room && (room.status === "playing" || room.status === "ended") && view}
+  {#if wsDropBanner && liveUpdateSecondsLeft === 0}
+    <div
+      class="fixed left-1/2 top-2 z-[75] flex -translate-x-1/2 items-center gap-2 rounded-full border-2 border-amber-500 bg-amber-100 px-3 py-1 text-[11px] font-bold text-paper-ink shadow-lg"
+      role="status"
+    >
+      <span class="h-2 w-2 rounded-full bg-amber-600 animate-pulse" aria-hidden="true"></span>
+      <span>Reconnecting…</span>
+      <button
+        type="button"
+        class="rounded border border-paper-ink bg-paper-ink px-2 py-0.5 font-mono text-[10px] font-bold text-paper"
+        onclick={() => socket?.reconnectNow()}
+      >
+        Retry
+      </button>
+    </div>
+  {/if}
   {#if liveUpdateSecondsLeft > 0}
     <div class="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4">
       <div class="retro-shadow w-full max-w-sm space-y-2 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-5 text-center text-paper-ink">
@@ -648,11 +691,35 @@
 
     <div class="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
       {#if !room}
-        <div class="retro-shadow rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-10 text-center text-paper-ink">
+        <div class="retro-shadow space-y-3 rounded-[var(--radius-card)] border-2 border-paper-ink bg-paper p-10 text-center text-paper-ink">
           <div class="font-mono text-[10px] font-bold uppercase tracking-widest opacity-65">Room #{code.toUpperCase()}</div>
-          <p class="mt-2 font-display text-lg font-bold">
+          <p class="font-display text-lg font-bold">
             {auth.user ? `Connecting to room #${code.toUpperCase()}…` : "Sign in above to enter the room."}
           </p>
+          {#if auth.user && connectSlow}
+            <p class="text-xs opacity-75">
+              Taking longer than usual — the server may have just updated.
+            </p>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <button
+                type="button"
+                class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-paper-ink px-4 text-xs font-bold text-paper"
+                onclick={() => {
+                  connectSlow = false;
+                  socket?.reconnectNow();
+                }}
+              >
+                Retry Connection
+              </button>
+              <button
+                type="button"
+                class="min-h-9 rounded-[var(--radius-control)] border-2 border-paper-ink bg-white px-4 text-xs font-bold text-paper-ink"
+                onclick={() => window.location.reload()}
+              >
+                Reload Page
+              </button>
+            </div>
+          {/if}
         </div>
       {:else}
         <!-- Rich Editorial Room Header Band (matches homepage design language!) -->
