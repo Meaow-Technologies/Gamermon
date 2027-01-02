@@ -27,7 +27,11 @@ function createFakeD1(sqlite: Database): D1Database {
       return { results: [], success: true, meta: {} };
     },
   });
-  return { prepare: (sql: string) => wrap(sql) } as unknown as D1Database;
+  return {
+    prepare: (sql: string) => wrap(sql),
+    batch: async (stmts: Array<{ all: () => Promise<unknown> }>) =>
+      Promise.all(stmts.map((s) => s.all())),
+  } as unknown as D1Database;
 }
 
 test("friends SQLite store handles search, canonical requests, auto-accept, and room invites", async () => {

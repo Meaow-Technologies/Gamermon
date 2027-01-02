@@ -11,35 +11,34 @@ export interface PlayerRow {
   updated_at_ms: number;
 }
 
-/** Loads a player + their amalgamated Global Gamermon XP across ALL games + achievements. */
+/** Loads a player + their amalgamated Global Gamermon XP across ALL games + achievements in 1 D1 round-trip. */
 export async function getSessionUserById(db: D1Database, playerId: string): Promise<SessionUser | null> {
-  const player = await db
+  const row = await db
     .prepare(
-      `SELECT id, handle, provider, discord_id, avatar_url, created_at_ms, updated_at_ms
-       FROM players WHERE id = ?1`,
+      `SELECT p.id, p.handle, p.provider, p.avatar_url,
+              COALESCE((SELECT SUM(xp) FROM player_game_stats WHERE player_id = p.id), 0) +
+              COALESCE((SELECT SUM(bonus_xp) FROM achievements WHERE player_id = p.id), 0) AS global_xp
+       FROM players p
+       WHERE p.id = ?1`,
     )
     .bind(playerId)
-    .first<PlayerRow>();
-  if (!player) return null;
+    .first<{
+      id: string;
+      handle: string;
+      provider: "guest" | "discord";
+      avatar_url: string | null;
+      global_xp: number;
+    }>();
+  if (!row) return null;
 
-  const gameXpRow = await db
-    .prepare(`SELECT COALESCE(SUM(xp), 0) AS total_xp FROM player_game_stats WHERE player_id = ?1`)
-    .bind(playerId)
-    .first<{ total_xp: number }>();
-
-  const achXpRow = await db
-    .prepare(`SELECT COALESCE(SUM(bonus_xp), 0) AS total_bonus FROM achievements WHERE player_id = ?1`)
-    .bind(playerId)
-    .first<{ total_bonus: number }>();
-
-  const globalXp = Number(gameXpRow?.total_xp ?? 0) + Number(achXpRow?.total_bonus ?? 0);
+  const globalXp = Number(row.global_xp ?? 0);
   const { level } = computeLevelFromXp(globalXp);
 
   return {
-    id: player.id,
-    handle: player.handle,
-    provider: player.provider,
-    avatarUrl: player.avatar_url,
+    id: row.id,
+    handle: row.handle,
+    provider: row.provider,
+    avatarUrl: row.avatar_url,
     globalXp,
     level,
   };

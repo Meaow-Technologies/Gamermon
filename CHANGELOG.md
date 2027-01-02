@@ -5,9 +5,13 @@ The project follows semantic versioning within the `0.1.x` series while in activ
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
 ## [0.1.16] — 2027-01-02
-### Fix Blank In-Development Pages & Stale-Chunk Recovery
+### Fix Blank In-Dev Pages, Caching, WebP Assets & Server Speedups
 - **Fixed:** Statically bundled `InDevPage` and `NotFoundPage` inside `App.svelte` so **Mafia**, **Cards Against Humanity**, **Blitz**, and 404 pages never blank out from stale lazy-loaded chunks.
 - **Fixed:** Added a bounded `vite:preloadError` auto-reload handler (30s `sessionStorage` cooldown) and `{:catch}` reload fallbacks across every remaining lazy-loaded route.
+- **Perf:** Added `apps/web/public/_headers` with immutable 1-year caching for `/assets/*`, 7-day SWR caching for static images/logos, `max-age=0` revalidation for HTML & `version.json`, and baseline security headers.
+- **Perf:** Converted bankruptcy meme and creator images to optimized WebP and stripped/resized `brand.jpg` (`1.45 MB` → `179 KB`, **−88%**).
+- **Perf:** Edge-cached `/api/leaderboard` (`caches.default`, 30s TTL + SWR) and added `Cache-Control` to `/api/health`.
+- **Perf:** Collapsed `getSessionUserById` from 3 sequential D1 queries into 1, batched `getFriendsOverview` with `db.batch()`, parallelized `/api/players/:id/preview` reads, and stopped `LobbyDirectoryDO` from re-sending all 60 chat messages on every room/presence broadcast.
 - **Change:** Added a Core Systems Deep Dive to `README.md` covering unbiased multi-factor dice, economy-aware anonymous auctions, and the dynamic reserve floor (`e37a542`).
 
 ## [0.1.15] — 2027-01-02

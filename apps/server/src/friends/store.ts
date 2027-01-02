@@ -38,33 +38,46 @@ export async function getFriendsOverview(
   playerId: string,
   nowMs = Date.now(),
 ): Promise<FriendsOverview> {
-  const rows = await db
-    .prepare(
-      `SELECT f.user_a, f.user_b, f.requested_by, f.status, f.updated_at_ms,
-              p.id AS other_id, p.handle, p.avatar_url, p.provider
-         FROM friendships f
-         JOIN players p ON p.id = CASE WHEN f.user_a = ?1 THEN f.user_b ELSE f.user_a END
-        WHERE f.user_a = ?1 OR f.user_b = ?1
-        ORDER BY f.updated_at_ms DESC`,
-    )
-    .bind(playerId)
-    .all<{
-      user_a: string;
-      user_b: string;
-      requested_by: string;
-      status: "pending" | "accepted";
-      updated_at_ms: number;
-      other_id: string;
-      handle: string;
-      avatar_url: string | null;
-      provider: "guest" | "discord";
-    }>();
+  const minCreated = nowMs - INVITE_TTL_MS;
+  const [rows, invRows] = await db.batch([
+    db
+      .prepare(
+        `SELECT f.user_a, f.user_b, f.requested_by, f.status, f.updated_at_ms,
+                p.id AS other_id, p.handle, p.avatar_url, p.provider
+           FROM friendships f
+           JOIN players p ON p.id = CASE WHEN f.user_a = ?1 THEN f.user_b ELSE f.user_a END
+          WHERE f.user_a = ?1 OR f.user_b = ?1
+          ORDER BY f.updated_at_ms DESC`,
+      )
+      .bind(playerId),
+    db
+      .prepare(
+        `SELECT i.id, i.room_code, i.from_player_id, i.created_at_ms,
+                p.handle AS from_handle, p.avatar_url AS from_avatar_url
+           FROM room_invites i
+           JOIN players p ON p.id = i.from_player_id
+          WHERE i.to_player_id = ?1 AND i.created_at_ms >= ?2
+          ORDER BY i.created_at_ms DESC
+          LIMIT 20`,
+      )
+      .bind(playerId, minCreated),
+  ]);
 
   const friends: FriendUserSummary[] = [];
   const incoming: FriendUserSummary[] = [];
   const outgoing: FriendUserSummary[] = [];
 
-  for (const r of rows.results ?? []) {
+  for (const r of (rows?.results ?? []) as Array<{
+    user_a: string;
+    user_b: string;
+    requested_by: string;
+    status: "pending" | "accepted";
+    updated_at_ms: number;
+    other_id: string;
+    handle: string;
+    avatar_url: string | null;
+    provider: "guest" | "discord";
+  }>) {
     const summary: FriendUserSummary = {
       id: r.other_id,
       handle: r.handle,
@@ -77,28 +90,16 @@ export async function getFriendsOverview(
     else incoming.push(summary);
   }
 
-  const minCreated = nowMs - INVITE_TTL_MS;
-  const invRows = await db
-    .prepare(
-      `SELECT i.id, i.room_code, i.from_player_id, i.created_at_ms,
-              p.handle AS from_handle, p.avatar_url AS from_avatar_url
-         FROM room_invites i
-         JOIN players p ON p.id = i.from_player_id
-        WHERE i.to_player_id = ?1 AND i.created_at_ms >= ?2
-        ORDER BY i.created_at_ms DESC
-        LIMIT 20`,
-    )
-    .bind(playerId, minCreated)
-    .all<{
+  const invites: RoomInviteSummary[] = (
+    (invRows?.results ?? []) as Array<{
       id: string;
       room_code: string;
       from_player_id: string;
       created_at_ms: number;
       from_handle: string;
       from_avatar_url: string | null;
-    }>();
-
-  const invites: RoomInviteSummary[] = (invRows.results ?? []).map((r) => ({
+    }>
+  ).map((r) => ({
     id: r.id,
     roomCode: r.room_code,
     fromPlayerId: r.from_player_id,

@@ -34,13 +34,16 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
     this.loaded = true;
   }
 
-  private pruneStaleRooms(): void {
+  private pruneStaleRooms(): boolean {
     const cutoff = Date.now() - STALE_ROOM_MS;
+    let removed = false;
     for (const [code, summary] of this.rooms) {
       if (summary.status === "ended" || summary.createdAtMs < cutoff) {
         this.rooms.delete(code);
+        removed = true;
       }
     }
+    return removed;
   }
 
   private async persistRooms(): Promise<void> {
@@ -67,11 +70,11 @@ export class LobbyDirectoryDO extends DurableObject<Env> {
 
   private broadcastRooms(exclude?: WebSocket): void {
     const activeCount = this.ctx.getWebSockets().filter((ws) => ws !== exclude).length;
+    // Omit full chat history on updates — connected clients already hold it (only initial connect sends chat).
     const raw = JSON.stringify({
       type: "rooms",
       rooms: this.getSortedPublicRooms(),
       onlineCount: activeCount,
-      chat: this.chat,
     } satisfies ServerLobbyMessage);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === exclude) continue;

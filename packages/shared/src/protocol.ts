@@ -380,7 +380,7 @@ export type ServerRoomMessage =
   | { type: "pong"; serverTimeMs: number };
 
 export type ServerLobbyMessage =
-  | { type: "rooms"; rooms: RoomSummary[]; onlineCount: number; chat: ChatMessage[] }
+  | { type: "rooms"; rooms: RoomSummary[]; onlineCount: number; chat?: ChatMessage[] }
   | { type: "chat_message"; message: ChatMessage }
   | { type: "error"; message: string }
   | { type: "pong"; serverTimeMs: number };

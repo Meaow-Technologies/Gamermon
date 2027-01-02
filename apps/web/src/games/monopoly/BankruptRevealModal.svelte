@@ -46,7 +46,7 @@
 >
   <!-- Preload beat 2 so the cut happens with zero flicker on mobile networks -->
   {#if creditorName}
-    <img src="/memes/bankrupt-collector.jpg" alt="" class="hidden" aria-hidden="true" />
+    <img src="/memes/bankrupt-collector.webp" alt="" class="hidden" aria-hidden="true" />
   {/if}
   <div class="relative w-full max-w-sm">
     <!-- Animated stylized teardrops -->
@@ -64,7 +64,7 @@
       <div class="gm-bankrupt-panel gm-lloyd-sob overflow-hidden rounded-[10px] border-4 border-loss bg-[#120b0c] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
-            src="/memes/bankrupt-sob.jpg"
+            src="/memes/bankrupt-sob.webp"
             alt="Bankrupt player crying"
             class="h-full w-full object-cover object-center"
           />
@@ -93,7 +93,7 @@
       <div class="gm-bankrupt-panel gm-lloyd-grin overflow-hidden rounded-[10px] border-4 border-gain bg-[#0b1510] shadow-2xl">
         <div class="relative aspect-[4/3] w-full overflow-hidden bg-black">
           <img
-            src="/memes/bankrupt-collector.jpg"
+            src="/memes/bankrupt-collector.webp"
             alt="Victorious creditor grinning"
             class="h-full w-full object-cover object-center"
           />

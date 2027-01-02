@@ -56,15 +56,16 @@ app.use("*", async (c, next) => {
   }
 });
 
-app.get("/api/health", (c) =>
-  c.json({
+app.get("/api/health", (c) => {
+  c.header("Cache-Control", "public, max-age=10, s-maxage=30");
+  return c.json({
     ok: true,
     platform: "Gamermon",
     games: GAME_REGISTRY.map((g) => ({ id: g.id, status: g.status })),
     discordConfigured: isDiscordConfigured(c.env),
     versionId: c.env.CF_VERSION_METADATA?.id ?? "dev",
-  }),
-);
+  });
+});
 
 app.route("/api/auth", authRoutes);
 app.route("/api/friends", friendRoutes);
@@ -78,16 +79,38 @@ app.get("/api/profile", async (c) => {
   return c.json(profile);
 });
 
-// Live leaderboard (Global XP or per-game Monopoly)
+// Live leaderboard (Global XP or per-game Monopoly) — edge-cached 30s to avoid repeated full D1 scans.
 app.get("/api/leaderboard", async (c) => {
   const scopeParam = c.req.query("game");
   const sortParam = c.req.query("sort");
   const scope: "global" | "monopoly" = scopeParam === "monopoly" ? "monopoly" : "global";
   const sort: "xp" | "wins" | "net_worth" =
     sortParam === "wins" || sortParam === "net_worth" ? sortParam : "xp";
+
+  const cacheUrl = new URL(c.req.url);
+  cacheUrl.search = `?game=${scope}&sort=${sort}`;
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+  const edgeCache =
+    typeof caches !== "undefined"
+      ? ((caches as unknown as { default?: Cache }).default ?? null)
+      : null;
+  if (edgeCache) {
+    const hit = await edgeCache.match(cacheKey).catch(() => null);
+    if (hit) return hit;
+  }
+
   try {
     const entries = await getLeaderboardEntries(c.env.DB, scope, sort);
-    return c.json({ scope, sort, entries });
+    const res = c.json({ scope, sort, entries });
+    res.headers.set("Cache-Control", "public, max-age=15, s-maxage=30, stale-while-revalidate=60");
+    if (edgeCache) {
+      try {
+        c.executionCtx.waitUntil(edgeCache.put(cacheKey, res.clone()));
+      } catch {
+        // Ignore when running outside Workers ExecutionContext (e.g. unit tests)
+      }
+    }
+    return res;
   } catch {
     return c.json({ scope, sort, entries: [] });
   }
@@ -98,16 +121,17 @@ app.get("/api/players/:id/preview", async (c) => {
   const targetId = c.req.param("id").trim();
   if (!targetId || targetId.length > 64) return c.json({ error: "Invalid player ID." }, 400);
 
-  const target = await getSessionUserById(c.env.DB, targetId);
+  const [target, statsRow, viewerPlayerId] = await Promise.all([
+    getSessionUserById(c.env.DB, targetId),
+    c.env.DB.prepare(
+      `SELECT games_played, wins FROM player_game_stats WHERE player_id = ?1 AND game_id = 'monopoly'`,
+    )
+      .bind(targetId)
+      .first<{ games_played: number; wins: number }>(),
+    getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null),
+  ]);
   if (!target) return c.json({ error: "Player not found." }, 404);
 
-  const statsRow = await c.env.DB.prepare(
-    `SELECT games_played, wins FROM player_game_stats WHERE player_id = ?1 AND game_id = 'monopoly'`,
-  )
-    .bind(targetId)
-    .first<{ games_played: number; wins: number }>();
-
-  const viewerPlayerId = await getAuthenticatedPlayerId(c.req.raw, c.env).catch(() => null);
   const viewer = viewerPlayerId ? await getSessionUserById(c.env.DB, viewerPlayerId) : null;
 
   let relation: "self" | "none" | "friend" | "incoming" | "outgoing" | "unavailable" = "unavailable";

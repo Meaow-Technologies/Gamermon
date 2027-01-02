@@ -28,9 +28,9 @@ export const RELEASES: readonly ReleaseEntry[] = [
   {
     version: "0.1.16",
     date: "January 2, 2027",
-    title: "Fix Blank In-Development Pages & Stale-Chunk Recovery",
+    title: "Fix Blank In-Dev Pages, Caching, WebP Assets & Server Speedups",
     summary:
-      "Fixed Mafia, Cards Against Humanity, and Blitz showing an empty screen when an older tab requested a replaced lazy-loaded chunk after a deploy, and hardened every lazy route against silent load failures.",
+      "Fixed Mafia, Cards Against Humanity, and Blitz blanking on stale post-deploy chunks, enabled immutable browser/edge caching, shrank static images by 88% with WebP, and cut D1 round-trips across auth, friends, previews, and lobby broadcasts.",
     kind: "patch",
     compareFrom: "v0.1.15",
     notes: [
@@ -41,6 +41,22 @@ export const RELEASES: readonly ReleaseEntry[] = [
       {
         kind: "fixed",
         text: "Added a bounded vite:preloadError auto-reload handler (30s sessionStorage cooldown) and a Reload Page {:catch} fallback on every remaining lazy-loaded route so deploys never leave an empty screen.",
+      },
+      {
+        kind: "perf",
+        text: "Added apps/web/public/_headers for immutable 1-year browser caching on /assets/*, 7-day SWR caching on /logos/*, /memes/*, and creator images, max-age=0 revalidation on HTML & version.json, plus baseline security headers on static assets.",
+      },
+      {
+        kind: "perf",
+        text: "Converted bankruptcy meme and creator images to optimized WebP and stripped/resized brand.jpg — dropping total media payload from 1.45 MB down to 179 KB (-88%).",
+      },
+      {
+        kind: "perf",
+        text: "Added 30s Cloudflare edge caching (caches.default + stale-while-revalidate) on /api/leaderboard and Cache-Control headers on /api/health.",
+      },
+      {
+        kind: "perf",
+        text: "Collapsed getSessionUserById from 3 sequential D1 queries into 1 scalar-subquery round-trip, batched getFriendsOverview into 1 D1 batch call, parallelized /api/players/:id/preview reads, and stopped LobbyDirectoryDO from re-sending all 60 chat messages on every room/presence update.",
       },
       {
         kind: "changed",

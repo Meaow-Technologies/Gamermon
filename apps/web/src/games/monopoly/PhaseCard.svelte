@@ -802,7 +802,7 @@
       <div class="relative mx-auto w-32 overflow-hidden rounded-[8px] border-2 border-loss bg-[#120b0c] shadow-md sm:w-36">
         <div class="aspect-[4/3] w-full overflow-hidden">
           <img
-            src="/memes/bankrupt-sob.jpg"
+            src="/memes/bankrupt-sob.webp"
             alt="Crying over debt"
             class="gm-debt-sob h-full w-full object-cover object-center"
           />

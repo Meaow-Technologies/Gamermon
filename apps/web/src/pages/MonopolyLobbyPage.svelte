@@ -83,7 +83,7 @@
         if (msg.type === "rooms") {
           rooms = msg.rooms;
           onlineCount = msg.onlineCount;
-          chat = msg.chat;
+          if (msg.chat) chat = msg.chat;
         } else if (msg.type === "chat_message") {
           chat = [...chat.slice(-59), msg.message];
         } else if (msg.type === "error") {
