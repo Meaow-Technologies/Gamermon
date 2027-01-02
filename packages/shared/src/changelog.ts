@@ -18,13 +18,33 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.20";
+export const APP_VERSION = "0.1.21";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.21",
+    date: "January 2, 2027",
+    title: "Unique Lost-Civilization Tarot Card Backs",
+    summary:
+      "Gave every single Mystery Tarot card its own unique back engraving inspired directly by its front effect, arcana numeral, and accent palette.",
+    kind: "patch",
+    compareFrom: "v0.1.20",
+    notes: [
+      {
+        kind: "added",
+        text: "Added TarotBackArt with 10 bespoke inline-SVG lost-civilization back emblems (Solar Mint sunburst, Vault Hourglass siphon, Iron Cage lattice, Ascending Ziggurat, Shattered Monolith, Eclipse seismic rings, Twin Chalice vesica piscis, Wax-Sealed Envelope, Astral Key, and Astrolabe Gate).",
+      },
+      {
+        kind: "added",
+        text: "Seeded each card's border corner motif (4 styles), radiating spoke count/angle, dash rhythm, engraved arcana numeral, and accent rim tint from cardId so all 25 cards have distinct backs.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.20",
     date: "January 2, 2027",

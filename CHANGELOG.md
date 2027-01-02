@@ -4,6 +4,11 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.21] — 2027-01-02
+### Unique Lost-Civilization Tarot Card Backs
+- **Added:** Built `TarotBackArt.svelte` with 10 bespoke SVG lost-civilization card backs inspired by each card's front effect (`gold`, `drain`, `jail`, `upgrade`, `demolish`, `quake`, `gift`, `auction`, `key`, `portal`) tinted to its own accent palette.
+- **Added:** Seeded 4 corner styles, radiating spoke counts/angles, dash rhythms, engraved arcana numerals, and rim glow per `cardId` so all 25 Mystery cards have unique backs.
+
 ## [0.1.20] — 2027-01-02
 ### True 3D Tarot Card Back-to-Front Flip
 - **Fixed:** Moved fade-in `opacity` off the `preserve-3d` `.gm-tarot-card` container onto `.gm-tarot-stage`, removed `overflow: hidden` from `.gm-tarot-face`, and added an edge-on (`46%` / `90deg`) visibility swap so **only** the ornate lost-civilization back shows first, then **only** the card info shows after the flip.

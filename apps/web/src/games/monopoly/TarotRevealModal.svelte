@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getTarotMeta } from "./art/tarotCards.js";
+  import TarotBackArt from "./TarotBackArt.svelte";
 
   let {
     cardId,
@@ -126,77 +127,9 @@
     <!-- 3D Perspective Tarot Card Stage -->
     <div class="gm-tarot-stage" style="--tarot-accent: {tarot.accent}; --tarot-glow: {tarot.glow};">
       <div class="gm-tarot-card {tarot.effect === 'demolish' || tarot.effect === 'quake' ? 'gm-tarot-shake' : ''}">
-        <!-- BACK FACE: Opaque OLED-Black Lost-Civilization Astrolabe Back (completely distinct from front!) -->
+        <!-- BACK FACE: Unique lost-civilization design per card inspired by its front effect! -->
         <div class="gm-tarot-face gm-tarot-back">
-          <svg viewBox="0 0 220 340" class="block h-full w-full" aria-hidden="true">
-            <rect x="0" y="0" width="220" height="340" fill="#040406" />
-            <!-- Triple stepped relic border -->
-            <rect x="6" y="6" width="208" height="328" rx="12" fill="#040406" stroke="#3a332b" stroke-width="1.8" />
-            <rect x="12" y="12" width="196" height="316" rx="9" fill="none" stroke="#241f1c" stroke-width="1.2" />
-            <rect x="18" y="18" width="184" height="304" rx="6" fill="none" stroke="#473c30" stroke-width="0.9" stroke-dasharray="2.5 3.5" />
-            <rect x="24" y="24" width="172" height="292" rx="4" fill="none" stroke="#2a2420" stroke-width="0.9" />
-
-            <!-- Stepped temple corner meanders -->
-            <g fill="none" stroke="#5c4c39" stroke-width="1.15" stroke-linejoin="miter">
-              <path d="M24 54 H38 V40 H52 V24 M28 48 H34 V34 H46 V28" />
-              <path d="M196 54 H182 V40 H168 V24 M192 48 H186 V34 H174 V28" />
-              <path d="M24 286 H38 V300 H52 V316 M28 292 H34 V306 H46 V312" />
-              <path d="M196 286 H182 V300 H168 V316 M192 292 H186 V306 H174 V312" />
-            </g>
-
-            <!-- Ancient star-map meridian & ley lines -->
-            <g fill="none" stroke="#2e2926" stroke-width="0.85">
-              <line x1="110" y1="24" x2="110" y2="316" />
-              <line x1="24" y1="170" x2="196" y2="170" />
-              <line x1="24" y1="24" x2="196" y2="316" stroke-dasharray="2 6" />
-              <line x1="196" y1="24" x2="24" y2="316" stroke-dasharray="2 6" />
-              <path d="M24 92 L110 24 L196 92 L110 160 Z" />
-              <path d="M24 248 L110 180 L196 248 L110 316 Z" />
-              <path d="M52 170 Q110 34 168 170 Q110 306 52 170 Z" stroke="#3b322b" />
-            </g>
-
-            <!-- Top & bottom relic arches -->
-            <g fill="none" stroke="#534535" stroke-width="1">
-              <path d="M56 58 Q110 28 164 58" />
-              <path d="M68 64 Q110 40 152 64" stroke-dasharray="2 3" />
-              <path d="M56 282 Q110 312 164 282" />
-              <path d="M68 276 Q110 300 152 276" stroke-dasharray="2 3" />
-            </g>
-
-            <!-- Central concentric lost-civilization astrolabe -->
-            <circle cx="110" cy="170" r="64" fill="#060609" stroke="#524436" stroke-width="1.3" />
-            <circle cx="110" cy="170" r="56" fill="none" stroke="#302923" stroke-width="1" stroke-dasharray="2 4" />
-            <circle cx="110" cy="170" r="46" fill="none" stroke="#66533e" stroke-width="1" />
-            <g stroke="#4a3e31" stroke-width="1" transform="translate(110 170)">
-              <line x1="0" y1="-64" x2="0" y2="-46" />
-              <line x1="0" y1="46" x2="0" y2="64" />
-              <line x1="-64" y1="0" x2="-46" y2="0" />
-              <line x1="46" y1="0" x2="64" y2="0" />
-              <line x1="-45" y1="-45" x2="-32" y2="-32" />
-              <line x1="45" y1="-45" x2="32" y2="-32" />
-              <line x1="-45" y1="45" x2="-32" y2="32" />
-              <line x1="45" y1="45" x2="32" y2="32" />
-            </g>
-            <!-- Interlocking sacred triangles -->
-            <polygon points="110,118 155,196 65,196" fill="none" stroke="#5c4b39" stroke-width="1.15" />
-            <polygon points="110,222 155,144 65,144" fill="none" stroke="#3c3228" stroke-width="1.15" />
-            <!-- Inner relic eye -->
-            <circle cx="110" cy="170" r="18" fill="#09080c" stroke="#755f47" stroke-width="1.3" />
-            <path d="M95 170 Q110 155 125 170 Q110 185 95 170 Z" fill="#040406" stroke="#8a7153" stroke-width="1.2" />
-            <circle cx="110" cy="170" r="3.6" fill="#a68a64" />
-
-            <!-- Faint side rune markers -->
-            <g fill="#4f4235">
-              <polygon points="34,116 38,120 34,124 30,120" />
-              <polygon points="34,166 38,170 34,174 30,170" />
-              <polygon points="34,216 38,220 34,224 30,220" />
-              <polygon points="186,116 190,120 186,124 182,120" />
-              <polygon points="186,166 190,170 186,174 182,170" />
-              <polygon points="186,216 190,220 186,224 182,220" />
-            </g>
-            <text x="110" y="76" text-anchor="middle" font-family="var(--font-mono)" font-size="8" letter-spacing="3.5" fill="#6d5b46">ARCANA</text>
-            <text x="110" y="270" text-anchor="middle" font-family="var(--font-mono)" font-size="8" letter-spacing="3.5" fill="#6d5b46">MYSTERY</text>
-          </svg>
+          <TarotBackArt {cardId} {tarot} />
         </div>
 
         <!-- FRONT FACE: OLED Black Tarot Card with original Lost-Civilization filigree engraving -->
@@ -407,8 +340,8 @@
 
   .gm-tarot-back {
     transform: rotateY(180deg) translateZ(2px);
-    border: 2px solid #3c3329;
-    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+    border: 2px solid color-mix(in srgb, var(--tarot-accent, #d4af37) 52%, #1c1917);
+    box-shadow: 0 0 28px -10px var(--tarot-glow, rgba(212, 175, 55, 0.35)), 0 22px 48px rgba(0, 0, 0, 0.85);
     animation: gmTarotBackSwap 1.15s step-end both;
   }
 
