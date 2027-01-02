@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Company & mythic faction logos (39 SVGs + 12 studio-generated transparent WebPs) served from
+   * Company & mythic faction logos (29 SVGs + 22 studio-generated transparent WebPs) served from
    * /logos/ with automatic build-time SHA-256 `?h=` cache-busting via `assetUrl()`, plus
    * graceful monogram fallback and crisp fluid SVGs for corners, Mystery, Warp Gates, and Tax tiles.
    */
@@ -10,18 +10,28 @@
 
   /** Bespoke studio-generated transparent WebP logo assets (tight-cropped to real aspect ratios). */
   const WEBP_LOGOS = new Set([
+    "asgard",
+    "buddhist_sect",
     "chaos_void",
-    "pangu_domain",
-    "kim_dokja_company",
-    "secretive_conclave",
+    "chronos_order",
+    "demonic_cult",
+    "eden",
     "emperors_court",
     "eternal_dao",
     "heavenly_court",
-    "river_styx",
-    "underworld",
+    "jade_palace",
+    "kim_dokja_company",
+    "kunlun_palace",
+    "murim_alliance",
     "olympus",
-    "yggdrasil_root",
+    "pangu_domain",
+    "river_styx",
+    "secretive_conclave",
     "star_stream_bureau",
+    "underworld",
+    "vedas",
+    "void_sovereign",
+    "yggdrasil_root",
   ]);
 
   let {

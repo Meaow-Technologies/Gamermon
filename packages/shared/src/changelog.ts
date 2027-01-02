@@ -58,6 +58,10 @@ export const RELEASES: readonly ReleaseEntry[] = [
         kind: "fixed",
         text: "Hardened post-update WebSocket reconnection (`wsClient.svelte.ts`, `auth.svelte.ts`, `RoomPage.svelte`, `GameRoomDO.ts`, `_headers`): added a 6s handshake timeout, 50s ping/pong staleness watchdog, jittered retry, `online`/`visibilitychange` wake-up, `AbortController`-timed `/api/auth/me` retries, `must-revalidate` on `/` & `/games/*` SPA routes, `webSocketError` cleanup & closing-socket filtering on the DO, clean socket teardown before auto-reload, and a delayed `Reconnecting…` pill with `Retry` / `Reload Page` fallbacks.",
       },
+      {
+        kind: "added",
+        text: "Completed all **22/22** Möbius Citadel Ring 1 & Ring 2 studio-generated transparent WebP brand emblems (added `buddhist_sect`, `kunlun_palace`, `murim_alliance`, `demonic_cult`, `asgard`, `vedas`, `eden`, `chronos_order`, `void_sovereign`, and `jade_palace`), removing the 10 replaced SVGs and upgrading shared slots across both Classic **Mythology** and **Xianxia** boards (`29` SVGs + `22` WebPs total).",
+      },
     ],
     commits: [],
   },

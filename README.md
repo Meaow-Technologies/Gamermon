@@ -228,7 +228,7 @@ Gamermon/
 │   │   ├── public/
 │   │   │   ├── _headers        # 1y immutable /assets/*, 7d/30d SWR /logos/* & /memes/*
 │   │   │   ├── brand.jpg       # Gamermon brand emblem & favicon
-│   │   │   ├── logos/          # 51 unique company logo assets (39 SVG + 12 studio WebP)
+│   │   │   ├── logos/          # 51 unique company logo assets (29 SVG + 22 studio WebP)
 │   │   │   └── memes/          # Optimized WebP bankruptcy reveal assets
 │   │   └── src/
 │   │       ├── components/     # Navbar, BrandMark, CustomSelect (portaled), PlayerPreviewModal
