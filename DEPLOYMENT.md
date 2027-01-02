@@ -10,8 +10,9 @@ bun install
 # Create the D1 database and copy the returned `database_id` into apps/server/wrangler.jsonc
 bunx wrangler d1 create gamermon
 
-# Apply all database schema migrations (0001_init.sql, 0002_friends.sql)
-bunx wrangler d1 migrations apply gamermon --remote
+# Apply all database schema migrations (0001_init.sql, 0002_friends.sql, 0003_mobius_telemetry.sql)
+# Run from the repository root (passes --config apps/server/wrangler.jsonc):
+bun run db:migrate
 ```
 
 ## 2. Configure Secrets

@@ -17,7 +17,7 @@ Built by [Meaow Technologies](https://github.com/Meaow-Technologies) with **Type
 
 | Game | Status | Notes |
 | :--- | :---: | :--- |
-| **Monopoly** | Playable | 40-space real-company board with 28 bundled logos, 5 modes, **Logic 1** sector-scaled building, **+1 level color-set bonus**, **24-card Mystery deck** (incl. **Surprise Auction** sealed bids), **Unbiased Multi-Factor Dice + toggleable Reroll Charges**, **economy-aware anonymous auctions** with dynamic reserve floors & mythological masks, Casino corner, **Modern & 90s Vibrant Vintage** editions |
+| **Monopoly** | Playable | **6 modes** (Classic, Speed, Showdown 3p, Teams 2v2, Custom, **Möbius Citadel 4–8p** 64-tile 3-ring spiral), **51 unique bundled company logos** (29 real-world + 22 Mid/Inner Ring emblems), **Logic 1** sector-scaled building, **+1 level color-set bonus**, **32-card Mystery deck** (`24` standard / `25` Showdown / `31` Möbius incl. **Surprise Auction** sealed bids), **Unbiased Multi-Factor Dice (`2d6→3d6→4d6`) + toggleable Reroll Charges**, **economy-aware anonymous auctions** with dynamic reserve floors & **9** mythological/Primordial masks, 3D Casino slot machine, 3D Tarot flips, **Modern & 90s Vibrant Vintage** editions |
 | **Mafia** | In Development | Social deduction with server-hidden roles |
 | **Cards Against Humanity** | In Development | Party card game with private hands |
 | **Blitz** | In Development | Secret-codename guessing elimination game |
@@ -26,10 +26,10 @@ Built by [Meaow Technologies](https://github.com/Meaow-Technologies) with **Type
 
 - **Real-time worldwide multiplayer** powered by SQLite-backed **Cloudflare Durable Objects** with WebSocket Hibernation and alarm-driven turn/auction/debt clocks.
 - **Instant access + Discord OAuth2:** Play immediately with a guest nickname, or sign in with **Discord** to sync your username and avatar, unlock **Friends & 1-click room invites**, and save progress across devices.
-- **List-style Waiting Rooms:** Unique per-player colour picker, post-creation **Change setup** modal, open/private toggle, bot management, invite link copy, and live room chat.
-- **Economy-Aware Anonymous Auctions:** Applies strictly to auctions (direct buys, rents, taxes, and other events stay at full price). Both the **opening price** and the **dynamic max-decrease reserve floor** scale intelligently from each company's base-price tier, eligible-bidder median liquidity, board scarcity, sector/set-completion heat, development density, and rent-tax cooling (absolute `$150` floor; unaffordable lots go cleanly unsold). Minimum raises scale dynamically with the market and bidding-war escalation — just one default-min button, a blank custom bid box, and **Pass**. Bidders hide behind freshly shuffled mythological masks (`Great Sage Heaven's Equal`, `Demon-like Judge of Fire`, `Abyssal Black Flame Dragon`, `Secretive Plotter`, `Queen of the Darkest Springs`) with server-enforced WebSocket/event redaction; **teammates stay visible to each other in `2v2`**, and the winner unmasks when the gavel drops.
-- **Mobile-first Monopoly Table:** Zero-dead-space full-viewport layout with live buy/turn cards inside the board cavity, glossy shining price bands, floating deed inspection, readable unified chronological Chat + Events feed with **player avatars** (`Chat only` toggle), and a right-edge swipe drawer for `Properties`, `Build / Sell`, `Mortgage`, and `Trade`.
-- **Desktop Board Polish:** Dead-center board with an enlarged embedded unified Chat + Events feed (seat-tinted pills, avatars, larger readable typography), edge-anchored `DeedCard` popups next to each tile, toggle-close on repeat click, silky GPU-composited player bead gliding across tiles, deliberately paced smooth CSS 3D thrown dice (`1.7–1.8s` throw + `1.7s` settled hold & spoiler-gated reveals), and custom accessible dropdowns (`CustomSelect`).
+- **List-style Waiting Rooms & Host Controls:** Unique per-player colour picker (`0..7`), self-switching between open seats and **Spectators**, host **Kick / Ban / Swap / Disband**, 20s **Ready check** with launch animation, post-creation **Change setup** modal, open/private toggle, bot management, invite link copy, live room chat, and 15-minute idle auto-close with a 3-minute countdown warning.
+- **Möbius Citadel (4–8p Spiral Mode):** 64-tile nested 3-ring spiral (`Outer Realm 32 → Mythic Ring 20 → Inner Core 12 → Diagonal Escape 63 → GO`) with PS2/PS3-style zone streaming, a **constant `75%` desktop / `70%` mobile inner square** across all rings, smooth directional dual-layer fade/zoom ring transitions, escalating unbiased **`2d6 → 3d6 → 4d6`** dice (`+$3,000` Quad Break), **7 exclusive Möbius Tarot cards**, calibrated defaults (`$30k` start, `$2.5k` GO, `$3.5k` Diagonal Escape gated to active salary, `35m` salary stop, `75%` sell-back, Rent Tax `OFF` by default), right-rail live 3-ring SVG map (`MobiusRadarCard`), and **51 unique company logo assets** (including 12 bespoke studio-generated transparent WebP emblems).
+- **Economy-Aware Anonymous Auctions:** Applies strictly to auctions (direct buys, rents, taxes, and other events stay at full price). Both the **opening price** (interpolating cleanly from `dynamicFloorRatio` to `100%`) and the **dynamic max-decrease reserve floor** scale intelligently from each company's base-price tier, eligible-bidder median liquidity, board scarcity, sector/set-completion heat, development density, and rent-tax cooling (absolute `$150` floor; unaffordable lots go cleanly unsold). One persistent minimum raise is chosen when the auction opens — just one dynamic submit button (updates live for custom amounts), a blank custom bid box, and **Pass** (Surprise Auction uses **Lock Bid** with blank = Pass). Bidders hide behind **9** freshly shuffled mythological & Primordial masks (`Great Sage Heaven's Equal`, `Demon-like Judge of Fire`, `Abyssal Black Flame Dragon`, `Secretive Plotter`, `Queen of the Darkest Springs`, `Dao Ancestor Hongjun`, `Goddess Nüwa`, `The Six Paths of Reincarnation Houtu`, `Golden Spirit Holy Mother`) with server-enforced WebSocket/event redaction; **teammates stay visible to each other in `2v2`**, and the winner unmasks when the gavel drops.
+- **Rich In-Game Animations & Table Polish:** 3D Vintage Casino slot machine with lever pull & red loss popups, true 3D Tarot back-to-front card flip with unique lost-civilization backs (`TarotBackArt`), 2-beat crying bankruptcy & debt-crisis animation, deliberately paced smooth CSS 3D thrown dice (`1.7s` settled hold & spoiler-gated reveals), silky GPU-composited player bead gliding, enlarged readable unified Chat + Events feed with player avatars (`Chat only` toggle), clickable player rows (Profile / Add Friend / Surrender), side-slide Friend Request popups, portaled `CustomSelect` dropdowns (never clipped inside modals), and automatic SHA-256 build-time static asset content hashing (`?h=<8-char>`) paired with fast `7d/30d SWR` caching.
 - **Comprehensive Win Report:** Standings, newly unlocked achievements, *Almost There* progress bars, itemized XP breakdown, and global level progression.
 - **Unified Global XP & Level:** One Gamermon XP pool summed across all games, with per-game profile tabs and leaderboards.
 - **Light & Dark UI** + **Modern & 90s Vibrant Vintage** board themes.
@@ -123,9 +123,9 @@ economyIndex = clamp(
 
 #### Opening Price Curve
 
-- Maps `economyIndex` linearly from **`20%` (`AUCTION_MIN_OPENING_RATIO`) to `100%` (`AUCTION_MAX_OPENING_RATIO`)** of the company's listed base price, rounded to the nearest **`$50`**:
+- Maps `economyIndex` linearly between the lot's **`dynamicFloorRatio` and `100%` (`AUCTION_MAX_OPENING_RATIO`)** of the company's listed base price, rounded to the nearest **`$50`**:
   ```text
-  rawRatio   = 0.20 + 0.80 * economyIndex
+  rawRatio   = dynamicFloorRatio + (1.00 - dynamicFloorRatio) * economyIndex
   openingBid = clamp(roundTo50(company.price * rawRatio), dynamicFloor, company.price)
   ```
 - Queued auctions (e.g., from bankruptcies or multiple expirations) **re-evaluate `computeAuctionOpeningQuote` and re-shuffle masks** at the exact moment each queued lot opens, never using stale snapshot prices.
@@ -142,12 +142,16 @@ minIncrement = nearest step in [$50, $100, $150, $200, $250, $300, $400, $500]
 
 #### Anonymous Mythological Masks & Server-Enforced Redaction
 
-- Every auction freshly shuffles five masks with `randomIntUnbiased`:
+- Every auction freshly shuffles **9** mythological & Primordial masks with `randomIntUnbiased`:
   - `Great Sage Heaven's Equal`
   - `Demon-like Judge of Fire`
   - `Abyssal Black Flame Dragon`
   - `Secretive Plotter`
   - `Queen of the Darkest Springs`
+  - `Dao Ancestor Hongjun`
+  - `Goddess Nüwa`
+  - `The Six Paths of Reincarnation Houtu`
+  - `Golden Spirit Holy Mother`
 - **No DevTools leaks:** Before broadcasting over WebSockets, `redactAuctionState` clears `originPlayerId`, `highestBidderId`, `eligibleOrder`, `passedPlayerIds`, and `masks`. `redactAuctionEventForViewer` strips `bidderName` / `bidderTeam` from live events.
 - **Team visibility (`2v2`):** Teammates see each other's name alongside their mask (e.g., `Alex [Secretive Plotter]`), while opponents remain completely anonymous until the gavel drops.
 - **Surprise Auction (Mystery Card):** Selects a random unowned company via `randomIntUnbiased` and runs a **secret sealed-bid round** where every eligible player locks in one hidden bid. `redactSealedAuctionState` wipes all bids on the wire until simultaneous reveal; ties break via `randomIntUnbiased`.
@@ -220,20 +224,29 @@ Instead of hardcoding a flat maximum discount (like "never below 50%") that trea
 Gamermon/
 ├── apps/
 │   ├── web/                    # Svelte 5 + Vite + Tailwind CSS v4 (SPA)
-│   │   └── public/
-│   │       ├── brand.jpg       # Gamermon brand emblem & favicon
-│   │       └── logos/          # 28 bundled company SVG logos
+│   │   ├── vite.config.ts      # Auto SHA-256 build-time hashing for public/*
+│   │   ├── public/
+│   │   │   ├── _headers        # 1y immutable /assets/*, 7d/30d SWR /logos/* & /memes/*
+│   │   │   ├── brand.jpg       # Gamermon brand emblem & favicon
+│   │   │   ├── logos/          # 51 unique company logo assets (39 SVG + 12 studio WebP)
+│   │   │   └── memes/          # Optimized WebP bankruptcy reveal assets
+│   │   └── src/
+│   │       ├── components/     # Navbar, BrandMark, CustomSelect (portaled), PlayerPreviewModal
+│   │       ├── lib/assetUrl.ts # Content-hashed public asset helper (?h=<sha256-8>)
+│   │       ├── pages/          # Home, Lobby, Room, Friends, Profile, Leaderboard, Info, Dev
+│   │       └── games/monopoly/ # Board, MobiusBoard, MobiusRadarCard, Table, 3D Dice/Casino/Tarot
 │   └── server/                 # Cloudflare Worker (Hono) + Durable Objects + D1
-│       ├── migrations/         # 0001_init.sql, 0002_friends.sql
+│       ├── wrangler.jsonc      # Single-Worker config (DOs, D1, Assets, Version Metadata)
+│       ├── migrations/         # 0001_init.sql, 0002_friends.sql, 0003_mobius_telemetry.sql
 │       └── src/
 │           ├── auth/           # HMAC sessions + Discord OAuth2
-│           ├── dev/            # Stealth allowlisted /dev sandbox auth
-│           ├── durable-objects/# LobbyDirectoryDO, GameRoomDO
+│           ├── dev/            # Stealth allowlisted /dev sandbox & telemetry API (404-guarded)
+│           ├── durable-objects/# LobbyDirectoryDO, GameRoomDO (idle auto-close, alarms)
 │           ├── friends/        # Friend requests & room invites (D1)
-│           └── stats/          # Achievements, XP reports, leaderboards
+│           └── stats/          # Achievements, XP reports, edge-cached leaderboards
 ├── packages/
-│   ├── shared/                 # Game registry, WebSocket protocol, Zod schemas
-│   └── monopoly-engine/        # Pure deterministic TypeScript Monopoly engine (economy auctions, dice, AI)
+│   ├── shared/                 # Game registry, WS protocol, Zod schemas, release changelog
+│   └── monopoly-engine/        # Pure TS engine (Classic, Speed, Showdown, 2v2, Custom, Möbius 64)
 ├── .github/workflows/ci.yml    # Typecheck, build, tests, headless simulation
 └── .dev.vars.example           # Secret placeholders (copy to apps/server/.dev.vars)
 ```
@@ -245,7 +258,7 @@ Requires **Bun ≥ 1.2**.
 ```bash
 bun install
 cp .dev.vars.example apps/server/.dev.vars
-cd apps/server && bunx wrangler d1 migrations apply gamermon --local && cd ../..
+bun run db:migrate:local
 bun run typecheck
 bun run test
 bun run simulate
@@ -271,7 +284,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## Disclaimer
 
-Gamermon is an independent open-source fan project by Meaow Technologies. It is not affiliated with, endorsed by, or sponsored by Hasbro, Inc. or any company referenced on the board. All trademarks belong to their respective owners.
+Gamermon is an independent open-source project by Meaow Technologies. It is not affiliated with, endorsed by, or sponsored by Hasbro, Inc. or any company referenced on the board. All trademarks belong to their respective owners.
 
 ## License
 

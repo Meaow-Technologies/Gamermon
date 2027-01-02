@@ -9,8 +9,10 @@ Requirements: **Bun ≥ 1.2** (package manager, workspace runner, tests) and a m
 ```bash
 bun install
 cp .dev.vars.example apps/server/.dev.vars
+bun run db:migrate:local
 bun run typecheck
 bun run test
+bun run simulate
 bun run build
 ```
 
@@ -24,7 +26,7 @@ bun run build
 ## Design & Product Principles
 
 - **Gameplay-focused progression:** No skins, loot boxes, cases, crafting wheels, or shops. Gamermon tracks gameplay stats, unified Global XP, levels, achievements, and leaderboards only.
-- **Custom controls & mobile-first polish:** Use `CustomSelect.svelte` instead of native `<select>` elements, avoid Svelte `{@const}` tags, and verify mobile layouts at `360px`–`430px`.
+- **Custom controls, content-hashed assets & mobile-first polish:** Use `CustomSelect.svelte` instead of native `<select>` elements, wrap every `apps/web/public/*` image URL with `assetUrl()` (`apps/web/src/lib/assetUrl.ts`) so Vite appends automatic SHA-256 `?h=` cache-busters, use Svelte 5 `{@attach}` instead of deprecated `use:`, avoid `{@const}` tags, and verify mobile layouts at `360px`–`430px`.
 - **Server-authoritative multiplayer:** Every room validates actions, timestamps, roles, and hidden state inside `GameRoomDO`.
 - **Stealth `/dev` console:** Never expose `/dev` or `/api/dev/*` in public menus or weaken server-side allowlist checks.
 
