@@ -4,6 +4,11 @@ All notable changes to **Gamermon** are documented here.
 The project follows semantic versioning within the `0.1.x` series while in active early release.
 The structured source of truth rendered on `/info` lives at `packages/shared/src/changelog.ts`.
 
+## [0.1.20] — 2027-01-02
+### True 3D Tarot Card Back-to-Front Flip
+- **Fixed:** Moved fade-in `opacity` off the `preserve-3d` `.gm-tarot-card` container onto `.gm-tarot-stage`, removed `overflow: hidden` from `.gm-tarot-face`, and added an edge-on (`46%` / `90deg`) visibility swap so **only** the ornate lost-civilization back shows first, then **only** the card info shows after the flip.
+- **Fixed:** Added bottom padding (`pb-7`) on `TarotRevealModal` so text clears the bottom diamond ornament cleanly.
+
 ## [0.1.19] — 2027-01-02
 ### Align Casino Popup, Dev Handle & Lost-Civilization Tarot Cards
 - **Fixed:** Positioned the 3D casino pull lever outside flex flow so the cabinet body, header pill, win/loss popup, and close hint align dead-center (with safe mobile width clamping).

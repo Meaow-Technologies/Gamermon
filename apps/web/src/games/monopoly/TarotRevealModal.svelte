@@ -250,8 +250,10 @@
             </g>
           </svg>
 
-          <div class="gm-tarot-sheen" aria-hidden="true"></div>
-          <div class="relative z-10 flex h-full flex-col justify-between p-5 text-center">
+          <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[12px]" aria-hidden="true">
+            <div class="gm-tarot-sheen"></div>
+          </div>
+          <div class="relative z-10 flex h-full flex-col justify-between px-5 pb-7 pt-6 text-center">
             <!-- Header numeral + arcana -->
             <div>
               <div class="font-mono text-[10px] font-bold uppercase tracking-[0.28em]" style="color: {tarot.accent}">
@@ -328,21 +330,27 @@
     animation: gmTarotScrimIn 0.25s ease-out both;
   }
 
+  @keyframes gmTarotStageFade {
+    0% { opacity: 0; }
+    22%, 100% { opacity: 1; }
+  }
+
   .gm-tarot-stage {
     perspective: 1400px;
     width: min(17.5rem, 78vw);
     aspect-ratio: 22 / 34;
     position: relative;
     z-index: 2;
+    animation: gmTarotStageFade 1.15s ease-out both;
   }
 
+  /* IMPORTANT: Never animate `opacity` on a `preserve-3d` container — CSS spec flattens it to 2D
+     and causes the front face to render mirrored through the back face during flip! */
   @keyframes gmTarotFlip {
     0% {
-      opacity: 0;
       transform: translate3d(0, 48px, -120px) scale(0.72) rotateY(180deg) rotateZ(-6deg);
     }
     22% {
-      opacity: 1;
       transform: translate3d(0, -10px, 30px) scale(0.96) rotateY(180deg) rotateZ(2deg);
     }
     46% {
@@ -352,7 +360,6 @@
       transform: translate3d(0, -4px, 28px) scale(1.03) rotateY(-8deg) rotateZ(0deg);
     }
     100% {
-      opacity: 1;
       transform: translate3d(0, 0, 0) scale(1) rotateY(0deg) rotateZ(0deg);
     }
   }
@@ -362,8 +369,20 @@
     height: 100%;
     position: relative;
     transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
     animation: gmTarotFlip 1.15s linear both;
-    will-change: transform, opacity;
+    will-change: transform;
+  }
+
+  /* Hard visibility swap at exact edge-on midpoint (46% = rotateY(90deg)) guarantees
+     ONLY the ornate lost-civilization back shows first, then ONLY the card info shows after. */
+  @keyframes gmTarotBackSwap {
+    0%, 45.9% { visibility: visible; }
+    46%, 100% { visibility: hidden; }
+  }
+  @keyframes gmTarotFrontSwap {
+    0%, 45.9% { visibility: hidden; }
+    46%, 100% { visibility: visible; }
   }
 
   @keyframes gmTarotQuake {
@@ -383,23 +402,24 @@
     border-radius: 14px;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    overflow: hidden;
     background: #040406;
   }
 
   .gm-tarot-back {
-    transform: rotateY(180deg) translateZ(1px);
+    transform: rotateY(180deg) translateZ(2px);
     border: 2px solid #3c3329;
     box-shadow: 0 22px 48px rgba(0, 0, 0, 0.85);
+    animation: gmTarotBackSwap 1.15s step-end both;
   }
 
   .gm-tarot-front {
-    transform: rotateY(0deg) translateZ(1px);
+    transform: rotateY(0deg) translateZ(2px);
     border: 2px solid var(--tarot-accent, #d4af37);
     box-shadow: 0 0 38px -6px var(--tarot-glow, rgba(212, 175, 55, 0.45)), 0 24px 52px rgba(0, 0, 0, 0.85);
     background:
       radial-gradient(circle at 50% 44%, color-mix(in srgb, var(--tarot-accent) 16%, transparent), transparent 62%),
       linear-gradient(180deg, #07070c 0%, #030305 55%, #090912 100%);
+    animation: gmTarotFrontSwap 1.15s step-end both;
   }
 
   @keyframes gmSheenSweep {

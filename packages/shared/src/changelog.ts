@@ -18,13 +18,33 @@ export interface ReleaseEntry {
 }
 
 /** Single source of truth for the current Gamermon release version. */
-export const APP_VERSION = "0.1.19";
+export const APP_VERSION = "0.1.20";
 
 /**
  * Full release & patch notes history (newest first), covering every commit
  * in the 0.1.x series. Update this list and bump `APP_VERSION` on new releases.
  */
 export const RELEASES: readonly ReleaseEntry[] = [
+  {
+    version: "0.1.20",
+    date: "January 2, 2027",
+    title: "True 3D Tarot Card Back-to-Front Flip",
+    summary:
+      "Fixed the CSS preserve-3d flattening bug that made the Tarot card's revealed face show backwards instead of the ornate lost-civilization back on the first half of the flip.",
+    kind: "patch",
+    compareFrom: "v0.1.19",
+    notes: [
+      {
+        kind: "fixed",
+        text: "Moved fade-in opacity off the preserve-3d card container onto its outer stage, removed overflow: hidden from the 3D faces, and added a synchronized edge-on (90deg) visibility swap so only the ornate relic back shows first and only the card details show after the flip.",
+      },
+      {
+        kind: "fixed",
+        text: "Increased bottom text padding inside TarotRevealModal so descriptions clear the bottom keystone diamond cleanly.",
+      },
+    ],
+    commits: [],
+  },
   {
     version: "0.1.19",
     date: "January 2, 2027",
