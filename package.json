@@ -25,6 +25,8 @@
     "build": "bun --filter @gamermon/monopoly-engine build && bun --filter @gamermon/shared build && bun --filter @gamermon/web build && bun --filter @gamermon/server build",
     "test": "bun --filter @gamermon/monopoly-engine test && bun --filter @gamermon/shared test && bun --filter @gamermon/server test",
     "simulate": "bun --filter @gamermon/monopoly-engine simulate",
+    "db:migrate": "wrangler d1 migrations apply gamermon --remote --config apps/server/wrangler.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply gamermon --local --config apps/server/wrangler.jsonc",
     "deploy": "bun --filter @gamermon/web build && bun --filter @gamermon/server deploy"
   },
   "devDependencies": {
